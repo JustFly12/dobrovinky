@@ -1,0 +1,3207 @@
+{
+  "360": {
+    "home": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              916,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              916,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 48,
+          "nextGap": 24
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              12,
+              2130.9,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2117.9,
+              360,
+              109
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 0.09999999999999432,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              3372.4,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              3372.4,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 1042.5,
+          "nextGap": 6328.9
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              9658.3,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              9658.3,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 7328.4,
+          "nextGap": 43
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10322.3,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10309.3,
+              360,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 15,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10695.3,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10682.3,
+              360,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 18,
+          "previousGap": 0,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          12,
+          138,
+          292.4,
+          59
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "24px",
+        "line": "32px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    },
+    "category": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2125.5,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2125.5,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 12,
+          "previousGap": 95,
+          "nextGap": 0
+        }
+      ],
+      "byline": null
+    },
+    "article": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              1075.8,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1075.8,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 24
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2770.8,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2770.8,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 3679
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              30,
+              4659.8,
+              300,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              30,
+              4659.8,
+              300,
+              319
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 1850
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              6388.8,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6388.8,
+              360,
+              297
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 1,
+          "previousGap": 108,
+          "nextGap": 143
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              7048.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7035.8,
+              360,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 3,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              7421.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7408.8,
+              360,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 6,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              8150.8,
+              360,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              8150.8,
+              360,
+              379
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 95,
+          "nextGap": -9.094947017729282e-13
+        }
+      ],
+      "byline": {
+        "box": [
+          68,
+          280,
+          87.2,
+          16
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "14px",
+        "line": "18px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    }
+  },
+  "375": {
+    "home": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              926,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              926,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 48,
+          "nextGap": 24
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              12,
+              2140.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2127.8,
+              375,
+              95.3
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 8.526512829121202e-14,
+          "nextGap": 51.99999999999973
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              3409.1,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              3409.1,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 1031,
+          "nextGap": 6222.1
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              9588.2,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              9588.2,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 7210.1,
+          "nextGap": 43
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10245.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10232.2,
+              375,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 15,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10596.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10583.2,
+              375,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 18,
+          "previousGap": 0,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          12,
+          138,
+          292.4,
+          59
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "24px",
+        "line": "32px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    },
+    "category": {
+      "slots": [
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              1115.9,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1102.9,
+              375,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 1.1368683772161603e-13,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2101.9,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2101.9,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 12,
+          "previousGap": 95,
+          "nextGap": 0
+        }
+      ],
+      "byline": null
+    },
+    "article": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              1064.2,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1064.2,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 24
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2693.2,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2693.2,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 3654
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              4597.2,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              4597.2,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 1750
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              6298.2,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6298.2,
+              375,
+              300
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 1,
+          "previousGap": 86,
+          "nextGap": 143
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              6983.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6970.2,
+              375,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 3,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              7378.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7365.2,
+              375,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 6,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              8063.2,
+              375,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              8063.2,
+              375,
+              394
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 95,
+          "nextGap": 9.094947017729282e-13
+        }
+      ],
+      "byline": {
+        "box": [
+          68,
+          280,
+          87.2,
+          16
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "14px",
+        "line": "18px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    }
+  },
+  "390": {
+    "home": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              914,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              914,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 48,
+          "nextGap": 24
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              12,
+              2143.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2130.8,
+              390,
+              109
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 8.526512829121202e-14,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              3367.1,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              3367.1,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 1039.3999999999996,
+          "nextGap": 6057.1
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              9381.2,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              9381.2,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 7053.500000000001,
+          "nextGap": 43
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10031.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10018.2,
+              390,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 15,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10360.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10347.2,
+              390,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 18,
+          "previousGap": 0,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          12,
+          138,
+          292.4,
+          59
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "24px",
+        "line": "32px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    },
+    "category": {
+      "slots": [
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              1124.4,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1111.4,
+              390,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 1.1368683772161603e-13,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2088.4,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2088.4,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 12,
+          "previousGap": 95,
+          "nextGap": 0
+        }
+      ],
+      "byline": null
+    },
+    "article": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              1043.6,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1043.6,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 24
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2633.6,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2633.6,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 3515.0000000000005
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              4449.6,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              4449.6,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 1699
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              6111.6,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6111.6,
+              390,
+              303
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 1,
+          "previousGap": 86,
+          "nextGap": 143
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              6777.6,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6764.6,
+              390,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 3,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              7150.6,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7137.6,
+              390,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 6,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              7747.6,
+              390,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7747.6,
+              390,
+              409
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 95,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          68,
+          280,
+          87.2,
+          16
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "14px",
+        "line": "18px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    }
+  },
+  "412": {
+    "home": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              906.7,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              906.7,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 48,
+          "nextGap": 24
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              12,
+              2121.4,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2108.4,
+              412,
+              95.3
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 8.526512829121202e-14,
+          "nextGap": 7601.599999999999
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              3343.4,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              3343.4,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 1051.8000000000002,
+          "nextGap": 6030.9
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              9331.3,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              9331.3,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 7039.7,
+          "nextGap": 43
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10047.3,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10034.3,
+              412,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 15,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10376.3,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10363.3,
+              412,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 18,
+          "previousGap": 0,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          12,
+          138,
+          383.9,
+          59
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "24px",
+        "line": "32px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    },
+    "category": {
+      "slots": [
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              1112.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1099.8,
+              412,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2071.7,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2071.7,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 12,
+          "previousGap": 94.99999999999977,
+          "nextGap": 0
+        }
+      ],
+      "byline": null
+    },
+    "article": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              1055.9,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1055.9,
+              412,
+              568.3
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 24
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2805.2,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2805.2,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 3433
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              4589.2,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              4589.2,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 1649
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              6219.2,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6219.2,
+              412,
+              307
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 1,
+          "previousGap": 86,
+          "nextGap": 143
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              6889.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6876.2,
+              412,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 3,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              7218.2,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7205.2,
+              412,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 6,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              7859.2,
+              412,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7859.2,
+              412,
+              431
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 95,
+          "nextGap": 9.094947017729282e-13
+        }
+      ],
+      "byline": {
+        "box": [
+          68,
+          280,
+          87.2,
+          16
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "14px",
+        "line": "18px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    }
+  },
+  "430": {
+    "home": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              918.7,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              918.7,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 48,
+          "nextGap": 24
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              12,
+              2136.3,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2123.3,
+              430,
+              95.3
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 8.526512829121202e-14,
+          "nextGap": 0.09999999999963904
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              3368.5,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              3368.5,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 1061.9,
+          "nextGap": 6071.299999999999
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              9396.8,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              9396.8,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 13,
+          "previousGap": 7090.2,
+          "nextGap": 43
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10108.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10095.8,
+              430,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 15,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              10437.8,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              10424.8,
+              430,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 18,
+          "previousGap": 0,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          12,
+          138,
+          383.9,
+          59
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "24px",
+        "line": "32px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    },
+    "category": {
+      "slots": [
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              1122.9,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1109.9,
+              430,
+              121
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 4,
+          "previousGap": 1.1368683772161603e-13,
+          "nextGap": 0
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2059.8,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2059.8,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 12,
+          "previousGap": 95.00000000000023,
+          "nextGap": 0
+        }
+      ],
+      "byline": null
+    },
+    "article": {
+      "slots": [
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              1066,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              1066,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 24
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              2647,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              2647,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 3378
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              4395,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              4395,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 0,
+          "previousGap": null,
+          "nextGap": 1630
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              6021,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6021,
+              430,
+              310
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 1,
+          "previousGap": 86,
+          "nextGap": 143
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              6694,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6681,
+              430,
+              99
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 3,
+          "previousGap": 0,
+          "nextGap": 0
+        },
+        {
+          "type": "native",
+          "label": {
+            "box": [
+              119,
+              6979,
+              59.4,
+              22
+            ],
+            "tag": "SPAN",
+            "font": "Arial, sans-serif",
+            "size": "12px",
+            "line": "16px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "3px 6px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "outer": {
+            "box": [
+              0,
+              6966,
+              430,
+              95.3
+            ],
+            "tag": "ARTICLE",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "12px",
+            "borderTop": "1px solid rgb(208, 208, 208)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 6,
+          "previousGap": 0,
+          "nextGap": 1.8474111129762605e-13
+        },
+        {
+          "type": "display",
+          "label": {
+            "box": [
+              0,
+              7594.3,
+              430,
+              19
+            ],
+            "tag": "P",
+            "font": "Arial, sans-serif",
+            "size": "10px",
+            "line": "15px",
+            "weight": "400",
+            "color": "rgb(128, 128, 128)",
+            "padding": "0px 6px 4px",
+            "borderTop": "0px none rgb(128, 128, 128)",
+            "borderBottom": "0px none rgb(128, 128, 128)"
+          },
+          "outer": {
+            "box": [
+              0,
+              7594.3,
+              430,
+              449
+            ],
+            "tag": "DIV",
+            "font": "Georgia, serif",
+            "size": "16px",
+            "line": "24px",
+            "weight": "400",
+            "color": "rgb(0, 0, 0)",
+            "padding": "0px",
+            "borderTop": "0px none rgb(0, 0, 0)",
+            "borderBottom": "0px none rgb(0, 0, 0)"
+          },
+          "earlierArticles": 11,
+          "previousGap": 95,
+          "nextGap": 0
+        }
+      ],
+      "byline": {
+        "box": [
+          68,
+          280,
+          87.2,
+          16
+        ],
+        "tag": "A",
+        "font": "Georgia, serif",
+        "size": "14px",
+        "line": "18px",
+        "weight": "400",
+        "color": "rgb(0, 0, 102)",
+        "padding": "0px",
+        "borderTop": "0px none rgb(0, 0, 102)",
+        "borderBottom": "0px none rgb(0, 0, 102)"
+      }
+    }
+  }
+}
