@@ -1,6 +1,11 @@
-.main {
-  font-family: sans-serif;
-  margin: 3rem auto;
-  max-width: 60rem;
-  padding: 0 1rem;
-}
+.main { max-width: 700px; margin: 0 auto; font-family: Georgia, Gelasio, serif; }
+.promo { padding: 12px; font: 14px/20px Arial, sans-serif; color: #808080; }
+.breadcrumb { padding: 12px 12px 0; font: 14px/16px Arial, sans-serif; color: #808080; }
+.breadcrumb a { color: inherit; text-decoration: none; }
+.main > h1 { margin: 16px 12px 8px; font: 700 20px/30px Arial, sans-serif; color: #808080; }
+.notice { margin: 0 12px 12px; font: 12px/20px Arial, sans-serif; color: #808080; }
+.topics { margin-bottom: 16px; padding: 12px; background: #f2f2f2; font: 14px/24px Arial, sans-serif; }
+.topics h2 { margin: 0 0 8px; font: 700 16px/24px Arial, sans-serif; color: #808080; }
+.topics div { display: grid; grid-template-columns: repeat(2, 1fr); }
+.topics a { color: #006; text-decoration: none; }
+@media (min-width: 412px) { .topics div { grid-template-columns: repeat(3, 1fr); } }
