@@ -1,0 +1,311 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import sharp from "sharp";
+import { afterEach, expect, test, vi } from "vitest";
+import { readAttemptJournal } from "../../lib/db/attempt-journal";
+import { createMigrator } from "../../lib/db/migrator";
+import { createReader } from "../../lib/db/reader";
+import { renditionByteCaps, renditionRoles } from "../../lib/db/types";
+import type { ReviewInput, StageCommitInput } from "../../lib/db/types";
+import { computeExtractionDigest, createWriter } from "../../lib/db/writer";
+import { createImageIndex } from "../../lib/images/candidates";
+import { imageDigest } from "../../lib/images/storage";
+import type { ImmutableStore } from "../../lib/images/storage";
+import { pilots } from "../../lib/ingestion/sources";
+import type { Dispatch } from "../../lib/ingestion/fetch";
+import { createImageWorker } from "../../worker/images/prepare";
+import type { ImageVerifier } from "../../worker/images/prepare";
+
+const initial = Date.UTC(2026, 10, 1, 12);
+const origin = "https://delivery.example.org";
+const commons = "https://commons.example.org";
+const stock = "https://stock.example.org";
+const lead = "https://sciencemag.cz/wp-content/uploads/synthetic.png";
+const period = "fixture-month";
+const cleanups: Array<() => void> = [];
+afterEach(() => { for (const clean of cleanups.splice(0).reverse()) clean(); });
+
+const review = (id: string): ReviewInput => ({
+  id, rubricVersion: "fixture", promptVersion: "fixture", model: "fixture", schemaVersion: 1, attempt: 0,
+  stress: 0, novelty: 8, interest: 9, credibility: 9, confidence: 1,
+  flags: [], tags: [], reasons: [], rawDecision: "pass", decision: "pass",
+});
+const suitable: ImageVerifier = async request => ({
+  binding: request.binding, version: "synthetic-review/1", safety: "safe", relevance: "relevant", attribution: "verified",
+  depicts: request.provenance.origin === "publisher" ? "actual-subject" : "contextual-illustration",
+  crops: { thumb: "suitable", portrait: "suitable", "small-wide": "suitable", "card-wide": "suitable", "article-lead": "suitable" },
+  alt: "Testovací krajina",
+});
+
+async function makeFixture() {
+  const dir = mkdtempSync(join(tmpdir(), "dobrovinky-images-"));
+  cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
+  const filename = join(dir, "test.sqlite");
+  const target = { kind: "local" as const, filename };
+  let now = initial;
+  const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
+  const migrator = createMigrator(target, clock.now);
+  try { await migrator.migrate(); } finally { migrator.close(); }
+  const writer = createWriter(target, { clock: clock.now, mediaDeliveryOrigin: origin });
+  const reader = createReader(target);
+  cleanups.push(reader.close, writer.close);
+
+  const pilot = pilots[0];
+  await writer.putSource({ ...pilot.source, enabled: true });
+  await writer.putPublisher({ ...pilot.publisher, enabled: true });
+  for (const id of ["commons", "stock"]) {
+    const url = id === "commons" ? commons : stock;
+    await writer.putSource({
+      id, kind: "image", adapterKey: id, adapterVersion: "fixture", url, language: "cs",
+      attribution: id, enabled: true, hostPaths: [url + "/assets/"], revision: 1,
+    });
+  }
+  const fence = (await writer.claim({ job: "worker", owner: "fixture", dueAt: now, ttlMs: 3_600_000 }))!;
+  await writer.putCategory(fence, { id: "garden", slug: "zahrada", label: "Zahrada", active: true });
+  const observe = (allocatedBytes = 2_000_000) => writer.observeQuota(fence, {
+    period, startsAt: initial, endsAt: initial + 31 * 86_400_000, measuredAt: clock.now(), validUntil: initial + 3600_000,
+    allocatedBytes, measuredPhysicalBytes: 0, historicalPeakBytes: 0, classALimit: 100,
+    classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0, recoveryA: 2, recoveryB: 2,
+  });
+  async function item(id: string, options: { credited?: boolean } = {}) {
+    const url = "https://sciencemag.cz/" + id + "/";
+    let state = await writer.upsertItem(fence, pilot.source.id, {
+      id, publisherId: pilot.publisher.id, canonicalUrl: url,
+      headline: "Nová komunitní zahrada", language: "cs", observedAt: clock.now(), contentDigest: imageDigest("item-" + id),
+      cluster: { id: "cluster-" + id, fingerprint: imageDigest("cluster-" + id), headlineTokens: id },
+    });
+    const commit = async (result: StageCommitInput["result"]) => {
+      state = await writer.commitStage(fence, {
+        itemId: id, expectedStage: state.stage, expectedRevision: state.revision, inputDigest: state.inputDigest, result,
+      });
+    };
+    await commit({ kind: "prefilter", decision: "pass" });
+    await commit({ kind: "summary", review: review(id + "-summary") });
+    const fetch = await writer.reserveArticleFetch(fence, state);
+    const bodyDigest = imageDigest("body-" + id);
+    await writer.finishArticleFetch(fence, fetch.id, { kind: "received", bodyDigest });
+    const extraction = {
+      id: id + "-original", fetchAttemptId: fetch.id, adapterVersion: pilot.source.adapterVersion, bodyDigest,
+      outcome: "clean" as const, sourceUrl: url, language: "cs", headline: "Nová komunitní zahrada",
+      perex: "Sousedé otevřeli zahradu.", paragraphs: ["Příběh popisuje místo a lidi."], captions: [],
+      figures: [{ url: lead, lead: true, ...(options.credited === false ? {} : { credit: "Foto vydavatele" }) }],
+    };
+    await commit({ kind: "extraction", extraction: { ...extraction, extractedDigest: computeExtractionDigest(extraction) } });
+    await commit({ kind: "full", review: review(id + "-full") });
+    return state;
+  }
+
+  const fixtures = {
+    publisher: await sharp({ create: { width: 1000, height: 700, channels: 3, background: "#2a8245" } }).png().toBuffer(),
+    pool: await sharp({ create: { width: 940, height: 720, channels: 3, background: "#135fd0" } }).png().toBuffer(),
+  };
+  const calls: string[] = [];
+  const chunk = async function* (data: Buffer) { yield data; };
+  const dispatch: Dispatch = async ({ url }) => {
+    calls.push(url.href);
+    if (url.pathname === "/robots.txt") {
+      return { status: 200, headers: { "content-type": "text/plain" }, body: chunk(Buffer.from("User-agent: *\nAllow: /\n")) };
+    }
+    const data = url.origin === commons ? fixtures.pool : fixtures.publisher;
+    return { status: 200, headers: { "content-type": "image/png" }, body: chunk(data) };
+  };
+  const index = createImageIndex([
+    { origin: "stock", sourceId: "stock", sourcePageUrl: stock + "/record", assetUrl: stock + "/assets/photo.png",
+      creator: "Stock fixture", credit: "Stock fixture", tags: ["komunitní zahrada"] },
+    { origin: "commons", sourceId: "commons", sourcePageUrl: commons + "/record", assetUrl: commons + "/assets/photo.png",
+      creator: "Commons fixture", credit: "Commons credit", license: "CC BY 4.0", tags: ["zahrada"] },
+  ]);
+  const journalPath = join(dir, "attempts.ndjson");
+  const network = { dispatch, resolve: async () => ["93.184.216.34"] };
+  const memory = new Map<string, Buffer>();
+  const create = vi.fn<ImmutableStore["create"]>(async ({ key, data, digest }) => {
+    expect(readAttemptJournal(journalPath).at(-1)).toMatchObject({ kind: "object", at: clock.now(), attempt: { key, digest, kind: "put" } });
+    if (memory.has(key)) return { kind: "exists" };
+    memory.set(key, Buffer.from(data));
+    return { kind: "created", digest: imageDigest(data), bytes: data.length };
+  });
+  const read = vi.fn<ImmutableStore["read"]>(async ({ key }) => {
+    expect(readAttemptJournal(journalPath).at(-1)).toMatchObject({ kind: "object", attempt: { key, kind: "get" } });
+    return memory.get(key) ?? null;
+  });
+  const store = { create, read };
+  const worker = (verify?: ImageVerifier, path = journalPath) => createImageWorker({
+    writer, storage: { bucket: "fixture", deliveryOrigin: origin, period, journalPath: path, store },
+    network, index, verify, clock,
+  });
+  return { writer, reader, fence, item, worker, calls, memory, store, journalPath, filename, observe, clock };
+}
+
+test("selects and publishes an approved publisher lead with five immutable attributed renditions", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("lead");
+  const verify = vi.fn<ImageVerifier>(async (evidence, signal) => {
+    expect(evidence.crops.map(crop => crop.role)).toEqual(renditionRoles);
+    expect(evidence.crops.every(crop => imageDigest(crop.bytes) === crop.digest)).toBe(true);
+    expect(evidence.story.extractedDigest).toBe(item.inputDigest);
+    return suitable(evidence, signal);
+  });
+  const worker = f.worker(verify);
+  const result = await worker.prepareImages(f.fence, item, "garden");
+  expect(result.status).toBe("verified");
+  if (result.status !== "verified") throw new Error(result.reason);
+  expect(f.calls).toEqual(["https://sciencemag.cz/robots.txt", lead]);
+  expect(result.renditions.every(r => r.bytes <= renditionByteCaps[r.role] && r.url === `${origin}/${r.digest}/${r.role}.webp`)).toBe(true);
+  expect((await worker.prepareImages(f.fence, item, "garden"))).toEqual(result);
+  expect(f.store.create).toHaveBeenCalledTimes(5);
+  const article = await f.writer.prepareArticle(f.fence, {
+    id: "lead", slug: "lead", item, categoryId: "garden", imageId: result.imageId, imageReviewId: result.imageReviewId,
+    summaryReviewId: "lead-summary", fullReviewId: "lead-full", policyVersion: "fixture", tags: [], originalId: "lead-v1",
+  });
+  const scheduled = await f.writer.schedule(f.fence, {
+    articleId: article.id, expectedRevision: article.revision, dueAt: f.clock.now(), policyVersion: "fixture",
+  });
+  await f.writer.publishReady(f.fence, { articleId: article.id, expectedRevision: scheduled.revision, policyVersion: "fixture" });
+  expect(await f.reader.getArticle("lead")).toMatchObject({ image: { credit: "Foto vydavatele", illustration: false } });
+  const hour = Math.floor(f.clock.now() / 3_600_000) * 3_600_000;
+  await f.writer.featureHour(f.fence, hour, ["lead"]);
+  expect((await f.reader.getFeatures(hour, undefined, "garden")).map(card => card.id)).toEqual(["lead"]);
+  expect(await f.reader.getFeatures(hour, undefined, "another")).toEqual([]);
+
+  const duplicate = await f.item("duplicate");
+  const attempted = vi.fn<ImageVerifier>(async request => ({ binding: request.binding, decision: "hold" }));
+  expect(await f.worker(attempted).prepareImages(f.fence, duplicate, "garden")).toMatchObject({ status: "held" });
+  expect(attempted).not.toHaveBeenCalled(); // Exact publisher lead and perceptually identical solid-color crops are skipped.
+  expect(f.store.create).toHaveBeenCalledTimes(5);
+});
+
+test("uncertain publisher evidence falls through to an attributed indexed Commons illustration before stock", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("fallback");
+  const result = await f.worker(async (request, signal) => request.provenance.origin === "publisher"
+    // Simulates a valid-looking approval for a different story and pixel set.
+    ? { ...await suitable(request, signal), binding: imageDigest("wrong-evidence") } as Awaited<ReturnType<ImageVerifier>>
+    : suitable(request, signal)).prepareImages(f.fence, item, "garden");
+  expect(result).toMatchObject({
+    status: "verified", illustrationCaption: "Ilustrační foto",
+    image: { origin: "commons", credit: "Commons credit", creator: "Commons fixture", illustration: true, license: "CC BY 4.0" },
+  });
+  expect(f.calls).toEqual(["https://sciencemag.cz/robots.txt", lead, commons + "/robots.txt", commons + "/assets/photo.png"]);
+});
+
+test("missing and inconclusive review hold the item before dispatching any storage operations", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  const initialItem = await f.item("no-review");
+  expect(await f.worker().prepareImages(f.fence, initialItem, "garden"))
+    .toEqual({ status: "held", reason: "image-review-unavailable" });
+  expect(f.calls).toHaveLength(0);
+  const item = await f.item("no-suitable", { credited: false });
+  const verify = vi.fn<ImageVerifier>(async request => ({ binding: request.binding, decision: "reject" }));
+  expect(await f.worker(verify).prepareImages(f.fence, item, "garden")).toEqual({ status: "held", reason: "no-suitable-image" });
+  expect(verify).toHaveBeenCalledTimes(2);
+  expect(f.calls).not.toContain(lead);
+  expect(await f.writer.getItemState(item.id)).toMatchObject({ stage: "held" });
+  expect(f.store.create).not.toHaveBeenCalled();
+  expect(await f.reader.scanCards({ limit: 5 })).toMatchObject({ cards: [] });
+});
+
+test("ambiguous partial upload stays charged and never assigns a partial manifest", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("partial");
+  const actual = f.store.create.getMockImplementation()!;
+  let number = 0;
+  f.store.create.mockImplementation(async input => {
+    const result = await actual(input);
+    if (++number === 2) throw new Error("reply lost");
+    return result;
+  });
+  expect(await f.worker(suitable).prepareImages(f.fence, item, "garden")).toMatchObject({ status: "held" });
+  const first = [...f.memory.values()][0];
+  const second = [...f.memory.values()][1];
+  expect(await f.writer.getQuotaBalance(period)).toMatchObject({ knownPhysicalBytes: first.length, reservedPutBytes: second.length, usedA: 2 });
+  expect(readAttemptJournal(f.journalPath)).toHaveLength(2);
+  const db = new DatabaseSync(f.filename, { readOnly: true });
+  try {
+    expect(db.prepare("SELECT count(*) AS n FROM rendition").get()?.n).toBe(0);
+    expect(db.prepare("SELECT status FROM object_operation ORDER BY rowid").all().map(row => row.status)).toEqual(["confirmed", "unknown"]);
+  } finally { db.close(); }
+});
+
+test("conditional create collision verifies the existing bytes and refuses a mismatching key", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("collision");
+  f.store.create.mockImplementationOnce(async ({ key, data }) => {
+    f.memory.set(key, Buffer.from(data));
+    return { kind: "exists" };
+  });
+  f.store.create.mockImplementationOnce(async ({ key, data }) => {
+    f.memory.set(key, Buffer.alloc(data.length, 0x5a));
+    return { kind: "exists" };
+  });
+  expect(await f.worker(suitable).prepareImages(f.fence, item, "garden")).toMatchObject({ status: "held" });
+  expect(f.store.create).toHaveBeenCalledTimes(2);
+  expect(f.store.read).toHaveBeenCalledTimes(2);
+  expect(readAttemptJournal(f.journalPath).map(entry => entry.kind === "object" && entry.attempt.kind)).toEqual(["put", "get", "put", "get"]);
+  const [confirmed, uncertain] = [...f.memory.values()];
+  expect(await f.writer.getQuotaBalance(period)).toMatchObject({
+    knownPhysicalBytes: confirmed.length, reservedPutBytes: uncertain.length, usedA: 2, usedB: 2,
+  });
+});
+
+test("a missing quota observation or failed journal append causes zero provider calls", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  const unobserved = await f.item("unobserved");
+  expect(await f.worker(suitable).prepareImages(f.fence, unobserved, "garden")).toMatchObject({ status: "held" });
+  expect(f.store.create).not.toHaveBeenCalled();
+
+  await f.observe();
+  const journalUnavailable = await f.item("journal-unavailable");
+  const badPath = join(f.filename, "cannot-append");
+  expect(await f.worker(suitable, badPath).prepareImages(f.fence, journalUnavailable, "garden")).toMatchObject({ status: "held" });
+  expect(f.store.create).not.toHaveBeenCalled();
+  expect(await f.writer.getQuotaBalance(period)).toMatchObject({ knownPhysicalBytes: 0, usedA: 1 });
+  expect((await f.writer.getQuotaBalance(period))!.reservedPutBytes).toBeGreaterThan(0);
+});
+
+test("published stock usage remains in cooldown after withdrawal through the exact 30-day boundary", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("stock-use", { credited: false });
+  const result = await f.worker(async (request, signal) => request.provenance.origin === "stock"
+    ? suitable(request, signal)
+    : { binding: request.binding, decision: "reject" }).prepareImages(f.fence, item, "garden");
+  if (result.status !== "verified") throw new Error(result.reason);
+  expect(result.image.origin).toBe("stock");
+  const article = await f.writer.prepareArticle(f.fence, {
+    id: item.id, slug: item.id, item, categoryId: "garden", imageId: result.imageId, imageReviewId: result.imageReviewId,
+    summaryReviewId: item.id + "-summary", fullReviewId: item.id + "-full", policyVersion: "fixture", tags: [], originalId: item.id + "-v1",
+  });
+  const scheduled = await f.writer.schedule(f.fence, {
+    articleId: article.id, expectedRevision: article.revision, dueAt: f.clock.now(), policyVersion: "fixture",
+  });
+  const usedAt = f.clock.now();
+  await f.writer.publishReady(f.fence, { articleId: article.id, expectedRevision: scheduled.revision, policyVersion: "fixture" });
+  expect(await f.reader.getArticle(item.id)).toMatchObject({ image: { illustrationCaption: "Ilustrační foto" } });
+  await f.writer.withdraw(f.fence, { requestId: "test-withdraw", actor: "fixture", targetKind: "article", targetId: article.id, reason: "fixture" });
+  expect(await f.reader.getArticle(item.id)).toBeNull();
+  await f.writer.finishClaim(f.fence, "success", 1);
+  for (let day = 1; day <= 31; day++) {
+    const when = usedAt + day * 86_400_000;
+    await f.clock.sleep(when - f.clock.now());
+    const fence = (await f.writer.claim({ job: "worker", owner: "later-fixture", dueAt: when, ttlMs: 60_000 }))!;
+    expect(await f.writer.checkImageCandidate(fence, result.image, "garden")).toBe(day < 30 ? "Pool image cooldown cannot clear" : null);
+    await f.writer.finishClaim(fence, "success", 0);
+  }
+});
+
+test("the quota expiry margin is checked again after reservation and journal before the provider", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  const item = await f.item("expired-quota-window");
+  await f.clock.sleep(3_590_000);
+  await f.observe();
+  expect(await f.worker(suitable).prepareImages(f.fence, item, "garden")).toMatchObject({ status: "held" });
+  expect(f.store.create).not.toHaveBeenCalled();
+  expect(readAttemptJournal(f.journalPath)).toHaveLength(1);
+  expect((await f.writer.getQuotaBalance(period))!.reservedPutBytes).toBeGreaterThan(0);
+});

@@ -229,6 +229,25 @@ export async function verifyReleaseMediaCapacity(tx: Session, now: number, image
       await liveObjectBytes(tx, imageId) > Math.min(limit.allocatedBytes, liveCap)) throw new DbError("Media capacity guard is closed");
 }
 
+async function assertProspectiveLive(tx: Session, limits: Awaited<ReturnType<typeof balance>>, prospective: Map<string, number>) {
+  let live = limits.liveBytes;
+  for (const [key, size] of prospective) {
+    const currentlyLive = await first(tx, `SELECT o.bytes FROM stored_object o JOIN rendition r ON r.object_key=o.key
+      JOIN article a ON a.image_id=r.image_id AND a.state='published' WHERE o.key=? LIMIT 1`, [key]);
+    if (currentlyLive && currentlyLive.bytes !== size) throw new DbError("Conflicting stored object size");
+    if (!currentlyLive) live = integer(live + size, "projected live bytes");
+  }
+  if (live > Math.min(limits.allocatedBytes, liveCap)) throw new DbError("Live media capacity exceeded");
+}
+
+export async function verifyProjectedRenditionCapacity(tx: Session, now: number, manifest: { key: string; bytes: number }[]) {
+  const limits = await balance(tx, await activeQuota(tx, now));
+  if (limits.frozen || limits.knownPhysicalBytes + limits.reservedPutBytes > limits.allocatedBytes) {
+    throw new DbError("Media capacity guard is closed");
+  }
+  await assertProspectiveLive(tx, limits, new Map(manifest.map(entry => [entry.key, entry.bytes])));
+}
+
 export async function reserveObject(tx: Session, now: number, input: ObjectOperation, recovery = false, replay = false) {
   const id = nonempty(input.id, "object operation ID");
   const key = objectKey(input.key);
@@ -285,14 +304,7 @@ export async function reserveObject(tx: Session, now: number, input: ObjectOpera
       await first(tx, "SELECT 1 FROM object_operation WHERE key=? AND kind='delete' AND status IN ('reserved','unknown')", [key])) {
       throw new DbError("Physical object key is immutable or deleting");
     }
-    let live = limits.liveBytes;
-    for (const [prospectiveKey, size] of prospective) {
-      const currentlyLive = await first(tx, `SELECT o.bytes FROM stored_object o JOIN rendition r ON r.object_key=o.key
-        JOIN article a ON a.image_id=r.image_id AND a.state='published' WHERE o.key=? LIMIT 1`, [prospectiveKey]);
-      if (currentlyLive && currentlyLive.bytes !== size) throw new DbError("Conflicting stored object size");
-      if (!currentlyLive) live = integer(live + size, "projected live bytes");
-    }
-    if (live > Math.min(limits.allocatedBytes, liveCap)) throw new DbError("Live media capacity exceeded");
+    await assertProspectiveLive(tx, limits, prospective);
     if (object?.state === "ready") return { id, created: false, status: "reusable" };
     if (integer(limits.knownPhysicalBytes + limits.reservedPutBytes + bytes, "physical bytes") > limits.allocatedBytes) {
       throw new DbError("Physical media capacity exceeded");
@@ -310,7 +322,17 @@ export async function reserveObject(tx: Session, now: number, input: ObjectOpera
   await tx.run(`INSERT INTO object_operation
     (id,payload_digest,period,kind,class,key,digest,bytes,recovery,status,created_at)
     VALUES (?,?,?,?,?,?,?,?,?,'reserved',?)`, [id, hash, input.period, input.kind, cls, key, fingerprint, bytes, Number(recovery), now]);
-  return { id, created: true, status: "reserved" };
+  return { id, created: true, status: "reserved", at: now };
+}
+
+export async function authorizeObjectDispatch(tx: Session, now: number, id: string, timeoutMs: number) {
+  const operation = required(await first(tx, "SELECT period,status,recovery FROM object_operation WHERE id=?", [id]),
+    "Missing object operation");
+  const deadline = integer(now + integer(timeoutMs, "dispatch timeout", 1, 12_000), "dispatch deadline");
+  const window = await activeQuota(tx, now, str(operation, "period"));
+  const control = await first(tx, "SELECT frozen FROM quota_control WHERE singleton=1");
+  if (operation.status !== "reserved" || operation.recovery !== 0 || control?.frozen === 1 ||
+      deadline >= num(window, "valid_until")) throw new DbError("Object dispatch is no longer authorized");
 }
 
 export type ObjectSettlement = { kind: "unknown" | "confirmed" | "absent" | "failed" };

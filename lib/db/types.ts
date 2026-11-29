@@ -199,6 +199,7 @@ export interface RenditionInput {
   recipeVersion: string;
 }
 export interface ImageCommitInput {
+  selection?: { categoryId: string; sourceRevision: number };
   image: ImageInput;
   renditions: RenditionInput[];
   review: ReviewInput;
@@ -251,6 +252,8 @@ export interface ReleaseInput {
   dailyLimit?: { tag: string; utcStart: number; utcEnd: number; max: number };
 }
 export interface PublicCategory { id: string; slug: string; label: string; parentId: string | null }
+export const illustrativeImageCaption = "Ilustrační foto";
+
 export interface PublicImage {
   id: string;
   alt: string;
@@ -260,6 +263,7 @@ export interface PublicImage {
   license: string | null;
   licenseUrl: string | null;
   illustration: boolean;
+  illustrationCaption?: typeof illustrativeImageCaption;
   digest: string;
   dHash: string;
   normalizedUrl: string;

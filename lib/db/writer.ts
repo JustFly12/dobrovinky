@@ -35,13 +35,17 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     putSource: (input: SourceInput) => db.write(tx => discovery.putSource(tx, input)),
     isEnabledPublisher: (publisherId: string) => db.read(tx => discovery.isEnabledPublisher(tx, publisherId)),
     getEnabledDiscoverySource: (sourceId: string) => db.read(tx => discovery.getEnabledDiscoverySource(tx, sourceId)),
+    getEnabledMediaSource: (sourceId: string) => db.read(tx => discovery.getEnabledMediaSource(tx, sourceId)),
+    getImageSubject: (fence: Fence, item: SourceItemState) => fenced(fence, tx => discovery.getImageSubject(tx, item)),
+    checkImageCandidate: (fence: Fence, image: ImageCommitInput["image"], categoryId: string) =>
+      fenced(fence, (tx, now) => publication.inspectImageCandidate(tx, now, image, categoryId)),
     getIngestionOrigin: (origin: string) => db.read(tx => discovery.ingestionOrigin(tx, origin)),
     getIngestionRobots: (origin: string, at: number) => db.read(tx => discovery.ingestionRobots(tx, origin, at)),
     getLatestIngestionRobots: (origin: string) => db.read(tx => discovery.ingestionRobots(tx, origin)),
     cacheIngestionRobots: (fence: Fence, origin: string, text: string) =>
       fenced(fence, (tx, now) => discovery.cacheIngestionRobots(tx, now, origin, text)),
     beginIngestionRequest: (fence: Fence, origin: string, delayMs: number,
-      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState }) =>
+      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true }) =>
       fenced(fence, (tx, now) => discovery.beginIngestionRequest(tx, now, origin, delayMs, authority)),
     finishIngestionRequest: (fence: Fence, origin: string, retryAt?: number) =>
       fenced(fence, (tx, now) => discovery.finishIngestionRequest(tx, now, origin, retryAt)),
@@ -95,7 +99,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
       fenced(fence, (tx, now) => discovery.finishArticleFetch(tx, now, id, receipt)),
     commitStage: (fence: Fence, input: StageCommitInput) => fenced(fence, (tx, now) => discovery.commitStage(tx, now, input)),
     putCategory: (fence: Fence, input: CategoryInput) => fenced(fence, (tx, now) => publication.putCategory(tx, now, input)),
-    commitImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, tx => publication.commitImage(tx, input, mediaDeliveryOrigin)),
+    commitImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, (tx, now) => publication.commitImage(tx, input, mediaDeliveryOrigin, now)),
     recentImageUses: (since: number, limit = 3000) => db.read(tx => publication.recentImageUses(tx, since, limit)),
     projectedLiveBytes: (id: string) => db.read(tx => publication.projectedLiveBytes(tx, id)),
     prepareArticle: (fence: Fence, input: ArticlePreparation) => fenced(fence, tx => publication.prepareArticle(tx, input)),
@@ -122,6 +126,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     reserveObject: (fence: Fence, input: ObjectOperation) => fenced(fence, (tx, now) => accounting.reserveObject(tx, now, input)),
     reserveRecoveryObject: (fence: Fence, input: ObjectOperation) =>
       fenced(fence, (tx, now) => accounting.reserveObject(tx, now, input, true)),
+    authorizeObjectDispatch: (fence: Fence, id: string, timeoutMs: number) =>
+      fenced(fence, (tx, now) => accounting.authorizeObjectDispatch(tx, now, id, timeoutMs)),
     settleObject: (fence: Fence, id: string, receipt: ObjectSettlement) =>
       fenced(fence, (tx, now) => accounting.settleObject(tx, now, id, receipt)),
     withdraw: (fence: Fence, input: WithdrawalIntent) => fenced(fence, (tx, now) => publication.withdraw(tx, now, input)),

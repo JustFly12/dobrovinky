@@ -64,10 +64,16 @@ export function createReader(target: DatabaseTarget) {
           [nonempty(input.categoryId, "category"), head, before, limit]);
       return { state, head, cards: rows.map(card) };
     }),
-    getFeatures: (hour: number, scope?: Pick<DbState, "incarnation" | "visibilityEpoch">) => db.read(async tx => {
+    getFeatures: (hour: number, scope?: Pick<DbState, "incarnation" | "visibilityEpoch">, categoryId?: string) => db.read(async tx => {
       verifyVisibility(await publicState(tx), scope);
-      return (await tx.query(`SELECT ${cardFields} FROM public_feature f JOIN public_article a ON f.article_id=a.id
-        WHERE a.delivery_verified=1 AND f.hour=? ORDER BY f.rank LIMIT 100`, [integer(hour, "feature hour")])).map(card);
+      const at = integer(hour, "feature hour");
+      const rows = categoryId === undefined
+        ? await tx.query(`SELECT ${cardFields} FROM public_feature f JOIN public_article a ON f.article_id=a.id
+          WHERE a.delivery_verified=1 AND f.hour=? ORDER BY f.rank LIMIT 100`, [at])
+        : await tx.query(`SELECT ${cardFields} FROM public_feature f JOIN public_article a ON f.article_id=a.id
+          JOIN public_category_member m ON m.article_id=a.id WHERE a.delivery_verified=1
+          AND f.hour=? AND m.category_id=? ORDER BY f.rank LIMIT 100`, [at, nonempty(categoryId, "category")]);
+      return rows.map(card);
     }),
     getJokePool: (bucket: number, revision?: number, scope?: Pick<DbState, "incarnation" | "visibilityEpoch">) =>
       db.read(async tx => {

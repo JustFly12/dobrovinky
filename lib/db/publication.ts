@@ -1,13 +1,14 @@
+import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
 import type { Row, Session } from "./connection";
-import { liveObjectBytes, verifyReleaseMediaCapacity } from "./accounting";
+import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
 import { assertCurrentItem, computeExtractionDigest, itemRow, recordReview } from "./discovery";
 import {
   array, checkDigest, completeText, DbError, digest, emitChange, expectChange, first, https,
   integer, nonempty, num, optionalNum, optionalStr, parse, required, siteState, str,
 } from "./store";
-import { renditionByteCaps, renditionRoles } from "./types";
+import { illustrativeImageCaption, renditionByteCaps, renditionRoles } from "./types";
 import type {
-  ArticlePreparation, CategoryInput, HoldArticleInput, ImageCommitInput, ImageUse, PublicArticle, PublicImage, PreparedTranslation, ReleaseInput,
+  ArticlePreparation, CategoryInput, ExtractionMedia, HoldArticleInput, ImageCommitInput, ImageInput, ImageUse, PublicArticle, PublicImage, PreparedTranslation, ReleaseInput,
   ScheduleInput, TextVersion, WithdrawalIntent, WithdrawalReceipt,
 } from "./types";
 
@@ -96,14 +97,24 @@ async function assertManifestDelivery(tx: Session, imageId: string, manifest: Ro
   }
 }
 
-export async function commitImage(tx: Session, input: ImageCommitInput, origin?: string) {
+export async function commitImage(tx: Session, input: ImageCommitInput, origin: string | undefined, now: number) {
   if (!origin) throw new DbError("Configure a trusted media delivery origin");
   const { image, item, review, renditions } = input;
   const sourceItem = await itemRow(tx, item.id);
   assertCurrentItem(sourceItem, item);
   if (item.stage !== "full-passed") throw new DbError("Image review requires a full-text pass");
   if (image.origin === "publisher" && image.itemId !== item.id) throw new DbError("Publisher image does not own this item");
-  if (!await first(tx, "SELECT 1 FROM source WHERE id=? AND enabled=1", [image.sourceId])) throw new DbError("Image source is disabled");
+  const source = await first(tx, "SELECT kind,config_revision FROM source WHERE id=? AND enabled=1", [image.sourceId]);
+  if (!source) throw new DbError("Image source is disabled");
+  if (input.selection) {
+    const expectedKind = image.origin === "publisher"
+      ? (source.kind === "news" || source.kind === "link") && image.sourceId === sourceItem.source_id
+      : source.kind === "image";
+    if (!expectedKind || source.config_revision !== input.selection.sourceRevision) throw new DbError("Stale image source policy");
+    const conflict = await inspectImageCandidate(tx, now, image, input.selection.categoryId);
+    if (conflict) throw new DbError(conflict);
+    await verifyProjectedRenditionCapacity(tx, now, renditions.map(r => ({ key: r.objectKey, bytes: r.bytes })));
+  }
   if (renditions.length !== renditionRoles.length || renditionRoles.some(role => renditions.filter(r => r.role === role).length !== 1)) {
     throw new DbError("Exactly five logical rendition roles are required", 400);
   }
@@ -139,7 +150,16 @@ export async function commitImage(tx: Session, input: ImageCommitInput, origin?:
     }
   }
   const manifest = await loadRenditions(tx, image.id);
-  await recordReview(tx, item.id, "image", imageEvidence(item.inputDigest, image.id, image.digest, manifest), review);
+  const target = imageEvidence(item.inputDigest, image.id, image.digest, manifest);
+  const prior = input.selection && await first(tx, "SELECT digest,item_id,stage,decision,flags FROM review WHERE id=?", [review.id]);
+  if (prior) {
+    if (prior.item_id !== item.id || prior.stage !== "image" || prior.digest !== target ||
+        prior.decision !== review.decision || prior.flags !== JSON.stringify(review.flags)) {
+      throw new DbError("Image review idempotency conflict");
+    }
+  } else {
+    await recordReview(tx, item.id, "image", target, review);
+  }
   return { imageId: image.id, imageReviewId: review.id, decision: review.decision };
 }
 
@@ -301,6 +321,7 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
     adapterVersion: str(extraction, "adapter_version"), bodyDigest: str(extraction, "body_digest"), outcome: "clean",
     byline: optionalStr(extraction, "byline") ?? undefined, publishedAt: optionalNum(extraction, "published_at") ?? undefined,
     sourceUrl: str(extraction, "source_url"), imageCreditUrl: optionalStr(extraction, "image_credit_url") ?? undefined,
+    ...((extraction.figures === undefined || extraction.figures === null) ? {} : { figures: parse<ExtractionMedia[]>(extraction, "figures") }),
   });
   if (original?.role !== "original" || original.extraction_id !== extraction.id || original.extraction_digest !== extractedDigest ||
       extraction.digest !== extractedDigest || JSON.stringify(text(original)) !== JSON.stringify(extracted)) {
@@ -356,15 +377,8 @@ export async function schedule(tx: Session, input: ScheduleInput) {
   return { id: input.articleId, revision: integer(input.expectedRevision + 1, "article revision"), state: "scheduled" as const };
 }
 
-function sameImage(image: Row, previous: Row) {
-  if (image.digest === previous.digest || image.normalized_url === previous.normalized_url) return true;
-  let difference = BigInt(`0x${str(image, "dhash")}`) ^ BigInt(`0x${str(previous, "dhash")}`);
-  let distance = 0;
-  while (difference && distance <= 8) {
-    difference &= difference - 1n;
-    distance += 1;
-  }
-  return distance <= 8;
+function imageIdentity(row: Row) {
+  return { digest: str(row, "digest"), normalizedUrl: str(row, "normalized_url"), dHash: str(row, "dhash") };
 }
 
 export async function recentImageUses(tx: Session, since: number, limit: number): Promise<ImageUse[]> {
@@ -376,21 +390,35 @@ export async function recentImageUses(tx: Session, since: number, limit: number)
     usedAt: num(r, "used_at"), categoryId: str(r, "category_id") }));
 }
 
-async function checkImageReuse(tx: Session, now: number, image: Row, id: string) {
-  const global = await tx.query(`SELECT i.digest,i.normalized_url,i.dhash FROM article a JOIN image i ON i.id=a.image_id
-    WHERE a.state='published' ORDER BY a.release_seq DESC LIMIT 39`);
-  if (global.some(previous => sameImage(image, previous))) throw new DbError("Image repeats in the latest 39 releases");
+async function imageReuseConflict(tx: Session, now: number, image: Pick<ImageInput, "digest" | "normalizedUrl" | "dHash" | "origin">, id: string) {
+  const global = await tx.query(`SELECT i.digest,i.normalized_url,i.dhash FROM public_article p JOIN article a ON a.id=p.id JOIN image i ON i.id=a.image_id WHERE p.delivery_verified=1 ORDER BY p.release_seq DESC LIMIT ?`,
+    [recentDisplayCount]);
+  if (global.some(previous => sameImage(image, imageIdentity(previous)))) return "Image repeats in the latest 39 releases";
   const scopes = await tx.query("SELECT ancestor_id FROM category_ancestor WHERE category_id=?", [id]);
   for (const scope of scopes) {
     const rows = await tx.query(`SELECT i.digest,i.normalized_url,i.dhash FROM public_category_member m
-      JOIN article a ON a.id=m.article_id JOIN image i ON i.id=a.image_id WHERE m.category_id=? ORDER BY m.release_seq DESC LIMIT 39`,
-      [str(scope, "ancestor_id")]);
-    if (rows.some(previous => sameImage(image, previous))) throw new DbError("Image repeats in a category stream");
+      JOIN public_article p ON p.id=m.article_id JOIN article a ON a.id=p.id JOIN image i ON i.id=a.image_id
+      WHERE p.delivery_verified=1 AND m.category_id=? ORDER BY m.release_seq DESC LIMIT ?`,
+      [str(scope, "ancestor_id"), recentDisplayCount]);
+    if (rows.some(previous => sameImage(image, imageIdentity(previous)))) return "Image repeats in a category stream";
   }
-  if (image.origin === "publisher") return;
+  if (image.origin === "publisher") return null;
   const cooldown = await tx.query(`SELECT i.digest,i.normalized_url,i.dhash FROM image_use u JOIN image i ON i.id=u.image_id
-    WHERE u.used_at>? ORDER BY u.used_at DESC LIMIT 3001`, [now - 30 * 86_400_000]);
-  if (cooldown.length > 3000 || cooldown.some(previous => sameImage(image, previous))) throw new DbError("Pool image cooldown cannot clear");
+    WHERE u.used_at>? ORDER BY u.used_at DESC LIMIT 3001`, [now - stockCooldownMs]);
+  if (cooldown.length > 3000 || cooldown.some(previous => sameImage(image, imageIdentity(previous)))) return "Pool image cooldown cannot clear";
+  return null;
+}
+
+export async function inspectImageCandidate(tx: Session, now: number, image: ImageInput, categoryId: string) {
+  if (!await first(tx, "SELECT 1 FROM category WHERE id=? AND active=1", [categoryId])) return "Image category is inactive";
+  const exact = await first(tx, `SELECT id FROM image WHERE digest=? AND
+    (id<>? OR origin<>? OR source_id<>? OR item_id IS NOT ? OR normalized_url<>?)`,
+    [image.digest, image.id, image.origin, image.sourceId, image.itemId ?? null, image.normalizedUrl]);
+  const publisherOwned = await first(tx, `SELECT id FROM image WHERE normalized_url=? AND id<>?
+    AND (origin='publisher' OR ?='publisher') AND (item_id IS NULL OR item_id IS NOT ?)`,
+    [image.normalizedUrl, image.id, image.origin, image.itemId ?? null]);
+  if (exact || publisherOwned) return "Image fingerprint or publisher asset is assigned elsewhere";
+  return imageReuseConflict(tx, now, image, categoryId);
 }
 
 async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnType<typeof loadArticleEvidence>>) {
@@ -398,7 +426,9 @@ async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnTyp
     id: str(gate.image, "id"), alt: str(gate.image, "alt"), credit: str(gate.image, "credit"),
     sourcePageUrl: str(gate.image, "source_page_url"), creator: optionalStr(gate.image, "creator"),
     license: optionalStr(gate.image, "license"), licenseUrl: optionalStr(gate.image, "license_url"),
-    illustration: gate.image.illustration === 1, digest: str(gate.image, "digest"), dHash: str(gate.image, "dhash"),
+    illustration: gate.image.illustration === 1,
+    ...(gate.image.illustration === 1 ? { illustrationCaption: illustrativeImageCaption } : {}),
+    digest: str(gate.image, "digest"), dHash: str(gate.image, "dhash"),
     normalizedUrl: str(gate.image, "normalized_url"),
     renditions: gate.manifest.map(r => ({ role: str(r, "role") as PublicImage["renditions"][number]["role"],
       url: str(r, "url"), width: num(r, "width"), height: num(r, "height"), digest: str(r, "digest") })),
@@ -439,7 +469,10 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
     }
   }
   await verifyReleaseMediaCapacity(tx, now, str(gate.image, "id"));
-  await checkImageReuse(tx, now, gate.image, str(article, "category_id"));
+  const imageConflict = await imageReuseConflict(tx, now, {
+    ...imageIdentity(gate.image), origin: str(gate.image, "origin") as ImageInput["origin"],
+  }, str(article, "category_id"));
+  if (imageConflict) throw new DbError(imageConflict);
   const sequence = integer(state.lastReleaseSeq + 1, "release sequence");
   await expectChange(tx, `UPDATE article SET state='published',released_at=?,release_seq=?,revision=revision+1
     WHERE id=? AND state='scheduled' AND revision=?`, [now, sequence, input.articleId, input.expectedRevision]);

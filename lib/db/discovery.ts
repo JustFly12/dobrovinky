@@ -340,6 +340,17 @@ export async function getEnabledDiscoverySource(tx: Session, sourceId: string) {
   return row ? mapSource(row) : null;
 }
 
+export async function getEnabledMediaSource(tx: Session, sourceId: string) {
+  const row = await first(tx, "SELECT * FROM source WHERE id=? AND enabled=1 AND kind='image'", [sourceId]);
+  return row ? mapSource(row) : null;
+}
+
+export async function getImageSubject(tx: Session, item: SourceItemState) {
+  const row = await itemRow(tx, item.id);
+  assertCurrentItem(row, item);
+  return { sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id") };
+}
+
 export async function listDueSources(tx: Session, now: number, limit: number) {
   const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at,p.last_error
     FROM source s JOIN poll_state p ON p.source_id=s.id
@@ -375,15 +386,15 @@ export async function cacheIngestionRobots(tx: Session, now: number, origin: str
 }
 
 export async function beginIngestionRequest(tx: Session, now: number, origin: string, delayMs: number,
-  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState }) {
+  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true }) {
   if (authority) {
-    const source = await getEnabledDiscoverySource(tx, authority.sourceId);
+    const source = await (authority.indexedMedia ? getEnabledMediaSource : getEnabledDiscoverySource)(tx, authority.sourceId);
     if (!source || source.revision !== authority.revision) throw new DbError("Stale request source policy");
     if (authority.publisherId && !await isEnabledPublisher(tx, authority.publisherId)) throw new DbError("Request publisher is disabled");
     if (authority.item) {
       const row = await itemRow(tx, authority.item.id);
       assertCurrentItem(row, authority.item);
-      if (row.source_id !== authority.sourceId) throw new DbError("Article request source mismatch");
+      if (!authority.indexedMedia && row.source_id !== authority.sourceId) throw new DbError("Article request source mismatch");
     }
   }
   const delay = integer(delayMs, "origin delay", 3000);
