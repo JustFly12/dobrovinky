@@ -1,8 +1,9 @@
+import { assertSlots, sequenceIndex } from "../jokes/rotation";
 import { connect } from "./connection";
 import type { Row, Session } from "./connection";
-import { first, integer, mapState, nonempty, num, optionalStr, parse, required, str, verifyVisibility } from "./store";
+import { DbError, first, integer, mapState, nonempty, num, optionalStr, parse, required, str, verifyVisibility } from "./store";
 import type {
-  DatabaseTarget, DbState, PublicArticle, PublicCard, PublicCategory, PublicChange, PublicJokePool, ScanInput,
+  DatabaseTarget, DbState, PublicArticle, PublicCard, PublicCategory, PublicChange, PublicJoke, PublicJokePool, ScanInput,
 } from "./types";
 
 const cardFields = "a.id,a.slug,a.category_id,a.release_seq,a.released_at,a.headline,a.perex,a.image";
@@ -92,6 +93,41 @@ export function createReader(target: DatabaseTarget) {
             label: str(joke, "label"), attributionUrl: str(joke, "attribution_url") })) };
         return pool;
       }),
+    jokesForPage: (bucket: number, revision: number | null | undefined, absoluteSlots: readonly number[],
+      scope?: Pick<DbState, "incarnation" | "visibilityEpoch">) => db.read(async tx => {
+      const state = await publicState(tx);
+      verifyVisibility(state, scope);
+      integer(bucket, "joke bucket");
+      assertSlots(absoluteSlots);
+      const empty = () => ({ state, revision: null, jokes: absoluteSlots.map(() => null) });
+      if (revision === null) return empty();
+      const pool = revision === undefined
+        ? await first(tx, `SELECT p.revision,p.activation_bucket,s.prefix_length,s.cycle_length
+          FROM public_joke_pool_state p JOIN public_joke_sequence s USING(revision)
+          WHERE p.activation_bucket<=? ORDER BY p.activation_bucket DESC LIMIT 1`, [bucket])
+        : await first(tx, `SELECT p.revision,p.activation_bucket,s.prefix_length,s.cycle_length
+          FROM public_joke_pool_state p JOIN public_joke_sequence s USING(revision)
+          WHERE p.revision=? AND p.activation_bucket<=?`, [integer(revision, "joke pool revision", 1), bucket]);
+      if (!pool) {
+        if (revision !== undefined) throw new DbError("Pinned joke revision is unavailable", 409);
+        return empty();
+      }
+      const activeRevision = num(pool, "revision");
+      const index = sequenceIndex(bucket - num(pool, "activation_bucket"), num(pool, "prefix_length"), num(pool, "cycle_length"));
+      const block = absoluteSlots.length ? await first(tx, `SELECT
+        a.joke_id AS id0,a.text AS text0,a.label AS label0,a.attribution_url AS url0,
+        z.joke_id AS id1,z.text AS text1,z.label AS label1,z.attribution_url AS url1
+        FROM public_joke_bucket b
+        LEFT JOIN public_joke_pool a ON a.revision=b.revision AND a.ordinal=b.first_ordinal
+        LEFT JOIN public_joke_pool z ON z.revision=b.revision AND z.ordinal=b.second_ordinal
+        WHERE b.revision=? AND b.block_index=?`, [activeRevision, index]) : undefined;
+      const jokes = absoluteSlots.map((slot): PublicJoke | null => {
+        if (!block || block[`id${slot}`] === null) return null;
+        return { id: str(block, `id${slot}`), text: str(block, `text${slot}`), label: str(block, `label${slot}`),
+          attributionUrl: str(block, `url${slot}`) };
+      });
+      return { state, revision: activeRevision, jokes };
+    }),
     getChange: (eventId: string) => db.read(async tx => {
       const state = await publicState(tx);
       const row = await first(tx, "SELECT * FROM public_change WHERE id=? AND incarnation=?",

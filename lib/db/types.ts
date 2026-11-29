@@ -329,6 +329,14 @@ export interface JokeInput {
   fitRulesVersion: string;
   fit: "pass" | "fail";
 }
+export type ObservedJokeInput = Pick<JokeInput, "id" | "sourceId" | "itemKey" | "attributionUrl" | "label" | "text" | "provenance"> & {
+  expectedSourceRevision?: number;
+};
+export interface BuildJokePoolInput {
+  activationBucket: number;
+  seed: string;
+  jokeIds: readonly string[];
+}
 export interface JokePoolInput {
   activationBucket: number;
   algorithmVersion: string;

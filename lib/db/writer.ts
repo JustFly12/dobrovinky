@@ -8,7 +8,7 @@ import * as publication from "./publication";
 import * as jokes from "./jokes";
 import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, parse, siteState, str } from "./store";
 import type {
-  ArticleFetchReceipt, ArticlePreparation, CategoryInput, ClaimInput, DatabaseTarget, Fence, HoldArticleInput, ImageCommitInput, ItemStage, JokeInput, JokePoolInput,
+  ArticleFetchReceipt, ArticlePreparation, BuildJokePoolInput, CategoryInput, ClaimInput, DatabaseTarget, Fence, HoldArticleInput, ImageCommitInput, ItemStage, JokeInput, JokePoolInput, ObservedJokeInput,
   ObjectOperation, PollCommitInput, PublicChange, PublisherInput, QuotaObservation, ReleaseInput, RestoreInputs, ReviewInput,
   ScheduleInput, SourceInput, SourceItemInput, SourceItemState, StageCommitInput, UsageReservation, UsageSettlement, WithdrawalIntent,
 } from "./types";
@@ -35,6 +35,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     putSource: (input: SourceInput) => db.write(tx => discovery.putSource(tx, input)),
     isEnabledPublisher: (publisherId: string) => db.read(tx => discovery.isEnabledPublisher(tx, publisherId)),
     getEnabledDiscoverySource: (sourceId: string) => db.read(tx => discovery.getEnabledDiscoverySource(tx, sourceId)),
+    getJokeSource: (sourceId: string, enabledOnly = true) => db.read(tx => discovery.getJokeSource(tx, sourceId, enabledOnly)),
     getEnabledMediaSource: (sourceId: string) => db.read(tx => discovery.getEnabledMediaSource(tx, sourceId)),
     getImageSubject: (fence: Fence, item: SourceItemState) => fenced(fence, tx => discovery.getImageSubject(tx, item)),
     checkImageCandidate: (fence: Fence, image: ImageCommitInput["image"], categoryId: string) =>
@@ -47,7 +48,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     cacheIngestionRobots: (fence: Fence, origin: string, text: string) =>
       fenced(fence, (tx, now) => discovery.cacheIngestionRobots(tx, now, origin, text)),
     beginIngestionRequest: (fence: Fence, origin: string, delayMs: number,
-      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true }) =>
+      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true; jokeSource?: true }) =>
       fenced(fence, (tx, now) => discovery.beginIngestionRequest(tx, now, origin, delayMs, authority)),
     finishIngestionRequest: (fence: Fence, origin: string, retryAt?: number) =>
       fenced(fence, (tx, now) => discovery.finishIngestionRequest(tx, now, origin, retryAt)),
@@ -114,6 +115,15 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     publishReady: (fence: Fence, input: ReleaseInput) => fenced(fence, (tx, now) => publication.publishReady(tx, now, input)),
     featureHour: (fence: Fence, hour: number, articleIds: string[]) =>
       fenced(fence, (tx, now) => publication.featureHour(tx, now, hour, articleIds)),
+    ingestJoke: (fence: Fence, input: ObservedJokeInput) => fenced(fence, tx => jokes.ingestJoke(tx, input)),
+    ingestJokePage: (fence: Fence, inputs: readonly ObservedJokeInput[], mode: "cached" | "live") =>
+      fenced(fence, async tx => {
+        integer(inputs.length, "joke page size", 0, 500);
+        const results: Awaited<ReturnType<typeof jokes.ingestJoke>>[] = [];
+        for (const input of inputs) results.push(await jokes.ingestJoke(tx, input, mode === "cached"));
+        return results;
+      }),
+    buildJokePool: (fence: Fence, input: BuildJokePoolInput) => fenced(fence, (tx, now) => jokes.buildJokePool(tx, now, input)),
     putJoke: (fence: Fence, input: JokeInput) => fenced(fence, tx => jokes.putJoke(tx, input)),
     reviewJoke: (fence: Fence, id: string, inputDigest: string, review: ReviewInput) =>
       fenced(fence, tx => jokes.reviewJoke(tx, id, inputDigest, review)),

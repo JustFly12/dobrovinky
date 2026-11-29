@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect } from "./connection";
+import { migrateJokeSequences } from "./jokes";
 import { emitChange, first } from "./store";
 import type { DatabaseTarget } from "./types";
 
@@ -9,6 +10,7 @@ const filenames = [
   "0002_publication.sql",
   "0003_publication_evidence.sql",
   "0004_ingestion_evidence.sql",
+  "0005_joke_sequence.sql",
 ] as const;
 
 export const schemaVersion = filenames.length;
@@ -59,6 +61,9 @@ export function createMigrator(target: DatabaseTarget, clock = Date.now) {
             await tx.run("UPDATE job_lease SET expires_at=0");
             await tx.run("DELETE FROM public_change");
             await emitChange(tx, appliedAt, "restore");
+          }
+          if (migration.version === 5 && await migrateJokeSequences(tx)) {
+            await emitChange(tx, appliedAt, "jokes", { visibility: true });
           }
           await tx.run("INSERT INTO schema_migration VALUES (?,?,?,?)",
             [migration.version, migration.filename, migration.checksum, appliedAt]);

@@ -1,3 +1,4 @@
+import { sourceOffJokes } from "./jokes";
 import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
@@ -569,8 +570,7 @@ export async function withdraw(tx: Session, now: number, input: WithdrawalIntent
   } else {
     await tx.run("UPDATE source SET enabled=0 WHERE id=?", [targetId]);
     await tx.run("UPDATE source_item SET stage='blocked',reason='source-off',revision=revision+1 WHERE source_id=? AND stage<>'blocked'", [targetId]);
-    await tx.run("DELETE FROM public_joke_pool WHERE joke_id IN (SELECT id FROM joke WHERE source_id=?)", [targetId]);
-    await tx.run("UPDATE joke SET state='withdrawn',reason='source-off' WHERE source_id=? AND state<>'withdrawn'", [targetId]);
+    await sourceOffJokes(tx, now, targetId);
     articles = await tx.query(`SELECT a.id,a.slug,a.category_id FROM article a JOIN source_item i ON i.id=a.item_id
       JOIN image m ON m.id=a.image_id WHERE a.state<>'withdrawn' AND (i.source_id=? OR m.source_id=?)`, [targetId, targetId]);
   }

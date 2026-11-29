@@ -1,40 +1,76 @@
-import { createHash } from "node:crypto";
 import { validateJokeFit } from "../joke-fit";
+import { areNearJokes, FIT_RULES_VERSION, identifyJoke, sha256 } from "../jokes/identity";
+import { compileRotation, createChangedRotation, createRotation, JOKE_BUCKET_MS, JOKE_ROTATION_VERSION, sequenceIndex } from "../jokes/rotation";
 import type { Session } from "./connection";
 import { recordReview } from "./discovery";
-import { array, checkDigest, DbError, emitChange, first, https, integer, nonempty, num, required, str } from "./store";
-import type { JokeInput, JokePoolInput, ReviewInput } from "./types";
+import { array, checkDigest, DbError, emitChange, first, https, integer, nonempty, num, optionalStr, required, str } from "./store";
+import type { BuildJokePoolInput, JokeInput, JokePoolInput, ObservedJokeInput, ReviewInput } from "./types";
 
-export async function putJoke(tx: Session, input: JokeInput) {
-  if (!await first(tx, "SELECT 1 FROM source WHERE id=? AND kind='joke' AND enabled=1", [input.sourceId])) {
-    throw new DbError("Joke source is disabled");
+export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached = false) {
+  const source = await first(tx, "SELECT enabled,config_revision FROM source WHERE id=? AND kind='joke'", [input.sourceId]);
+  const allowed = cached
+    ? !await first(tx, "SELECT 1 FROM admin_action WHERE target_kind='source' AND target_id=? LIMIT 1", [input.sourceId])
+    : source?.enabled === 1;
+  if (!source || !allowed || input.expectedSourceRevision !== undefined && source.config_revision !== input.expectedSourceRevision) {
+    throw new DbError("Joke source is disabled or stale");
   }
   const raw = nonempty(input.text, "joke text", 4096);
-  if (input.fit === "pass" && !validateJokeFit(raw).fits) throw new DbError("Joke failed deterministic fit");
-  if (createHash("sha256").update(raw, "utf8").digest("hex") !== checkDigest(input.digest)) throw new DbError("Joke digest mismatch");
-  const key = nonempty(input.itemKey, "joke item key");
-  const seen = await first(tx, "SELECT joke_id FROM joke_discovery WHERE source_id=? AND item_key=?", [input.sourceId, key]);
-  if (seen) return { id: str(seen, "joke_id"), created: false };
-  const duplicates = await tx.query("SELECT id FROM joke WHERE digest=? OR canonical_digest=?",
-    [input.digest, checkDigest(input.canonicalDigest)]);
-  if (duplicates.length > 1) throw new DbError("Conflicting joke identities");
-  const id = duplicates[0] ? str(duplicates[0], "id") : nonempty(input.id, "joke ID");
-  const created = !duplicates.length;
-  if (created) {
+  const key = nonempty(input.itemKey, "joke item key", 1024);
+  const alikAnchor = /^https:\/\/www\.alik\.cz\/v\/kratke(?:\/\d+)?\/?#cislo-\d+$/.test(input.attributionUrl);
+  const attributionUrl = alikAnchor ? input.attributionUrl : https(input.attributionUrl, "joke attribution");
+  const provenance = nonempty(input.provenance, "joke provenance", 4096);
+  const provenanceDigest = sha256(provenance);
+  const identity = identifyJoke(raw);
+  const { digest, canonicalDigest, signature, fit } = identity;
+  const seen = await first(tx, "SELECT joke_id,disposition,fit_reason FROM joke_observation WHERE source_id=? AND item_key=? AND digest=? AND provenance_digest=?",
+    [input.sourceId, key, digest, provenanceDigest]);
+  if (seen) return { id: str(seen, "joke_id"), created: false, disposition: str(seen, "disposition"), fitReason: str(seen, "fit_reason") };
+  // A malformed representation must not reserve the canonical identity ahead of a fitting one.
+  const rejectedKey = sha256(JSON.stringify(["fit-failed", canonicalDigest]));
+  let match = await first(tx, "SELECT id FROM joke WHERE digest=?", [digest]);
+  let disposition = match ? "exact-duplicate" : null;
+  if (!match) {
+    match = await first(tx, "SELECT id FROM joke WHERE canonical_digest=? AND fit='pass'", [canonicalDigest]);
+    if (!fit.fits && !match) match = await first(tx, "SELECT id FROM joke WHERE canonical_digest=?", [rejectedKey]);
+    if (match) disposition = "canonical-duplicate";
+  }
+  if (!match && fit.fits) {
+    const rows = await tx.query("SELECT id,text FROM joke WHERE fit='pass' ORDER BY id");
+    for (const row of rows) {
+      const existing = identifyJoke(str(row, "text"));
+      if (existing.fit.fits && (existing.canonicalDigest === canonicalDigest || areNearJokes(existing.signature, signature))) {
+        match = row;
+        disposition = existing.canonicalDigest === canonicalDigest ? "canonical-duplicate" : "near-duplicate";
+        break;
+      }
+    }
+  }
+  const id = match ? str(match, "id") : nonempty(input.id, "joke ID");
+  if (!match) {
     await tx.run(`INSERT INTO joke (id,source_id,item_key,attribution_url,label,text,digest,canonical_digest,similarity_signature,
       provenance,fit_rules_version,fit,state,reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-      [id, input.sourceId, key, https(input.attributionUrl, "joke attribution"), nonempty(input.label, "joke label"), raw,
-        input.digest, input.canonicalDigest, nonempty(input.similaritySignature, "joke similarity signature", 8192),
-        nonempty(input.provenance, "joke provenance", 2048), nonempty(input.fitRulesVersion, "joke fit rules"), input.fit,
-        input.fit === "pass" ? "candidate" : "rejected", input.fit === "pass" ? null : "fit"]);
+      [id, input.sourceId, sha256(JSON.stringify([key, digest])), attributionUrl, nonempty(input.label, "joke label"), raw,
+        digest, fit.fits ? canonicalDigest : rejectedKey, JSON.stringify(fit.fits ? signature : []),
+        provenance, FIT_RULES_VERSION, fit.fits ? "pass" : "fail", fit.fits ? "candidate" : "rejected", fit.fits ? null : fit.reason]);
   }
-  await tx.run("INSERT INTO joke_discovery VALUES (?,?,?,?)", [input.sourceId, key, id, created ? null : "duplicate"]);
+  disposition ??= fit.fits ? "candidate" : "rejected";
+  await tx.run("INSERT INTO joke_discovery VALUES (?,?,?,?) ON CONFLICT DO NOTHING", [input.sourceId, key, id, match ? disposition : null]);
+  await tx.run("INSERT INTO joke_observation VALUES (?,?,?,?,?,?,?,?,?,?)",
+    [input.sourceId, key, digest, provenanceDigest, id, attributionUrl, raw, provenance, fit.reason, disposition]);
+  return { id, created: !match, disposition, fitReason: fit.reason };
+}
+
+export async function putJoke(tx: Session, input: JokeInput) {
+  if (input.fit === "pass" && !validateJokeFit(input.text).fits) throw new DbError("Joke failed deterministic fit");
+  if (sha256(input.text) !== checkDigest(input.digest)) throw new DbError("Joke digest mismatch");
+  const { id, created } = await ingestJoke(tx, input);
   return { id, created };
 }
 
 export async function reviewJoke(tx: Session, id: string, jokeDigest: string, review: ReviewInput) {
   const row = required(await first(tx, "SELECT j.*,s.enabled FROM joke j JOIN source s ON s.id=j.source_id WHERE j.id=?", [id]), "Unknown joke");
-  if (row.state !== "candidate" || row.enabled !== 1 || row.digest !== jokeDigest || row.fit !== "pass") {
+  if (row.state !== "candidate" || row.enabled !== 1 || row.digest !== jokeDigest || row.fit !== "pass" ||
+      !validateJokeFit(str(row, "text")).fits) {
     throw new DbError("Joke is stale, disabled, or incomplete");
   }
   await recordReview(tx, id, "joke", jokeDigest, review);
@@ -54,24 +90,162 @@ export async function listApprovedJokes(tx: Session, limit: number) {
   }));
 }
 
-export async function createJokePool(tx: Session, now: number, input: JokePoolInput) {
-  const bucket = integer(input.activationBucket, "joke activation bucket", Math.floor(now / 600_000));
-  const checkpoint = array(input.checkpoint, "pool checkpoint", 500);
-  const algorithm = nonempty(input.algorithmVersion, "pool algorithm version");
-  array(input.jokeIds, "pool membership", 500);
-  if (new Set(input.jokeIds).size !== input.jokeIds.length) throw new DbError("Pool membership has duplicate jokes");
-  const previous = await first(tx, "SELECT * FROM joke_pool ORDER BY revision DESC LIMIT 1");
-  if (previous && num(previous, "activation_bucket") >= bucket) throw new DbError("Pool activation must advance");
-  const revision = integer((previous ? num(previous, "revision") : 0) + 1, "joke pool revision", 1);
-  await tx.run("INSERT INTO joke_pool VALUES (?,?,?,?)", [revision, bucket, checkpoint, algorithm]);
-  await tx.run("INSERT INTO public_joke_pool_state VALUES (?,?,?,?)", [revision, bucket, checkpoint, algorithm]);
-  for (const [ordinal, id] of input.jokeIds.entries()) {
-    const row = required(await first(tx, `SELECT j.text,j.label,j.attribution_url FROM joke j JOIN source s ON s.id=j.source_id
-      WHERE j.id=? AND j.state='approved' AND j.fit='pass' AND s.enabled=1`, [id]), "Joke is not approved and fit");
-    await tx.run("INSERT INTO joke_member VALUES (?,?,?)", [revision, id, ordinal]);
-    await tx.run("INSERT INTO public_joke_pool VALUES (?,?,?,?,?,?)",
-      [revision, ordinal, id, str(row, "text"), str(row, "label"), str(row, "attribution_url")]);
+async function history(tx: Session, revision: number, activationBucket: number, ids: readonly string[]) {
+  const previousAppearances: Record<string, number> = Object.create(null);
+  const pending = new Set(ids);
+  let previousBucket: string[] = [];
+  let end = activationBucket - 1;
+  const revisions = await tx.query(`SELECT p.revision,p.activation_bucket,s.prefix_length,s.cycle_length
+    FROM joke_pool p JOIN public_joke_sequence s USING(revision)
+    WHERE p.revision<? ORDER BY p.revision DESC`, [revision]);
+  for (const [index, row] of revisions.entries()) {
+    const start = num(row, "activation_bucket");
+    const prefix = num(row, "prefix_length");
+    const cycle = num(row, "cycle_length");
+    const blocks = await tx.query(`SELECT b.block_index,j1.joke_id AS first_id,j2.joke_id AS second_id
+      FROM public_joke_bucket b
+      LEFT JOIN joke_member j1 ON j1.revision=b.revision AND j1.ordinal=b.first_ordinal
+      LEFT JOIN joke_member j2 ON j2.revision=b.revision AND j2.ordinal=b.second_ordinal
+      WHERE b.revision=? ORDER BY b.block_index`, [num(row, "revision")]);
+    const delta = end - start;
+    const priorIndex = sequenceIndex(delta, prefix, cycle);
+    const latest = new Map<string, number>();
+    for (const block of blocks) {
+      const offset = num(block, "block_index");
+      if (offset > delta) break;
+      const appeared = start + offset + (offset < prefix ? 0 : Math.floor((delta - offset) / cycle) * cycle);
+      const members = [optionalStr(block, "first_id"), optionalStr(block, "second_id")]
+        .filter((id): id is string => id !== null);
+      if (index === 0 && offset === priorIndex) previousBucket = members;
+      for (const id of members) {
+        if (pending.has(id) || previousBucket.includes(id)) latest.set(id, Math.max(latest.get(id) ?? -1, appeared));
+      }
+    }
+    for (const id of previousBucket) previousAppearances[id] = activationBucket - 1;
+    for (const [id, bucket] of latest) {
+      if (pending.delete(id)) previousAppearances[id] = bucket;
+    }
+    if (!pending.size) break;
+    end = start - 1;
   }
+  return { previousAppearances, previousBucket, hasPrevious: revisions.length > 0 };
+}
+
+async function materializeSequence(tx: Session, revision: number, activationBucket: number, seed: string, ids: readonly string[]) {
+  const previous = await history(tx, revision, activationBucket, ids);
+  const input = { ids, revision: String(revision), seed, activationBucket };
+  const checkpoint = previous.hasPrevious
+    ? createChangedRotation({ ...input, ...previous })
+    : createRotation(input);
+  const { slotsByBucket, prefixLength, cycleLength } = compileRotation(checkpoint);
+  const members = await tx.query("SELECT joke_id,ordinal FROM joke_member WHERE revision=?", [revision]);
+  const ordinals = new Map(members.map(row => [str(row, "joke_id"), num(row, "ordinal")]));
+  await tx.run("INSERT INTO joke_sequence VALUES (?,?,?)", [revision, seed, JSON.stringify(checkpoint)]);
+  await tx.run("INSERT INTO public_joke_sequence VALUES (?,?,?)", [revision, prefixLength, cycleLength]);
+  // A single bounded statement avoids up to 500 hosted statement round-trips.
+  await tx.run(`INSERT INTO public_joke_bucket
+    SELECT ?,CAST(key AS INTEGER),json_extract(value,'$[0]'),json_extract(value,'$[1]') FROM json_each(?)`,
+    [revision, JSON.stringify(slotsByBucket.map(pair => pair.map(id => id === null ? null : ordinals.get(id))))]);
+}
+
+function isRedundant(existing: readonly ReturnType<typeof identifyJoke>[], identity: ReturnType<typeof identifyJoke>) {
+  return existing.some(old => old.canonicalDigest === identity.canonicalDigest || areNearJokes(old.signature, identity.signature));
+}
+
+export async function migrateJokeSequences(tx: Session) {
+  const pools = await tx.query("SELECT revision,activation_bucket FROM joke_pool ORDER BY revision");
+  for (const pool of pools) {
+    const revision = num(pool, "revision");
+    const members = await tx.query(`SELECT m.joke_id,j.text,j.state,j.fit,s.enabled FROM joke_member m
+      JOIN joke j ON j.id=m.joke_id JOIN source s ON s.id=j.source_id WHERE m.revision=? ORDER BY m.ordinal`, [revision]);
+    const canonical: ReturnType<typeof identifyJoke>[] = [];
+    for (const row of members) {
+      const identity = identifyJoke(str(row, "text"));
+      if (row.state !== "approved" || row.fit !== "pass" || row.enabled !== 1 || !identity.fit.fits || isRedundant(canonical, identity)) {
+        await tx.run("DELETE FROM public_joke_pool WHERE revision=? AND joke_id=?", [revision, str(row, "joke_id")]);
+      } else if (await first(tx, "SELECT 1 FROM public_joke_pool WHERE revision=? AND joke_id=?", [revision, str(row, "joke_id")])) {
+        canonical.push(identity);
+      }
+    }
+    // Legacy rows may contain caller-supplied checkpoints. Public readers only need the block projection.
+    await tx.run("UPDATE public_joke_pool_state SET checkpoint='[]' WHERE revision=?", [revision]);
+    await materializeSequence(tx, revision, num(pool, "activation_bucket"), `legacy-jokes-${revision}`, members.map(row => str(row, "joke_id")));
+  }
+  return pools.length > 0;
+}
+
+async function buildPool(tx: Session, now: number, input: BuildJokePoolInput, legacy?: JokePoolInput) {
+  const previous = await first(tx, "SELECT revision,activation_bucket FROM joke_pool ORDER BY revision DESC LIMIT 1");
+  const nextBoundary = Math.floor(now / JOKE_BUCKET_MS) + (previous ? 1 : 0);
+  const bucket = integer(input.activationBucket, "joke activation bucket", 0, Math.floor(Number.MAX_SAFE_INTEGER / JOKE_BUCKET_MS));
+  const seed = nonempty(input.seed, "joke sequence seed");
+  const ids = [...input.jokeIds];
+  array(ids, "pool membership", 500);
+  if (new Set(ids).size !== ids.length) throw new DbError("Pool membership has duplicate jokes");
+  if (previous && num(previous, "activation_bucket") >= bucket) {
+    const existing = !legacy && await first(tx, "SELECT revision FROM joke_pool WHERE activation_bucket=?", [bucket]);
+    if (existing) {
+      const revision = num(existing, "revision");
+      const stored = await first(tx, "SELECT seed FROM joke_sequence WHERE revision=?", [revision]);
+      const members = await tx.query("SELECT joke_id FROM joke_member WHERE revision=? ORDER BY ordinal", [revision]);
+      if (stored?.seed === seed && JSON.stringify(members.map(row => row.joke_id)) === JSON.stringify(ids)) {
+        return { revision, activationBucket: bucket, created: false };
+      }
+    }
+    throw new DbError("Pool activation must advance");
+  }
+  integer(bucket, "joke activation bucket", nextBoundary);
+  const revision = integer((previous ? num(previous, "revision") : 0) + 1, "joke pool revision", 1);
+  const rows = await tx.query(`SELECT j.text
+    FROM json_each(?) requested JOIN joke j ON j.id=requested.value JOIN source s ON s.id=j.source_id
+    WHERE j.state='approved' AND j.fit='pass' AND s.enabled=1 ORDER BY CAST(requested.key AS INTEGER)`, [JSON.stringify(ids)]);
+  const unique: ReturnType<typeof identifyJoke>[] = [];
+  if (rows.length !== ids.length) throw new DbError("Joke is not approved and fit");
+  for (const row of rows) {
+    const identity = identifyJoke(str(row, "text"));
+    if (!identity.fit.fits) throw new DbError("Joke is not approved and fit under the current rules");
+    if (isRedundant(unique, identity)) {
+      throw new DbError("Pool membership contains redundant jokes");
+    }
+    unique.push(identity);
+  }
+  const checkpoint = legacy ? array(legacy.checkpoint, "pool checkpoint", 500) : "[]";
+  const algorithmVersion = legacy ? nonempty(legacy.algorithmVersion, "pool algorithm version") : JOKE_ROTATION_VERSION;
+  await tx.run("INSERT INTO joke_pool VALUES (?,?,?,?)", [revision, bucket, checkpoint, algorithmVersion]);
+  await tx.run("INSERT INTO public_joke_pool_state VALUES (?,?,?,?)", [revision, bucket, "[]", algorithmVersion]);
+  await tx.run(`INSERT INTO joke_member SELECT ?,value,CAST(key AS INTEGER) FROM json_each(?)`, [revision, JSON.stringify(ids)]);
+  await tx.run(`INSERT INTO public_joke_pool SELECT ?,m.ordinal,j.id,j.text,j.label,j.attribution_url
+    FROM joke_member m JOIN joke j ON j.id=m.joke_id WHERE m.revision=?`, [revision, revision]);
+  await materializeSequence(tx, revision, bucket, seed, ids);
+  return { revision, activationBucket: bucket, created: true };
+}
+
+export async function buildJokePool(tx: Session, now: number, input: BuildJokePoolInput) {
+  const result = await buildPool(tx, now, input);
+  if (result.created) await emitChange(tx, now, "jokes");
+  return { revision: result.revision, activationBucket: result.activationBucket };
+}
+
+export async function createJokePool(tx: Session, now: number, input: JokePoolInput) {
+  const result = await buildPool(tx, now, {
+    activationBucket: input.activationBucket, seed: `legacy-jokes-${input.activationBucket}`, jokeIds: input.jokeIds,
+  }, input);
   await emitChange(tx, now, "jokes");
-  return { revision, activationBucket: bucket };
+  return { revision: result.revision, activationBucket: result.activationBucket };
+}
+
+export async function sourceOffJokes(tx: Session, now: number, sourceId: string) {
+  const removed = await tx.run("DELETE FROM public_joke_pool WHERE joke_id IN (SELECT id FROM joke WHERE source_id=?)", [sourceId]);
+  await tx.run("UPDATE joke SET state='withdrawn',reason='source-off' WHERE source_id=? AND state<>'withdrawn'", [sourceId]);
+  if (!removed) return;
+  const previous = required(await first(tx, `SELECT p.revision,p.activation_bucket,s.seed FROM joke_pool p
+    JOIN joke_sequence s USING(revision) ORDER BY p.revision DESC LIMIT 1`), "Missing prior joke revision");
+  const members = await tx.query("SELECT joke_id FROM public_joke_pool WHERE revision=? ORDER BY ordinal", [num(previous, "revision")]);
+  if (members.length === (await tx.query("SELECT joke_id FROM joke_member WHERE revision=?", [num(previous, "revision")])).length) return;
+  const activationBucket = Math.max(Math.floor(now / JOKE_BUCKET_MS), num(previous, "activation_bucket")) + 1;
+  // Visibility still changes even if there is no representable boundary left.
+  if (activationBucket > Math.floor(Number.MAX_SAFE_INTEGER / JOKE_BUCKET_MS)) return;
+  await buildPool(tx, now, {
+    seed: str(previous, "seed"), jokeIds: members.map(row => str(row, "joke_id")), activationBucket,
+  });
 }

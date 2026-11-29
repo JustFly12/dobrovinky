@@ -63,7 +63,8 @@ function validateCheckpoint(c: RotationCheckpoint) {
  */
 export function jokesForSlots(c: RotationCheckpoint, bucket: number, absoluteSlots: readonly number[]): (string | null)[] {
   validateCheckpoint(c);
-  if (!validBucket(bucket) || bucket < c.activationBucket || !Array.isArray(absoluteSlots) || absoluteSlots.some((s) => s !== 0 && s !== 1) || new Set(absoluteSlots).size !== absoluteSlots.length) throw new Error('Invalid bucket or slots');
+  if (!validBucket(bucket) || bucket < c.activationBucket) throw new Error('Invalid bucket');
+  assertSlots(absoluteSlots);
   if (c.mode === 'ring') {
     const start = (BigInt(bucket - c.activationBucket) * 2n) % BigInt(c.ring.length);
     return absoluteSlots.map((slot) => c.ring[Number((start + BigInt(slot)) % BigInt(c.ring.length))]);
@@ -72,14 +73,69 @@ export function jokesForSlots(c: RotationCheckpoint, bucket: number, absoluteSlo
   let previous = [...c.previousBucket];
   let result: (string | null)[] = [];
   for (let b = c.activationBucket; b <= bucket; b++) {
-    result = [];
-    for (let slot = 0; slot < 2; slot++) {
-      const index = queue.findIndex((id) => !previous.includes(id) && !result.includes(id));
-      if (index < 0) result.push(null);
-      else { const [id] = queue.splice(index, 1); result.push(id); queue.push(id); }
-    }
+    result = draw(queue, previous);
     previous = result.filter((id): id is string => id !== null);
     if (b === bucket) break;
   }
   return absoluteSlots.map((slot) => result[slot]);
+}
+
+export const JOKE_BUCKET_MS = 600_000;
+export const JOKE_AFTER_STORIES = Object.freeze([4, 14] as const);
+export const JOKE_ROTATION_VERSION = 'bucket-blocks-v1';
+
+export function assertSlots(slots: readonly number[]) {
+  if (!Array.isArray(slots) || slots.some(slot => slot !== 0 && slot !== 1) ||
+      new Set(slots).size !== slots.length) throw new Error('Invalid joke slots');
+}
+
+export function sequenceIndex(delta: number, prefixLength: number, cycleLength: number) {
+  return delta < prefixLength ? delta : prefixLength + (delta - prefixLength) % cycleLength;
+}
+
+type BucketSlots = [string | null, string | null];
+
+function draw(queue: string[], previous: string[]): BucketSlots {
+  const next = (): string | null => {
+    const index = queue.findIndex(id => !previous.includes(id));
+    if (index < 0) return null;
+    const [id] = queue.splice(index, 1);
+    // Append after both draws, so the second slot cannot repeat the first.
+    return id;
+  };
+  const first = next();
+  const second = next();
+  if (first !== null) queue.push(first);
+  if (second !== null) queue.push(second);
+  return [first, second];
+}
+
+/** Compile immutable one-bucket blocks off the request path. With >=4 members
+ * the queue after the first draw always has two unblocked entries at its front.
+ * The remaining queue therefore rotates by two. Smaller states cycle as well.
+ */
+export function compileRotation(checkpoint: RotationCheckpoint) {
+  validateCheckpoint(checkpoint);
+  const slotsByBucket: BucketSlots[] = [];
+  if (checkpoint.mode === 'ring') {
+    const ring = checkpoint.ring;
+    const cycleLength = ring.length / (ring.length % 2 === 0 ? 2 : 1);
+    for (let index = 0; index < cycleLength; index++) {
+      slotsByBucket.push([ring[index * 2 % ring.length], ring[(index * 2 + 1) % ring.length]]);
+    }
+    return { prefixLength: 0, cycleLength, slotsByBucket };
+  }
+  const queue = [...checkpoint.ring] as string[];
+  let previous = [...checkpoint.previousBucket];
+  const seen = new Map<string, number>();
+  for (let index = 0; index <= queue.length + 2; index++) {
+    const key = JSON.stringify([queue, previous]);
+    const repeat = seen.get(key);
+    if (repeat !== undefined) return { prefixLength: repeat, cycleLength: index - repeat, slotsByBucket };
+    seen.set(key, index);
+    const slots = draw(queue, previous);
+    slotsByBucket.push(slots);
+    previous = slots.filter((id): id is string => id !== null);
+  }
+  throw new Error('Joke rotation cycle exceeded its bound');
 }

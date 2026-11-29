@@ -7,7 +7,7 @@ import {
 } from "./store";
 import type {
   ArticleFetchReceipt, ExtractionInput, ExtractionMedia, IngestionOrigin, ItemStage, PublisherInput, PollCommitInput, PollState, ReviewInput,
-  SourceInput, SourceItemInput, SourceItemState, StageCommitInput,
+  SourceInput, SourceItemInput, SourceItemState, SourceKind, StageCommitInput,
 } from "./types";
 
 async function configuredEnabled(tx: Session, kind: "source" | "publisher", id: string,
@@ -319,9 +319,9 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
 }
 
 
-function mapSource(row: Row) {
+function mapSource<Kind extends SourceKind = "news" | "link">(row: Row) {
   return {
-    id: str(row, "id"), kind: str(row, "kind") as "news" | "link", enabled: true,
+    id: str(row, "id"), kind: str(row, "kind") as Kind, enabled: row.enabled === 1,
     adapterKey: str(row, "adapter_key"), adapterVersion: str(row, "adapter_version"), url: str(row, "url"),
     language: str(row, "language"), attribution: str(row, "attribution"), termsUrl: optionalStr(row, "terms_url"),
     revision: num(row, "config_revision"), periodMs: num(row, "period_ms"), rank: num(row, "rank"),
@@ -340,9 +340,14 @@ export async function getEnabledDiscoverySource(tx: Session, sourceId: string) {
   return row ? mapSource(row) : null;
 }
 
+export async function getJokeSource(tx: Session, sourceId: string, enabledOnly: boolean) {
+  const row = await first(tx, "SELECT * FROM source WHERE id=? AND kind='joke' AND (enabled=1 OR ?=0)", [sourceId, Number(enabledOnly)]);
+  return row ? mapSource<"joke">(row) : null;
+}
+
 export async function getEnabledMediaSource(tx: Session, sourceId: string) {
   const row = await first(tx, "SELECT * FROM source WHERE id=? AND enabled=1 AND kind='image'", [sourceId]);
-  return row ? mapSource(row) : null;
+  return row ? mapSource<"image">(row) : null;
 }
 
 export async function getImageSubject(tx: Session, item: SourceItemState) {
@@ -386,9 +391,10 @@ export async function cacheIngestionRobots(tx: Session, now: number, origin: str
 }
 
 export async function beginIngestionRequest(tx: Session, now: number, origin: string, delayMs: number,
-  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true }) {
+  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true; jokeSource?: true }) {
   if (authority) {
-    const source = await (authority.indexedMedia ? getEnabledMediaSource : getEnabledDiscoverySource)(tx, authority.sourceId);
+    const source = authority.jokeSource ? await getJokeSource(tx, authority.sourceId, true) :
+      await (authority.indexedMedia ? getEnabledMediaSource : getEnabledDiscoverySource)(tx, authority.sourceId);
     if (!source || source.revision !== authority.revision) throw new DbError("Stale request source policy");
     if (authority.publisherId && !await isEnabledPublisher(tx, authority.publisherId)) throw new DbError("Request publisher is disabled");
     if (authority.item) {
