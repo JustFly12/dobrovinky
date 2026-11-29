@@ -42,4 +42,4 @@ The [visual-test guide](docs/visual/README.md) explains platform-specific own ba
 
 Each agent commits its verified task, using explicit paths and a serialized staging window. Review fixes receive separate commits. [Repository security](docs/repository-security.md) describes the checksum-pinned Gitleaks scanner, clone-local pre-commit setup and independent GitHub CI checks. Credentials, local databases, backups, logs and generated caches stay out of Git. A scanner supplements review; it cannot guarantee that every secret will be found.
 
-This checkout has not been pushed to GitHub. Remote setup, repository visibility and publishing require explicit owner instructions.
+Check the configured destination before any push. Remote changes, repository visibility and publishing require explicit owner instructions.
