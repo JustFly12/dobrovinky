@@ -23,6 +23,13 @@ function checkKey(key: Uint8Array) {
   if (!key || key.byteLength < 32) throw new Error("Refresh requires its own signing key of at least 32 bytes");
 }
 
+export function decodeRefreshSecret(value: string | undefined): Uint8Array {
+  if (!value || !/^[A-Za-z0-9_-]{43,171}$/.test(value)) throw new Error("Invalid refresh configuration");
+  const key = Buffer.from(value, "base64url");
+  if (key.byteLength < 32 || key.toString("base64url") !== value) throw new Error("Invalid refresh configuration");
+  return key;
+}
+
 function signature(path: string, timestamp: number, body: Uint8Array, key: Uint8Array) {
   return createHmac("sha256", key).update(`POST\n${path}\n${timestamp}\n`, "utf8").update(body).digest();
 }

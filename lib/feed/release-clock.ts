@@ -1,5 +1,6 @@
 const hourMs = 3_600_000;
 const dayMs = 24 * hourMs;
+export const publicationJob = "publication";
 export const releaseGapMs = 15 * 60_000;
 export const featureHourMs = hourMs;
 export const featuredCardLimit = 3;
@@ -36,4 +37,9 @@ export function nextReleaseTime(instant: number) {
   const open = pragueInstant(date + 6 * hourMs);
   const close = pragueInstant(date + 23 * hourMs);
   return instant < close ? Math.max(open, instant) : pragueInstant(date + dayMs + 6 * hourMs);
+}
+
+export function eligibleReleaseAt(now: number, dueAt: number, lastReleasedAt: number | null, gap = releaseGapMs) {
+  const afterGap = lastReleasedAt === null ? now : lastReleasedAt + gap;
+  return nextReleaseTime(Math.max(now, dueAt, afterGap));
 }

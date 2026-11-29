@@ -1,15 +1,15 @@
 import type { JokePage } from "../jokes/adapters";
 import { randomBytes } from "node:crypto";
-import { featureHourMs } from "../feed/release-clock";
+import { featureHourMs, publicationJob } from "../feed/release-clock";
 import { connect } from "./connection";
 import type { Session } from "./connection";
 import * as accounting from "./accounting";
 import type { ObjectSettlement } from "./accounting";
 import * as discovery from "./discovery";
-import { releaseDue } from "./release";
+import { hasDueRelease, releaseDue } from "./release";
 import * as publication from "./publication";
 import * as jokes from "./jokes";
-import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, parse, siteState, str } from "./store";
+import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, optionalNum, parse, siteState, str } from "./store";
 import type {
   ArticleFetchReceipt, ArticlePreparation, BuildJokePoolInput, CategoryInput, ClaimInput, DatabaseTarget, Fence, HoldArticleInput, ImageCommitInput, ItemStage, JokeInput, JokePoolInput, ObservedJokeInput,
   ObjectOperation, PollCommitInput, PublicChange, PublisherInput, QuotaObservation, ReleaseInput, RestoreInputs, ReviewInput,
@@ -78,13 +78,21 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
       const expires = integer(now + integer(input.ttlMs, "lease duration", 1, 86_400_000), "lease expiry");
       const active = await first(tx, "SELECT * FROM job_lease WHERE name=?", [job]);
       if (active && num(active, "expires_at") > now) return null;
-      const run = await first(tx, "SELECT finished_at FROM job_run WHERE job=? AND due_at=?", [job, dueAt]);
-      if (run && run.finished_at !== null) return null;
+      const run = await first(tx, "SELECT finished_at,reason,retry_at FROM job_run WHERE job=? AND due_at=?", [job, dueAt]);
+      if (run) {
+        const retryAt = optionalNum(run, "retry_at");
+        if (retryAt === null && run.finished_at !== null) return null;
+        if (retryAt !== null && retryAt > now) {
+          const mayWake = job === publicationJob && run.reason !== "media-capacity" && await hasDueRelease(tx, now);
+          if (!mayWake) return null;
+        }
+      }
       const token = integer((active ? num(active, "token") : 0) + 1, "lease fence", 1);
       await tx.run(`INSERT INTO job_lease VALUES (?,?,?,?) ON CONFLICT(name) DO UPDATE SET
         owner=excluded.owner,expires_at=excluded.expires_at,token=excluded.token`, [job, owner, expires, token]);
       await tx.run(`INSERT INTO job_run (job,due_at,owner,token,started_at) VALUES (?,?,?,?,?)
-        ON CONFLICT(job,due_at) DO UPDATE SET owner=excluded.owner,token=excluded.token,started_at=excluded.started_at`,
+        ON CONFLICT(job,due_at) DO UPDATE SET owner=excluded.owner,token=excluded.token,started_at=excluded.started_at,
+          finished_at=NULL,outcome=NULL,reason=NULL,retry_at=NULL`,
         [job, dueAt, owner, token, now]);
       const fence: Fence = { job, owner, token, incarnation: (await siteState(tx)).incarnation };
       return fence;
@@ -94,12 +102,14 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
       await expectChange(tx, "UPDATE job_lease SET expires_at=? WHERE name=? AND token=?", [expiresAt, fence.job, fence.token]);
       return expiresAt;
     }),
-    finishClaim: (fence: Fence, outcome: "success" | "failure" | "hold", itemCount: number, reason?: string) =>
+    finishClaim: (fence: Fence, outcome: "success" | "failure" | "hold", itemCount: number, reason?: string, retryAt?: number) =>
       db.write(async tx => {
         const now = clock();
         await assertFence(tx, fence, now);
-        await expectChange(tx, "UPDATE job_run SET finished_at=?,outcome=?,item_count=?,reason=? WHERE job=? AND token=? AND finished_at IS NULL",
-          [now, outcome, integer(itemCount, "run count"), reason ? nonempty(reason, "run reason") : null, fence.job, fence.token]);
+        await expectChange(tx, `UPDATE job_run SET finished_at=?,outcome=?,item_count=COALESCE(item_count,0)+?,reason=?,retry_at=?
+          WHERE job=? AND token=? AND finished_at IS NULL`,
+          [now, outcome, integer(itemCount, "run count"), reason ? nonempty(reason, "run reason") : null,
+            retryAt === undefined ? null : integer(retryAt, "job retry time"), fence.job, fence.token]);
         await expectChange(tx, "UPDATE job_lease SET expires_at=? WHERE name=? AND token=?", [now, fence.job, fence.token]);
       }),
     upsertItem: (fence: Fence, sourceId: string, input: SourceItemInput) => fenced(fence, tx => discovery.upsertItem(tx, sourceId, input)),
@@ -165,6 +175,11 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     withdraw: (fence: Fence, input: WithdrawalIntent) => fenced(fence, (tx, now) => publication.withdraw(tx, now, input)),
     listRefresh: (at: number, limit = 50) => db.read(tx => listRefresh(tx, at, limit)),
     listDueRefresh: (fence: Fence, limit = 50) => fenced(fence, (tx, now) => listRefresh(tx, now, limit)),
+    nextRefreshAt: (fence: Fence) => fenced(fence, async tx => {
+      const row = await first(tx, `SELECT MIN(next_retry_at) AS due FROM refresh_event
+        WHERE incarnation=? AND acknowledged_at IS NULL`, [fence.incarnation]);
+      return row ? optionalNum(row, "due") : null;
+    }),
     finishRefresh: (fence: Fence, id: string, expectedAttempts: number, nextRetryAt?: number) => fenced(fence, async (tx, now) => {
       const row = await first(tx, "SELECT * FROM refresh_event WHERE id=? AND incarnation=?", [id, fence.incarnation]);
       if (!row || row.attempts !== expectedAttempts) throw new DbError("Stale refresh receipt");

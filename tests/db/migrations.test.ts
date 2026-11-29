@@ -21,8 +21,8 @@ describe("database migrations", () => {
     const filename = tempDatabase();
     const migrator = createMigrator({ kind: "local", filename });
     try {
-      expect(await migrator.migrate()).toEqual({ from: 0, to: 7, applied: [1, 2, 3, 4, 5, 6, 7] });
-      expect(await migrator.migrate()).toEqual({ from: 7, to: 7, applied: [] });
+      expect(await migrator.migrate()).toEqual({ from: 0, to: 8, applied: [1, 2, 3, 4, 5, 6, 7, 8] });
+      expect(await migrator.migrate()).toEqual({ from: 8, to: 8, applied: [] });
     } finally {
       migrator.close();
     }
@@ -49,7 +49,7 @@ describe("database migrations", () => {
       } finally {
         db.close();
       }
-      expect(await migrator.migrate()).toEqual({ from: 1, to: 7, applied: [2, 3, 4, 5, 6, 7] });
+      expect(await migrator.migrate()).toEqual({ from: 1, to: 8, applied: [2, 3, 4, 5, 6, 7, 8] });
       const upgraded = new DatabaseSync(filename);
       try {
         expect(upgraded.prepare("SELECT name FROM publisher").get()?.name).toBe("Public name");
@@ -82,7 +82,7 @@ describe("database migrations", () => {
         );
         old.exec("UPDATE public_state SET last_release_seq=1; UPDATE site_state SET last_release_seq=1");
       } finally { old.close(); }
-      expect(await migrator.migrate()).toEqual({ from: 2, to: 7, applied: [3, 4, 5, 6, 7] });
+      expect(await migrator.migrate()).toEqual({ from: 2, to: 8, applied: [3, 4, 5, 6, 7, 8] });
       const reader = createReader(target);
       const db = new DatabaseSync(target.filename, { readOnly: true });
       try {
@@ -96,4 +96,30 @@ describe("database migrations", () => {
     } finally { migrator.close(); }
   });
 
+});
+
+it("backfills an empty v7 feature snapshot and reconstructs its public marker on restore", async () => {
+  const { createMigrator } = await import("../../lib/db/migrator");
+  const { createReader } = await import("../../lib/db/reader");
+  const { createWriter } = await import("../../lib/db/writer");
+  const hour = Date.UTC(2026, 10, 29, 12);
+  const clock = () => hour + 3_600_001;
+  const target = { kind: "local" as const, filename: tempDatabase() };
+  const migrator = createMigrator(target, clock);
+  await migrator.migrate(7);
+  const sql = new DatabaseSync(target.filename);
+  try {
+    sql.prepare("INSERT INTO featured_snapshot VALUES (?)").run(hour);
+    expect(await migrator.migrate()).toEqual({ from: 7, to: 8, applied: [8] });
+    const reader = createReader(target, { cursorKey: Buffer.alloc(32, 29), clock });
+    const writer = createWriter(target, { clock });
+    try {
+      expect(await reader.readFeed()).toMatchObject({ featureHour: hour, featured: [] });
+      sql.exec("DELETE FROM public_feature_snapshot");
+      const fence = (await writer.claim({ job: "restore", owner: "fixture", dueAt: clock(), ttlMs: 1000 }))!;
+      const prior = await reader.getState();
+      expect(await writer.beginRestoredIncarnation(fence)).toMatchObject({ revision: prior.revision, visibilityEpoch: prior.visibilityEpoch });
+      expect(await reader.readFeed()).toMatchObject({ featureHour: hour, featured: [] });
+    } finally { reader.close(); writer.close(); }
+  } finally { sql.close(); migrator.close(); }
 });

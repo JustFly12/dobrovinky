@@ -1,5 +1,8 @@
 import { sourceOffJokes } from "./jokes";
-import { featureHourMs, featureLookbackMs, featuredCardLimit } from "../feed/release-clock";
+import {
+  eligibleReleaseAt, featuredCardLimit, featureHourMs, featureLookbackMs, nextReleaseTime,
+  pragueDay, releaseGapMs, seniorTopic, seniorTopInterest,
+} from "../feed/release-clock";
 import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
@@ -485,6 +488,25 @@ async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnTyp
 
 export class ReleaseEvidenceChanged extends DbError {}
 export class ReleaseCapacityUnavailable extends DbError {}
+export class SeniorInterestTooLow extends DbError {}
+export class SeniorDailyLimitReached extends DbError {
+  constructor(readonly nextDue: number) { super("Senior topic daily limit has been reached"); }
+}
+
+const hasSeniorTag = `(EXISTS (SELECT 1 FROM article_tag t WHERE t.article_id=a.id AND t.tag=?)
+  OR EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value=?))`;
+
+async function assertSeniorAdmission(tx: Session, now: number, articleId: string) {
+  const senior = await first(tx, `SELECT r.interest FROM article a JOIN review r ON r.id=a.full_review_id
+    WHERE a.id=? AND ${hasSeniorTag}`, [articleId, seniorTopic, seniorTopic]);
+  if (!senior) return;
+  if (senior.interest !== seniorTopInterest) throw new SeniorInterestTooLow("Senior topic requires the top interest score");
+
+  const { start, end } = pragueDay(now);
+  const released = await first(tx, `SELECT 1 FROM article a JOIN review r ON r.id=a.full_review_id
+    WHERE a.released_at>=? AND a.released_at<? AND ${hasSeniorTag} LIMIT 1`, [start, end, seniorTopic, seniorTopic]);
+  if (released) throw new SeniorDailyLimitReached(nextReleaseTime(end));
+}
 
 export async function publishReady(tx: Session, now: number, input: ReleaseInput) {
   const article = await articleRow(tx, input.articleId);
@@ -493,13 +515,16 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
   }
   if (article.state !== "scheduled" || article.revision !== input.expectedRevision || article.policy_version !== input.policyVersion ||
       num(article, "due_at") > now) throw new DbError("Article is stale, not scheduled, or not due");
+  const state = await siteState(tx);
+  const gap = integer(input.minimumGapMs ?? releaseGapMs, "minimum release gap", releaseGapMs);
+  if (eligibleReleaseAt(now, num(article, "due_at"), state.lastReleaseAt, gap) > now) {
+    throw new DbError(nextReleaseTime(now) > now ? "Outside the Prague release window" : "Minimum release interval has not elapsed");
+  }
+  await assertSeniorAdmission(tx, now, input.articleId);
   const gate = await loadArticleEvidence(tx, article, "admission").catch((error: unknown) => {
     if (error instanceof DbError && error.status === 409) throw new ReleaseEvidenceChanged(error.message);
     throw error;
   });
-  const state = await siteState(tx);
-  const gap = integer(input.minimumGapMs ?? 900_000, "minimum release gap", 900_000);
-  if (state.lastReleaseAt !== null && now - state.lastReleaseAt < gap) throw new DbError("Minimum release interval has not elapsed");
   if (input.dailyLimit) {
     const { tag, utcStart, utcEnd, max } = input.dailyLimit;
     if (integer(utcStart, "taste window start") > now || integer(utcEnd, "taste window end") <= now) throw new DbError("Taste window must cover release");
@@ -550,23 +575,25 @@ async function rankFeatures(tx: Session, hour: number) {
   return featured.map(row => str(row, "id"));
 }
 
-export async function featureHour(tx: Session, now: number, hour: number, suppliedIds?: string[]) {
+export async function featureHour(tx: Session, now: number, hour: number, expectedIds?: string[]) {
   integer(hour, "feature hour");
   if (hour !== Math.floor(now / featureHourMs) * featureHourMs) throw new DbError("Invalid feature hour");
-  if (await first(tx, "SELECT 1 FROM featured_snapshot WHERE hour=?", [hour])) {
-    const rows = await tx.query("SELECT article_id FROM featured WHERE hour=? ORDER BY rank", [hour]);
-    return { created: false, hour, ids: rows.map(row => str(row, "article_id")) };
+  const exists = await first(tx, "SELECT 1 FROM featured_snapshot WHERE hour=?", [hour]);
+  const ids = exists
+    ? (await tx.query("SELECT article_id FROM featured WHERE hour=? ORDER BY rank", [hour])).map(row => str(row, "article_id"))
+    : await rankFeatures(tx, hour);
+  if (expectedIds !== undefined) {
+    array(expectedIds, "expected featured IDs");
+    if (expectedIds.length !== ids.length || ids.some((id, index) => id !== expectedIds[index])) {
+      throw new DbError("Supplied feature IDs differ from the ranked order");
+    }
   }
-  const ids = suppliedIds ?? await rankFeatures(tx, hour);
-  array(ids, "featured IDs", 100);
-  if (new Set(ids).size !== ids.length) throw new DbError("Duplicate featured article");
+  if (exists) return { created: false, hour, ids };
+
   await tx.run("INSERT INTO featured_snapshot VALUES (?)", [hour]);
+  await tx.run("INSERT INTO public_feature_snapshot VALUES (?)", [hour]);
   for (const [rank, id] of ids.entries()) {
-    // Scheduled ranking uses the hour cutoff. Existing explicit fixtures use the writer clock.
-    const cutoff = suppliedIds === undefined ? hour - 1 : now;
-    const result = await tx.run(`INSERT INTO featured SELECT ?,?,id FROM public_article WHERE id=? AND delivery_verified=1 AND released_at>=?
-      AND released_at<=?`, [hour, rank, id, (suppliedIds === undefined ? hour : now) - featureLookbackMs, cutoff]);
-    if (!result) throw new DbError("Featured article is not eligible");
+    await tx.run("INSERT INTO featured VALUES (?,?,?)", [hour, rank, id]);
     await tx.run("INSERT INTO public_feature VALUES (?,?,?)", [hour, rank, id]);
   }
   await emitChange(tx, now, "feature");
@@ -636,6 +663,8 @@ export async function projectedLiveBytes(tx: Session, imageId: string) {
 
 export async function rebuildArticleProjections(tx: Session, legacyDeliveryOrigin?: string) {
   await tx.run("DELETE FROM public_feature");
+  await tx.run("DELETE FROM public_feature_snapshot");
+  await tx.run("INSERT INTO public_feature_snapshot SELECT hour FROM featured_snapshot");
   await tx.run("DELETE FROM public_category_member");
   await tx.run("DELETE FROM public_article");
   const articles = await tx.query(`SELECT a.*,e.language AS extraction_language,EXISTS (

@@ -32,6 +32,7 @@ export interface FeedPage {
 
 interface FeedSnapshot {
   state: DbState;
+  latestFeatureHour(nominalHour: number): Promise<number | null>;
   features(hour: number, categoryId?: string): Promise<PublicCard[]>;
   recent(seqs: number[]): Promise<Map<number, PublicCard["image"]>>;
   scan(input: { head: number; before: number | null; limit: number; categoryId?: string }): Promise<PublicCard[]>;
@@ -51,6 +52,7 @@ export async function assembleFeed(input: FeedInput, db: FeedSnapshot, now: numb
   const { state } = db;
   const cursor = input.cursor === undefined ? undefined : validateFeedCursor(input.cursor, key, input.scope, now, state);
   const times = cursor ?? feedClock(now);
+  const featureHour = cursor ? cursor.featureHour : await db.latestFeatureHour(times.featureHour) ?? times.featureHour;
   const head = cursor?.head ?? state.lastReleaseSeq;
   const snapshotRevision = cursor?.revision ?? state.revision;
   const previousCount = cursor?.storyCount ?? 0;
@@ -68,7 +70,7 @@ export async function assembleFeed(input: FeedInput, db: FeedSnapshot, now: numb
 
   const featured: PublicCard[] = [];
   if (!cursor) {
-    for (const card of await db.features(times.featureHour, categoryId)) {
+    for (const card of await db.features(featureHour, categoryId)) {
       if (featured.length === Math.min(featuredCardLimit, limit)) break;
       if (card.releaseSeq > head || repeatsImage(card)) continue;
       featured.push(card);
@@ -111,12 +113,12 @@ export async function assembleFeed(input: FeedInput, db: FeedSnapshot, now: numb
   });
   const next: FeedCursor = {
     v: 1, categoryId: categoryId ?? null, incarnation: state.incarnation, visibilityEpoch: state.visibilityEpoch,
-    revision: snapshotRevision, head, before, featureHour: times.featureHour, jokeBucket: times.jokeBucket,
+    revision: snapshotRevision, head, before, featureHour, jokeBucket: times.jokeBucket,
     jokeRevision: rotation.revision, recent: recentSeqs, features: excluded, storyCount,
     expiresAt: cursor?.expiresAt ?? now + cursorLifetimeMs,
   };
   return {
-    state, snapshotRevision, storiesBefore: previousCount, head, featureHour: times.featureHour, jokeBucket: times.jokeBucket, jokeRevision: rotation.revision,
+    state, snapshotRevision, storiesBefore: previousCount, head, featureHour, jokeBucket: times.jokeBucket, jokeRevision: rotation.revision,
     featured, timeline, jokes, nextCursor: hasMore ? encodeFeedCursor(next, key) : null,
   };
 }

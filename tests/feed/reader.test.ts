@@ -42,6 +42,7 @@ async function fixture() {
       last_release_seq=MAX(last_release_seq,?),last_release_at=?`).run(seq, clock());
   };
   const features = (...seqs: number[]) => {
+    db.prepare("INSERT INTO public_feature_snapshot VALUES (?)").run(hour);
     for (const [rank, seq] of seqs.entries()) {
       db.prepare("INSERT INTO public_feature VALUES (?,?,?)").run(hour, rank, `article-${seq}`);
     }

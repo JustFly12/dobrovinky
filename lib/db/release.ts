@@ -1,14 +1,22 @@
-import { nextReleaseTime, pragueDay, releaseGapMs, seniorTopic, seniorTopInterest } from "../feed/release-clock";
+import { eligibleReleaseAt, nextReleaseTime, releaseGapMs } from "../feed/release-clock";
 import type { Session } from "./connection";
-import { holdArticle, publishReady, ReleaseCapacityUnavailable, ReleaseEvidenceChanged } from "./publication";
+import {
+  holdArticle, publishReady, ReleaseCapacityUnavailable, ReleaseEvidenceChanged, SeniorDailyLimitReached, SeniorInterestTooLow,
+} from "./publication";
 import { expectChange, first, nonempty, num, siteState, str } from "./store";
 
-const policyTag = `(EXISTS (SELECT 1 FROM article_tag t WHERE t.article_id=a.id AND t.tag=?)
-  OR EXISTS (SELECT 1 FROM json_each(r.tags) WHERE value=?))`;
+const mediaRetryMs = 15_000;
 
 async function nextArticle(tx: Session) {
   return first(tx, `SELECT id,revision,policy_version,due_at FROM article
     WHERE state='scheduled' ORDER BY due_at,id LIMIT 1`);
+}
+
+export async function hasDueRelease(tx: Session, now: number) {
+  const article = await nextArticle(tx);
+  if (!article) return false;
+  const state = await siteState(tx);
+  return eligibleReleaseAt(now, num(article, "due_at"), state.lastReleaseAt) === now;
 }
 
 export type ReleaseTick =
@@ -21,8 +29,7 @@ export async function releaseDue(tx: Session, now: number, activePolicy: string)
   const article = await nextArticle(tx);
   if (!article) return { status: "waiting", nextDue: null };
   const state = await siteState(tx);
-  const earliest = Math.max(now, state.lastReleaseAt === null ? now : state.lastReleaseAt + releaseGapMs);
-  const due = nextReleaseTime(Math.max(earliest, num(article, "due_at")));
+  const due = eligibleReleaseAt(now, num(article, "due_at"), state.lastReleaseAt);
   if (due > now) return { status: "waiting", nextDue: due };
   const articleId = str(article, "id");
   const expectedRevision = num(article, "revision");
@@ -36,28 +43,20 @@ export async function releaseDue(tx: Session, now: number, activePolicy: string)
   }
   if (article.policy_version !== activePolicy) return hold("stale-policy");
 
-  const senior = await first(tx, `SELECT r.interest FROM article a JOIN review r ON r.id=a.full_review_id
-    WHERE a.id=? AND ${policyTag}`, [articleId, seniorTopic, seniorTopic]);
-  if (senior) {
-    if (senior.interest !== seniorTopInterest) return hold("senior-interest");
-    const { start, end } = pragueDay(now);
-    const used = await first(tx, `SELECT 1 FROM article a JOIN review r ON r.id=a.full_review_id
-      WHERE a.released_at>=? AND a.released_at<? AND ${policyTag} LIMIT 1`, [start, end, seniorTopic, seniorTopic]);
-    if (used) {
-      await expectChange(tx, "UPDATE article SET revision=revision+1,due_at=? WHERE id=? AND revision=?",
-        [nextReleaseTime(end), articleId, expectedRevision]);
-      return { status: "waiting", nextDue: await nextDue(now) };
-    }
-  }
-
   try {
     const result = await publishReady(tx, now, { articleId, expectedRevision, policyVersion: activePolicy });
     return { status: "released", ...result, nextDue: await nextDue(now + releaseGapMs) };
   } catch (error) {
     if (error instanceof ReleaseEvidenceChanged) return hold(error.message);
+    if (error instanceof SeniorInterestTooLow) return hold("senior-interest");
+    if (error instanceof SeniorDailyLimitReached) {
+      await expectChange(tx, "UPDATE article SET revision=revision+1,due_at=? WHERE id=? AND revision=?",
+        [error.nextDue, articleId, expectedRevision]);
+      return { status: "waiting", nextDue: await nextDue(now) };
+    }
     // Capacity is a reversible global guard. Leave the article scheduled for a later observation.
     if (error instanceof ReleaseCapacityUnavailable) {
-      return { status: "waiting", reason: "media-capacity", nextDue: nextReleaseTime(now + releaseGapMs) };
+      return { status: "waiting", reason: "media-capacity", nextDue: nextReleaseTime(now + mediaRetryMs) };
     }
     throw error;
   }

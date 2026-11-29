@@ -165,7 +165,9 @@ test("selects and publishes an approved publisher lead with five immutable attri
   });
   await f.writer.publishReady(f.fence, { articleId: article.id, expectedRevision: scheduled.revision, policyVersion: "fixture" });
   expect(await f.reader.getArticle("lead")).toMatchObject({ image: { credit: "Foto vydavatele", illustration: false } });
-  const hour = Math.floor(f.clock.now() / 3_600_000) * 3_600_000;
+  const hour = Math.floor(f.clock.now() / 3_600_000) * 3_600_000 + 3_600_000;
+  await f.writer.heartbeat(f.fence, 2 * 3_600_000);
+  await f.clock.sleep(hour - f.clock.now());
   await f.writer.featureHour(f.fence, hour, ["lead"]);
   expect((await f.reader.getFeatures(hour, undefined, "garden")).map(card => card.id)).toEqual(["lead"]);
   expect(await f.reader.getFeatures(hour, undefined, "another")).toEqual([]);

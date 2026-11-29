@@ -8,7 +8,7 @@ const timeoutMs = 8_000;
 const batchLimit = 5;
 
 export function createRefreshDelivery(options: {
-  writer: Pick<PublicationWriter, "listDueRefresh" | "finishRefresh">;
+  writer: Pick<PublicationWriter, "listDueRefresh" | "nextRefreshAt" | "finishRefresh">;
   endpoint: string;
   key: Uint8Array;
   clock?: () => number;
@@ -43,6 +43,7 @@ export function createRefreshDelivery(options: {
       if (acknowledged) result.acknowledged++;
       else result.deferred++;
     }
-    return result;
+    const nextRetryAt = await writer.nextRefreshAt(fence);
+    return nextRetryAt === null ? result : { ...result, nextRetryAt };
   };
 }

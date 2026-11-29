@@ -98,6 +98,10 @@ export function createReader(target: DatabaseTarget, options: { clock?: () => nu
     },
     readFeed: (input: FeedInput = {}, now = clock()) => db.read(async tx => assembleFeed(input, {
       state: await publicState(tx),
+      latestFeatureHour: async nominalHour => {
+        const row = await first(tx, "SELECT hour FROM public_feature_snapshot WHERE hour<=? ORDER BY hour DESC LIMIT 1", [nominalHour]);
+        return row ? num(row, "hour") : null;
+      },
       features: (hour, categoryId) => getFeatures(tx, hour, categoryId),
       recent: async seqs => {
         const rows = await tx.query(`SELECT release_seq,image FROM public_article

@@ -55,8 +55,8 @@ it("retries an unacknowledged event with the same identity and fresh signature w
       if (received.length === 1) throw new Error("reply lost");
       return new Response(null, { status: 204 });
     } });
-    expect(await delivery(fence)).toEqual({ acknowledged: 0, deferred: 1 });
-    expect(await delivery(fence)).toEqual({ acknowledged: 0, deferred: 0 });
+    expect(await delivery(fence)).toEqual({ acknowledged: 0, deferred: 1, nextRetryAt: at + 15_000 });
+    expect(await delivery(fence)).toEqual({ acknowledged: 0, deferred: 0, nextRetryAt: at + 15_000 });
     expect(await writer.listRefresh(now + 15_000)).toMatchObject([{ id: event.id, attempts: 1 }]);
     now += 15_000;
     expect(await delivery(fence)).toEqual({ acknowledged: 1, deferred: 0 });
