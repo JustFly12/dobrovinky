@@ -1,0 +1,504 @@
+{
+  "status": "PRELIMINARY first-day convenience sample; 13 decoded images reviewed full and center-cropped; three fallback matches",
+  "checked_on": "2026-11-28",
+  "sampling_run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+  "snapshot_start": "2026-11-28T13:42:01.654Z",
+  "snapshot_end": "2026-11-28T13:42:41.141Z",
+  "selection": "First item in feed order for each source with a saved cached HTML matching the item URL; one per source; exclude sources without matching saved HTML. Not random.",
+  "counts": {
+    "stories": 15,
+    "feed_image_url": 6,
+    "html_og_or_twitter_image_url": 14,
+    "html_dimensions_both": 10,
+    "exact_duplicate_metadata_urls": 0,
+    "decoded_images": 13,
+    "visually_assessed_images": 13,
+    "near_duplicate_pairs_assessed": 78,
+    "downloaded_decoded": 13,
+    "provisionally_usable": 11,
+    "unsuitable_branding_or_logo": 2,
+    "unresolved": 2,
+    "exact_content_duplicate_pairs": 0,
+    "dhash_distance_at_most_8_pairs": 0,
+    "dhash_pairs_compared": 78,
+    "current_default_deny_held": 1
+  },
+  "publisher_rows": [
+    {
+      "source": "nasa",
+      "title": "APOD: 2026 November 28 – Apollo 17 VIP Site Anaglyph",
+      "article_url": "https://science.nasa.gov/image-article/apod-2026-november-28-apollo-17-vip-site-anaglyph/",
+      "feed_image": null,
+      "html_file": "e2c6c7d975556baecea473908c5d0eb9c9b2bbb31203de6892bce21c2a079d3f.html",
+      "og_image": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/november/a17anaglyph_vanMeijgaarden_f.jpg/jcr:content/renditions/cq5dam.web.1280.1280.jpeg",
+      "og_width": null,
+      "og_height": null,
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 285717,
+        "final_url": "https://assets.science.nasa.gov/content/dam/science/cds/apod/apod/2026/november/a17anaglyph_vanMeijgaarden_f.jpg/jcr:content/renditions/cq5dam.web.1280.1280.jpeg",
+        "redirects": [],
+        "dimensions": {
+          "width": 1187,
+          "height": 1280,
+          "format": "jpeg",
+          "ratio": 0.93
+        },
+        "sha256": "14886681f110b639b6bcd39125143d223c679cb3c859a98c87609b2f8fb63ab9",
+        "dhash": "10023230786a331f"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "good-news-network",
+      "title": "Texans Work for Free on Farms That Aren’t Theirs to Send Others’ Kids to College",
+      "article_url": "https://www.goodnewsnetwork.org/texans-work-for-free-on-farms-that-arent-theirs-to-send-others-kids-to-college/",
+      "feed_image": null,
+      "html_file": "ee924c86c1821a9b99b5c83e3259cac1dea54bc3aa088a07a666ae87988572c4.html",
+      "og_image": "https://www.goodnewsnetwork.org/wp-content/uploads/2026/11/credit-Gruver-High-School.jpg",
+      "og_width": "1353",
+      "og_height": "750",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 115229,
+        "final_url": "https://www.goodnewsnetwork.org/wp-content/uploads/2026/11/credit-Gruver-High-School.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 1353,
+          "height": 750,
+          "format": "jpeg",
+          "ratio": 1.8
+        },
+        "sha256": "4945de43ad231697e102d3de24f7549f4a8102c6c30c8910db477fb9366a07e9",
+        "dhash": "f7b2b1b08ace0d13"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "reasons-to-be-cheerful",
+      "title": "Making Peace With a Himalayan ‘Ghost’",
+      "article_url": "https://reasonstobecheerful.world/snow-leopard-conservation-himalayas/",
+      "feed_image": null,
+      "html_file": "8c33eb7c0014954b26a95c1ef5b9b30e9b19d3f844ac6fc34f4eaed558730895.html",
+      "og_image": "https://reasonstobecheerful.world/wp-content/uploads/2026/11/shutterstock_1294659418-scaled.jpg",
+      "og_width": "1800",
+      "og_height": "1200",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/webp",
+        "bytes": 617128,
+        "final_url": "https://reasonstobecheerful.world/wp-content/uploads/2026/11/shutterstock_1294659418-scaled.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 1800,
+          "height": 1200,
+          "format": "webp",
+          "ratio": 1.5
+        },
+        "sha256": "715fa93ff4d930f4cdcdb4aec6f611921d1ce1f1cfa587c9425533295fc4b86f",
+        "dhash": "231333171c1e9d11"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "good-good-good",
+      "title": "‘GTA 6’ is introducing a new kind of mission: being a good partner",
+      "article_url": "https://www.goodgoodgood.co/articles/gta-be-a-good-partner",
+      "feed_image": "https://cdn.prod.website-files.com/6ac7f2e22eaacd2873850a17/6b0204c67a6a000417d4b06a_6b0204bf197ed8cfd981041d_gta-be-a-good-partner-featured.jpeg",
+      "html_file": "29b2c0d39b0b4fb7d9b047189ae553ca4dc44befdf7a0b5ca2243991776f967d.html",
+      "og_image": "https://cdn.prod.website-files.com/6ac7f2e22eaacd2873850a17/6b0204c67a6a000417d4b06a_6b0204bf197ed8cfd981041d_gta-be-a-good-partner-featured.jpeg",
+      "og_width": null,
+      "og_height": null,
+      "image_test": {
+        "status": "blocked/error",
+        "error": "ValueError: robots HTTP 403",
+        "redirects": []
+      },
+      "visual_verdict": "unavailable"
+    },
+    {
+      "source": "mit-news",
+      "title": "A tiny superconducting sandwich could help computers use less energy",
+      "article_url": "https://news.mit.edu/2026/tiny-superconducting-sandwich-could-help-computers-use-less-energy-1120",
+      "feed_image": "https://news.mit.edu/sites/default/files/styles/news_article__cover_image__original/public/images/202611/mit-psfc-moodera-ingla-sandwich.jpg?itok=mQc4T7Ds",
+      "html_file": "06caffa3d555e0aec626688a3188f0f0ad1a3595d110cca1675001b0cc3e587a.html",
+      "og_image": "https://news.mit.edu/sites/default/files/images/202611/mit-psfc-moodera-ingla-sandwich.jpg",
+      "og_width": null,
+      "og_height": null,
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 189763,
+        "final_url": "https://news.mit.edu/sites/default/files/images/202611/mit-psfc-moodera-ingla-sandwich.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 1500,
+          "height": 1000,
+          "format": "jpeg",
+          "ratio": 1.5
+        },
+        "sha256": "b09f961c70cff1e98e7a4a1a1d8801c660097233d07665fa7cd202bdb96ed2b9",
+        "dhash": "0b1b515111191b1b"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "sciencedaily",
+      "title": "Breathing less oxygen tripled lifespan in mice with a deadly brain disorder",
+      "article_url": "https://www.sciencedaily.com/releases/2026/11/261125045304.htm",
+      "feed_image": null,
+      "html_file": "d38e781e69fd269d5ac7a74e9c9ea08c3586dfa1a0ceaa22ffc1ea65c01ffd17.html",
+      "og_image": "https://www.sciencedaily.com/images/1920/human-brain-neuron-activity.webp",
+      "og_width": "1920",
+      "og_height": "1080",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/webp",
+        "bytes": 198228,
+        "final_url": "https://www.sciencedaily.com/images/1920/human-brain-neuron-activity.webp",
+        "redirects": [],
+        "dimensions": {
+          "width": 1920,
+          "height": 1080,
+          "format": "webp",
+          "ratio": 1.78
+        },
+        "sha256": "f80377ba52014b686a3c1f5b02fa5dd928cd2802b4830bc5ee1bcea28488106c",
+        "dhash": "0e17290919301cd8"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "phys-org",
+      "title": "Fiber-optic sensing unearths surprising complexity in small California earthquake",
+      "article_url": "https://phys.org/news/2026-11-fiber-optic-unearths-complexity-small.html",
+      "feed_image": "https://scx1.b-cdn.net/csz/news/tmb/2026/californias-brawley-se.jpg",
+      "html_file": "afa7435c4f7dee860d3de9c4d4008f00bffffb34db23fe01652303fbf6067384.html",
+      "og_image": "https://scx2.b-cdn.net/gfx/news/hires/2026/californias-brawley-se.jpg",
+      "og_width": "1920",
+      "og_height": "1309",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 264151,
+        "final_url": "https://scx2.b-cdn.net/gfx/news/hires/2026/californias-brawley-se.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 1920,
+          "height": 1309,
+          "format": "jpeg",
+          "ratio": 1.47
+        },
+        "sha256": "faea429b03da8f25057d50dc921167b018c7c3d9e30cae2f63b4b6af7275a22f",
+        "dhash": "12addcdcd8dcdc22"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "the-guardian-science",
+      "title": "Patients may miss out on NHS weight-loss jabs in England after GP funding withdrawn",
+      "article_url": "https://www.theguardian.com/science/2026/nov/23/patients-miss-out-nhs-weight-loss-mounjaro-gp-funding-withdrawn",
+      "feed_image": null,
+      "html_file": "b6bb27dba3ee4131b6f45b736b8e32d1b996e29e5f6118fdc28261c9b847017c.html",
+      "og_image": "https://i.guim.co.uk/img/media/351d70fe40e6459e9f0f7d906661c7edf4d72593/575_0_4326_3461/master/4326.jpg?width=1200&height=630&quality=85&auto=format&fit=crop&precrop=40:21,offset-x50,offset-y0&overlay-align=bottom%2Cleft&overlay-width=100p&overlay-base64=L2ltZy9zdGF0aWMvb3ZlcmxheXMvdGctZGVmYXVsdC5wbmc&enable=upscale&s=522d966a49d9d748be9655a51223db71",
+      "og_width": "1200",
+      "og_height": "960",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/webp",
+        "bytes": 49448,
+        "final_url": "https://i.guim.co.uk/img/media/351d70fe40e6459e9f0f7d906661c7edf4d72593/575_0_4326_3461/master/4326.jpg?width=1200&height=630&quality=85&auto=format&fit=crop&precrop=40:21,offset-x50,offset-y0&overlay-align=bottom%2Cleft&overlay-width=100p&overlay-base64=L2ltZy9zdGF0aWMvb3ZlcmxheXMvdGctZGVmYXVsdC5wbmc&enable=upscale&s=522d966a49d9d748be9655a51223db71",
+        "redirects": [],
+        "dimensions": {
+          "width": 1200,
+          "height": 630,
+          "format": "webp",
+          "ratio": 1.9
+        },
+        "sha256": "971d869da26027b98d6abe11f90d39aa4483b14c472ca2f7cd49f3181d3771f6",
+        "dhash": "15232d2c2c1f1f8d"
+      },
+      "visual_verdict": "unsuitable: publisher branded social graphic"
+    },
+    {
+      "source": "upworthy",
+      "title": "People once needed the pope’s permission to put butter in this beloved Christmas bread",
+      "article_url": "https://www.upworthy.com/people-once-needed-the-popes-permission-to-put-butter-in-this-beloved-christmas-bread/",
+      "feed_image": null,
+      "html_file": "a4a825cbef164ec6df919b261438485844105fc28672319922fec2ca02b69a41.html",
+      "og_image": "https://www.upworthy.com/wp-content/uploads/sites/2/2026/11/stollen-bread-recipe.jpg?w=1200&quality=82",
+      "og_width": "1200",
+      "og_height": "640",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/webp",
+        "bytes": 84998,
+        "final_url": "https://www.upworthy.com/wp-content/uploads/sites/2/2026/11/stollen-bread-recipe.jpg?w=1200&quality=82",
+        "redirects": [],
+        "dimensions": {
+          "width": 1200,
+          "height": 640,
+          "format": "webp",
+          "ratio": 1.88
+        },
+        "sha256": "72aa4cd3c281e8a10d816ebb8b7e79d87f299e79dd81eb10a7ee1f9ad9100e1c",
+        "dhash": "383c1576b4ec3c34"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "vedavyzkum",
+      "title": "Dva ze tří středoškoláků plánují odchod z Karlovarského kraje",
+      "article_url": "https://vedavyzkum.cz:443/analyzy/analyzy/pruzkum-dva-ze-tri-stredoskolaku-planuji-odchod-z-karlovarskeho-kraje",
+      "feed_image": null,
+      "html_file": "4897500c26f2f44ecf356be8749578603f919eb02ebf1b8d960d29711ea1290c.html",
+      "og_image": null,
+      "og_width": null,
+      "og_height": null,
+      "image_test": {
+        "status": "no image metadata",
+        "redirects": []
+      },
+      "visual_verdict": "unavailable"
+    },
+    {
+      "source": "sciencemag-cz",
+      "title": "Podařilo se řídit magnetismus v jádře jediného atomu",
+      "article_url": "https://sciencemag.cz/podarilo-se-ridit-magnetismus-v-jadre-jedineho-atomu/",
+      "feed_image": null,
+      "html_file": "ceaf292b12c9c23754b71f732cbfdea7aef9de092ede8439776b743f6103cb84.html",
+      "og_image": "https://sciencemag.cz/wp-content/uploads/2019/07/atom.jpg",
+      "og_width": null,
+      "og_height": null,
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 189977,
+        "final_url": "https://sciencemag.cz/wp-content/uploads/2019/07/atom.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 960,
+          "height": 677,
+          "format": "jpeg",
+          "ratio": 1.42
+        },
+        "sha256": "a35a872168b453519ef70f3ee87df07386cb9a2a470403d8fa13066a5d51836a",
+        "dhash": "a48b8412d2a5683b"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "dezeen",
+      "title": "Rachel Whiteread punctures 2027 Brit Award trophy",
+      "article_url": "https://www.dezeen.com/2026/11/27/rachel-whiteread-2027-brit-award-trophy/",
+      "feed_image": "https://static-2026.dezeen.com/uploads/2026/11/brit-award-2026-rachel-whiteread-news-sq-1024x1024.jpg",
+      "html_file": "47e28946a9653ed70a7bf8519c9e5e9670285749a8fd90514aa66d95292d1829.html",
+      "og_image": "https://static-2026.dezeen.com/uploads/2026/11/brit-award-2026-rachel-whiteread-news-sq.jpg",
+      "og_width": "2364",
+      "og_height": "2364",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/webp",
+        "bytes": 193242,
+        "final_url": "https://static-2026.dezeen.com/uploads/2026/11/brit-award-2026-rachel-whiteread-news-sq.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 2364,
+          "height": 2364,
+          "format": "webp",
+          "ratio": 1
+        },
+        "sha256": "b967f08529fc367074dac399e9fa3e3d1d792f5c18954c708b97ef01fb8096d1",
+        "dhash": "d4d4d4d454d4d4d0"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed",
+      "crop_note": "16:9 center crop removes trophy top and base; subject-preserving framing required"
+    },
+    {
+      "source": "designboom",
+      "title": "jean couvreur transforms iconic train emergency hammers into bookends, wall hooks, and candlesticks",
+      "article_url": "https://www.designboom.com/design/jean-couvreur-iconic-tgv-train-emergency-hammers-bookends-wall-hooks-candlesticks/",
+      "feed_image": "https://www.designboom.com/wp-content/uploads/2026/11/tgv-re-use-jean-couvreur-objects-train-parts-designboom-700-500x400-22b08q85r918.jpg",
+      "html_file": "fa8d962cac003cc7234bc389ebd48f7236db7d8201b19bcaf5d1d48577d35551.html",
+      "og_image": "https://www.designboom.com/twitterimages/uploads/2026/11/tgv-re-use-jean-couvreur-objects-train-parts-designboom-1200-1.jpg",
+      "og_width": "1200",
+      "og_height": "629",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 56412,
+        "final_url": "https://www.designboom.com/twitterimages/uploads/2026/11/tgv-re-use-jean-couvreur-objects-train-parts-designboom-1200-1.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 1200,
+          "height": 629,
+          "format": "jpeg",
+          "ratio": 1.91
+        },
+        "sha256": "7581ce7372d5123eba8aacadf7157a3aae886c7f00b450dc82b65339aefd1c32",
+        "dhash": "6d7632b3b3b33307"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    },
+    {
+      "source": "the-optimist-daily",
+      "title": "Podcast Transcript Thanksgiving 2026— What we’re most thankful for this year (hint: it’s you!)",
+      "article_url": "https://www.optimistdaily.com/2026/11/podcast-transcript-thanksgiving-2026-what-were-most-thankful-for-this-year-hint-its-you/",
+      "feed_image": null,
+      "html_file": "291110b08c45ce93518b09fccd8c0f3b5d6d61025067d7df97ca3e4e7475dce2.html",
+      "og_image": "https://www.optimistdaily.com/wp-content/uploads/Podcast-Logo-3000-×-3000-px-2-15.png",
+      "og_width": "1500",
+      "og_height": "1500",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/png",
+        "bytes": 87847,
+        "final_url": "https://www.optimistdaily.com/wp-content/uploads/Podcast-Logo-3000-%C3%97-3000-px-2-15.png",
+        "redirects": [],
+        "dimensions": {
+          "width": 1500,
+          "height": 1500,
+          "format": "png",
+          "ratio": 1
+        },
+        "sha256": "9a98f612763c0ec9848c0ba69465e9f64b5c2b93d186a903b199c28f19543216",
+        "dhash": "8041b9b8a8a60400"
+      },
+      "visual_verdict": "unsuitable: podcast logo rather than story image"
+    },
+    {
+      "source": "pozitivni-zpravy",
+      "title": "Na Vánoce může doma kvést třešeň, větvičkám pomůže i teplá koupel",
+      "article_url": "https://pozitivni-zpravy.cz/clanek/na-vanoce-muze-doma-kvest-tresen-vetvickam-pomuze-i-tepla-koupel",
+      "feed_image": "https://dztaiy1anjllzdtd.public.blob.vercel-storage.com/rss/1001993-6fab5a0df7.jpg",
+      "html_file": "3215c4840375d3926f98fc6cbf2b9bf36517f5af40d31ccae871afdf664ca991.html",
+      "og_image": "https://dztaiy1anjllzdtd.public.blob.vercel-storage.com/drafts/1795486206745-0218d7de.jpg",
+      "og_width": "2048",
+      "og_height": "1152",
+      "image_test": {
+        "status": "downloaded",
+        "http": 200,
+        "content_type": "image/jpeg",
+        "bytes": 306704,
+        "final_url": "https://dztaiy1anjllzdtd.public.blob.vercel-storage.com/drafts/1795486206745-0218d7de.jpg",
+        "redirects": [],
+        "dimensions": {
+          "width": 2048,
+          "height": 1152,
+          "format": "jpeg",
+          "ratio": 1.78
+        },
+        "sha256": "57cd1c7a27acf5b616b2f5768b94255620d2a4f17d2b69517b9a7c76b05579f4",
+        "dhash": "c7cb24b4a4a69292"
+      },
+      "visual_verdict": "provisionally relevant, full image visually assessed"
+    }
+  ],
+  "fallback": {
+    "stories_searched": 4,
+    "provider": "Wikimedia Commons public file descriptions",
+    "candidates": [
+      {
+        "source_story": "vedavyzkum",
+        "category": "education",
+        "url": "https://commons.wikimedia.org/wiki/File:AG_Ucebna_Chemie_4_Patro.jpg",
+        "assessment": "topical illustration candidate; visual check blocked by robots on Special:FilePath; not a photo of the surveyed school",
+        "visual_check": "relevant subject, use illustrative label",
+        "thumbnail": {
+          "file": "AG_Ucebna_Chemie_4_Patro.jpg",
+          "description_http": 200,
+          "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/09/AG_Ucebna_Chemie_4_Patro.jpg/1280px-AG_Ucebna_Chemie_4_Patro.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail",
+          "status": "downloaded",
+          "image_http": 200,
+          "content_type": "image/jpeg",
+          "bytes": 308725,
+          "file_local": "commons-0.bin",
+          "sha256": "771ad55ea2701559784cb35e3e1819aaf6cf7da406703c456e6b920a9d6e0c9f"
+        },
+        "thumbnail_dimensions": [
+          1280,
+          960
+        ]
+      },
+      {
+        "source_story": "the-guardian-science",
+        "category": "health",
+        "url": "https://commons.wikimedia.org/wiki/File:Lilly_mounjaro_KwikPen_Tirzepatid_5_mg_per_dose_rate-9442.jpg",
+        "assessment": "specific product candidate; visual check blocked by robots on Special:FilePath",
+        "visual_check": "relevant subject, use illustrative label",
+        "thumbnail": {
+          "file": "Lilly_mounjaro_KwikPen_Tirzepatid_5_mg_per_dose_rate-9442.jpg",
+          "description_http": 200,
+          "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a3/Lilly_mounjaro_KwikPen_Tirzepatid_5_mg_per_dose_rate-9442.jpg/1280px-Lilly_mounjaro_KwikPen_Tirzepatid_5_mg_per_dose_rate-9442.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail",
+          "status": "downloaded",
+          "image_http": 200,
+          "content_type": "image/jpeg",
+          "bytes": 217868,
+          "file_local": "commons-1.bin",
+          "sha256": "64a55fa0fe382dd95b425a6a5eb2c2958bac4a05d8bb7c0b3eae647c04c055bf"
+        },
+        "thumbnail_dimensions": [
+          1280,
+          754
+        ]
+      },
+      {
+        "source_story": "the-optimist-daily",
+        "category": "culture",
+        "url": "https://commons.wikimedia.org/wiki/File:Thanksgiving_Dinner_table.jpg",
+        "assessment": "topic illustration candidate; visual check blocked by robots on Special:FilePath",
+        "visual_check": "relevant subject, use illustrative label",
+        "thumbnail": {
+          "file": "Thanksgiving_Dinner_table.jpg",
+          "description_http": 200,
+          "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/69/Thanksgiving_Dinner_table.jpg/1280px-Thanksgiving_Dinner_table.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail",
+          "status": "downloaded",
+          "image_http": 200,
+          "content_type": "image/jpeg",
+          "bytes": 303347,
+          "file_local": "commons-2.bin",
+          "sha256": "bed486bda519e73b3984f1cec9265e8c2e400f5a786e7fc2cdc852eb00a02702"
+        },
+        "thumbnail_dimensions": [
+          1280,
+          960
+        ]
+      },
+      {
+        "source_story": "good-good-good",
+        "category": "games",
+        "url": "https://commons.wikimedia.org/wiki/File:Video-games-1557358.jpg",
+        "assessment": "visually inspected controller; too generic for specific GTA mission story",
+        "thumbnail": {
+          "file": "Video-games-1557358.jpg",
+          "description_http": 200,
+          "image_url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/01/Video-games-1557358.jpg/1280px-Video-games-1557358.jpg?utm_source=commons.wikimedia.org&utm_campaign=index&utm_content=thumbnail",
+          "status": "downloaded",
+          "image_http": 200,
+          "content_type": "image/jpeg",
+          "bytes": 122101,
+          "file_local": "commons-game-0.bin",
+          "sha256": "ff19ed697d0105edc22d093814081a36cb4d93dc5732fd9c8524f2285f405be3"
+        }
+      }
+    ],
+    "public_file_descriptions_relevant": 3,
+    "visual_matches_confirmed": 3,
+    "visual_inspection_blocked": 0
+  },
+  "held_share": "1/15 (6.7%) under current default-deny, 3 checked Commons fallbacks accepted, one generic fallback rejected; not population forecast"
+}
