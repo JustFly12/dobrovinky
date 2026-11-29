@@ -1,0 +1,13 @@
+import { execFileSync, spawnSync } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+const configured = spawnSync('git', ['config', '--get', 'core.hooksPath'], { cwd: root, encoding: 'utf8' });
+if (configured.status !== 0 && configured.status !== 1) throw new Error('Could not inspect core.hooksPath');
+const existing = configured.stdout.trim();
+if (existing && resolve(root, existing) !== resolve(root, '.githooks')) throw new Error(`Existing core.hooksPath requires manual review: ${existing}`);
+const defaultHooks = execFileSync('git', ['rev-parse', '--git-path', 'hooks'], { cwd: root, encoding: 'utf8' }).trim();
+const hooks = resolve(root, defaultHooks);
+if (!existing && existsSync(hooks) && readdirSync(hooks).some((name) => !name.endsWith('.sample'))) throw new Error('Existing repository hooks require manual review');
+execFileSync('git', ['config', '--local', 'core.hooksPath', '.githooks'], { cwd: root });
+console.log('Enabled repository-local hooks.');

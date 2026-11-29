@@ -31,3 +31,62 @@ test-results/
 .local/
 
 .DS_Store
+
+# Reviewed local demo assets only; reference captures remain ignored.
+!public/demo-images/*.webp
+
+# T-206 own mobile baselines only.
+!e2e/visual.spec.ts-snapshots/t206-mobile/*.png
+
+# Local credentials, configuration and generated backups.
+*.p8
+*.jks
+*.keystore
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+*.log
+*.log.*
+*.bak
+*.backup
+*.old
+*.orig
+*.swp
+*.zip
+*.tar
+*.tar.gz
+*.tgz
+*.bz2
+*.xz
+*.7z
+*.rar
+.cache/
+*.local.json
+*.local.yaml
+*.local.yml
+credentials.json
+credentials.yaml
+credentials.yml
+secrets.json
+secrets.yaml
+secrets.yml
+
+# Credential stores and crash dumps.
+.aws/
+.ssh/
+.azure/
+.config/gcloud/
+core
+core.[0-9]*
+*.heapsnapshot
+*.heapdump
+*.dmp
+*.mdmp
+*.crash
+local-secrets*
+local_secrets*
+local.secrets*
+secrets-local*
+secrets_local*
+secrets.local*
