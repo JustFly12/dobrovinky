@@ -1,0 +1,4 @@
+.card { margin: 12px; padding: 14px 16px; background: #f4f2e2; color: #242424; }
+.label { display: block; font: 700 12px/16px Arimo, sans-serif; color: #666; }
+.text { margin: 8px 0; font-family: Arimo, sans-serif; font-weight: 400; font-size: 16px; line-height: 22px; font-kerning: none; overflow-wrap: normal; word-break: normal; }
+.source { font: 400 12px/16px Arimo, sans-serif; color: #006; }
