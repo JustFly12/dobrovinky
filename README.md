@@ -10,6 +10,7 @@ A Czech calm-news reader with whole-article Czech/original versions, varied imag
 | [DECISIONS.md](DECISIONS.md) | Dated decisions, changes and superseded requirements |
 | [Implementation plan](Dobrovinky_implementation_plan_v2.md) | Task structure, owner amendments and deferred backlog |
 | [LEDGER.md](LEDGER.md) | Progress, validation, blockers and commit references |
+| [HANDOFF.md](HANDOFF.md) | Concise resume checkpoint; verify current Git and worker state |
 | [Architecture decisions](docs/adr) | Significant technical tradeoffs |
 | [Architecture contracts](docs/architecture/contracts.md) | Module interfaces and invariants |
 | [AGENTS.md](AGENTS.md) | Agent scope, coordination and commit rules |
