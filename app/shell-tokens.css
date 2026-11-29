@@ -1,0 +1,14 @@
+/* Generated from docs/reference/component-measurements.json by scripts/generate-shell-tokens.mjs. */
+:root {
+  --header-height: 56px;
+  --header-padding: 0px 16px;
+  --menu-button-size: 32px;
+  --menu-inset: 12px;
+  --menu-row-line: 44px;
+  --menu-divider: rgb(240, 240, 240);
+  --link-color: rgb(204, 0, 0);
+  --text-color: rgb(0, 0, 0);
+  --surface-color: rgb(255, 255, 255);
+  --footer-link-size: 15px;
+  --footer-link-line: 36px;
+}

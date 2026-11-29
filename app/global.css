@@ -1,0 +1,3 @@
+* { box-sizing: border-box; }
+html { scroll-padding-top: var(--header-height); }
+body { margin: 0; padding-top: var(--header-height); }
