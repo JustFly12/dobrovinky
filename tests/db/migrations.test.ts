@@ -21,8 +21,8 @@ describe("database migrations", () => {
     const filename = tempDatabase();
     const migrator = createMigrator({ kind: "local", filename });
     try {
-      expect(await migrator.migrate()).toEqual({ from: 0, to: 2, applied: [1, 2] });
-      expect(await migrator.migrate()).toEqual({ from: 2, to: 2, applied: [] });
+      expect(await migrator.migrate()).toEqual({ from: 0, to: 3, applied: [1, 2, 3] });
+      expect(await migrator.migrate()).toEqual({ from: 3, to: 3, applied: [] });
     } finally {
       migrator.close();
     }
@@ -49,7 +49,7 @@ describe("database migrations", () => {
       } finally {
         db.close();
       }
-      expect(await migrator.migrate()).toEqual({ from: 1, to: 2, applied: [2] });
+      expect(await migrator.migrate()).toEqual({ from: 1, to: 3, applied: [2, 3] });
       const upgraded = new DatabaseSync(filename);
       try {
         expect(upgraded.prepare("SELECT name FROM publisher").get()?.name).toBe("Public name");
@@ -62,4 +62,38 @@ describe("database migrations", () => {
       migrator.close();
     }
   });
+
+  it("retains v2 projection records without exposing an unverified legacy URL or old visibility identity", async () => {
+    const { createMigrator } = await import("../../lib/db/migrator");
+    const { createReader } = await import("../../lib/db/reader");
+    const target = { kind: "local" as const, filename: tempDatabase() };
+    const migrator = createMigrator(target, () => 2000);
+    try {
+      await migrator.migrate(2);
+      const old = new DatabaseSync(target.filename);
+      let oldIncarnation;
+      try {
+        oldIncarnation = old.prepare("SELECT incarnation FROM public_state").get()?.incarnation;
+        old.exec("INSERT INTO public_category VALUES ('category','category','Category',NULL)");
+        old.prepare("INSERT INTO public_article VALUES (?,?,?,?,?,?,?,?,?,?,?,?)").run(
+          "legacy", "legacy", "category", 1, 1000, "Legacy title", "Legacy preview", JSON.stringify({
+            renditions: [{ url: "https://legacy.example.org/image.webp?fixture_signature=synthetic" }],
+          }), "{}", "{}", null, null,
+        );
+        old.exec("UPDATE public_state SET last_release_seq=1; UPDATE site_state SET last_release_seq=1");
+      } finally { old.close(); }
+      expect(await migrator.migrate()).toEqual({ from: 2, to: 3, applied: [3] });
+      const reader = createReader(target);
+      const db = new DatabaseSync(target.filename, { readOnly: true });
+      try {
+        expect((await reader.getState()).incarnation).not.toBe(oldIncarnation);
+        expect(await reader.getArticle("legacy")).toBeNull();
+        expect((await reader.scanCards({ limit: 10 })).cards).toEqual([]);
+        expect(db.prepare("SELECT slug,headline,image,delivery_verified FROM public_article").get()).toMatchObject({
+          slug: "legacy", headline: "Legacy title", image: '{"renditions":[]}', delivery_verified: 0,
+        });
+      } finally { reader.close(); db.close(); }
+    } finally { migrator.close(); }
+  });
+
 });

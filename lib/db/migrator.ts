@@ -1,11 +1,13 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect } from "./connection";
+import { emitChange, first } from "./store";
 import type { DatabaseTarget } from "./types";
 
 const filenames = [
   "0001_discovery.sql",
   "0002_publication.sql",
+  "0003_publication_evidence.sql",
 ] as const;
 
 export const schemaVersion = filenames.length;
@@ -43,14 +45,22 @@ export function createMigrator(target: DatabaseTarget, clock = Date.now) {
         if (from > to) throw new Error("Migrations cannot run backward");
         const applied: number[] = [];
         for (const migration of migrations.slice(from, to)) {
+          const appliedAt = clock();
           await tx.script(migration.sql);
           if (migration.version === 2) {
             const incarnation = randomBytes(16).toString("hex");
             await tx.run("INSERT INTO site_state (singleton, incarnation) VALUES (1,?)", [incarnation]);
             await tx.run("INSERT INTO public_state VALUES (1,?,0,0,0,NULL)", [incarnation]);
           }
+          if (migration.version === 3 && await first(tx, "SELECT 1 FROM public_article LIMIT 1")) {
+            // Older projections contained mutable URLs. Invalidate any identities that could still serve those results.
+            await tx.run("UPDATE site_state SET incarnation=? WHERE singleton=1", [randomBytes(16).toString("hex")]);
+            await tx.run("UPDATE job_lease SET expires_at=0");
+            await tx.run("DELETE FROM public_change");
+            await emitChange(tx, appliedAt, "restore");
+          }
           await tx.run("INSERT INTO schema_migration VALUES (?,?,?,?)",
-            [migration.version, migration.filename, migration.checksum, clock()]);
+            [migration.version, migration.filename, migration.checksum, appliedAt]);
           applied.push(migration.version);
         }
         if ((await tx.query("PRAGMA foreign_key_check")).length) throw new Error("Migration foreign key violation");

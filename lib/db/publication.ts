@@ -1,13 +1,13 @@
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyReleaseMediaCapacity } from "./accounting";
-import { assertCurrentItem, itemRow, recordReview } from "./discovery";
+import { assertCurrentItem, computeExtractionDigest, itemRow, recordReview } from "./discovery";
 import {
   array, checkDigest, completeText, DbError, digest, emitChange, expectChange, first, https,
   integer, nonempty, num, optionalNum, optionalStr, parse, required, siteState, str,
 } from "./store";
 import { renditionByteCaps, renditionRoles } from "./types";
 import type {
-  ArticlePreparation, CategoryInput, HoldArticleInput, ImageCommitInput, ImageUse, PublicArticle, PublicImage, ReleaseInput,
+  ArticlePreparation, CategoryInput, HoldArticleInput, ImageCommitInput, ImageUse, PublicArticle, PublicImage, PreparedTranslation, ReleaseInput,
   ScheduleInput, TextVersion, WithdrawalIntent, WithdrawalReceipt,
 } from "./types";
 
@@ -60,7 +60,7 @@ export async function putCategory(tx: Session, now: number, input: CategoryInput
 }
 
 async function loadRenditions(tx: Session, imageId: string) {
-  return tx.query(`SELECT r.role,r.object_key,r.url,r.digest,r.bytes,r.width,r.height,r.recipe_version
+  return tx.query(`SELECT r.role,r.object_key,r.url,r.digest,r.bytes,r.width,r.height,r.recipe_version,r.delivery_origin
     FROM rendition r JOIN stored_object o ON o.key=r.object_key
     WHERE r.image_id=? AND r.verified=1 AND o.state='ready' AND o.digest=r.digest AND o.bytes=r.bytes ORDER BY r.role`, [imageId]);
 }
@@ -70,7 +70,34 @@ function imageEvidence(itemDigest: string, imageId: string, imageDigest: string,
     [r.role, r.object_key, r.url, r.digest, r.bytes, r.width, r.height, r.recipe_version])]);
 }
 
-export async function commitImage(tx: Session, input: ImageCommitInput) {
+export function validateMediaDeliveryOrigin(origin: string) {
+  const url = new URL(https(origin, "media delivery origin"));
+  if (url.origin !== origin) throw new DbError("Invalid media delivery origin", 400);
+  return origin;
+}
+
+function assertDeliveryUrl(origin: string, url: string, digest: string, role: string) {
+  if (url !== `${validateMediaDeliveryOrigin(origin)}/${checkDigest(digest)}/${role}.webp`) {
+    throw new DbError("Invalid rendition delivery URL", 400);
+  }
+}
+
+async function assertManifestDelivery(tx: Session, imageId: string, manifest: Row[], legacyOrigin?: string) {
+  for (const rendition of manifest) {
+    const origin = optionalStr(rendition, "delivery_origin");
+    const designated = origin ?? legacyOrigin;
+    if (!designated) throw new DbError("Rendition delivery origin has not been verified");
+    const role = str(rendition, "role");
+    assertDeliveryUrl(designated, str(rendition, "url"), str(rendition, "digest"), role);
+    if (origin === null) {
+      await expectChange(tx, "UPDATE rendition SET delivery_origin=? WHERE image_id=? AND role=? AND delivery_origin IS NULL",
+        [designated, imageId, role]);
+    }
+  }
+}
+
+export async function commitImage(tx: Session, input: ImageCommitInput, origin?: string) {
+  if (!origin) throw new DbError("Configure a trusted media delivery origin");
   const { image, item, review, renditions } = input;
   const sourceItem = await itemRow(tx, item.id);
   assertCurrentItem(sourceItem, item);
@@ -95,19 +122,20 @@ export async function commitImage(tx: Session, input: ImageCommitInput) {
     await tx.run(`INSERT INTO image (${columns.join(",")}) VALUES (${fields.map(() => "?").join(",")})`, fields);
   }
   for (const rendition of renditions) {
+    assertDeliveryUrl(origin, rendition.url, rendition.digest, rendition.role);
     const object = await first(tx, "SELECT * FROM stored_object WHERE key=? AND state='ready'", [rendition.objectKey]);
     if (!object || object.digest !== rendition.digest || object.bytes !== rendition.bytes) throw new DbError("Verified physical object required");
-    const values = [rendition.objectKey, https(rendition.url, "rendition URL"), checkDigest(rendition.digest),
+    const values = [rendition.objectKey, rendition.url, rendition.digest,
       integer(rendition.bytes, "rendition bytes", 1, renditionByteCaps[rendition.role]), integer(rendition.width, "rendition width", 1),
-      integer(rendition.height, "rendition height", 1), nonempty(rendition.recipeVersion, "rendition recipe")];
+      integer(rendition.height, "rendition height", 1), nonempty(rendition.recipeVersion, "rendition recipe"), origin];
     const old = await first(tx, "SELECT * FROM rendition WHERE image_id=? AND role=?", [image.id, rendition.role]);
     if (old) {
-      if (["object_key","url","digest","bytes","width","height","recipe_version"].some((col, i) => old[col] !== values[i])) {
+      if (["object_key","url","digest","bytes","width","height","recipe_version","delivery_origin"].some((col, i) => old[col] !== values[i])) {
         throw new DbError("Logical rendition role already has an immutable assignment");
       }
     } else {
-      await tx.run(`INSERT INTO rendition (image_id,role,object_key,url,digest,bytes,width,height,recipe_version,verified)
-        VALUES (?,?,?,?,?,?,?,?,?,1)`, [image.id, rendition.role, ...values]);
+      await tx.run(`INSERT INTO rendition (image_id,role,object_key,url,digest,bytes,width,height,recipe_version,delivery_origin,verified)
+        VALUES (?,?,?,?,?,?,?,?,?,?,1)`, [image.id, rendition.role, ...values]);
     }
   }
   const manifest = await loadRenditions(tx, image.id);
@@ -126,6 +154,30 @@ function fromTranslation(original: TextVersion, translation: TextVersion) {
   completeText(translation);
   if (!isCzech(translation.language) || original.paragraphs.length !== translation.paragraphs.length ||
       original.captions.length !== translation.captions.length) throw new DbError("Whole Czech translation must match original structure");
+}
+
+type TranslationEvidence = TextVersion & Pick<PreparedTranslation,
+  "extractionId" | "extractionDigest" | "fullReviewId" | "model" | "modelVersion">;
+
+export function computeTranslationEvidenceDigest(input: TranslationEvidence) {
+  return digest([input.extractionId, input.extractionDigest, input.fullReviewId, input.language, input.headline,
+    input.perex, input.paragraphs, input.captions, input.model, input.modelVersion]);
+}
+
+function assertTranslationEvidence(input: TranslationEvidence & { fidelityDigest: string }, extraction: Row, reviewId: string) {
+  if (input.extractionId !== extraction.id || input.extractionDigest !== extraction.digest ||
+      input.fullReviewId !== reviewId || input.fidelityDigest !== computeTranslationEvidenceDigest(input)) {
+    throw new DbError("Translation fidelity evidence does not match the current extraction, full review, and payload");
+  }
+}
+
+async function assertFidelityReceipt(tx: Session, receiptId: string | null | undefined, fingerprint: string) {
+  if (receiptId === undefined || receiptId === null) return;
+  if (!await first(tx, `SELECT 1 FROM llm_usage WHERE request_id=? AND purpose='fidelity'
+    AND status='confirmed' AND evidence_digest=? AND actual_other<=max_other
+    AND actual_input<=max_input AND actual_output<=max_output AND actual_cost<=bound`, [receiptId, fingerprint])) {
+    throw new DbError("Matching confirmed fidelity receipt required");
+  }
 }
 
 async function assertReviews(tx: Session, item: Row, image: Row, ids: { summary: string; full: string; image: string }) {
@@ -170,9 +222,13 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
       throw new DbError("A verified whole Czech translation is required");
     }
     fromTranslation(original, translation);
+    assertTranslationEvidence(translation, approved, input.fullReviewId);
+    await assertFidelityReceipt(tx, translation.escalationUsageId, translation.fidelityDigest);
   }
   const image = await imageRow(tx, input.imageId);
-  await assertReviews(tx, sourceItem, image, { summary: input.summaryReviewId, full: input.fullReviewId, image: input.imageReviewId });
+  const manifest = await assertReviews(tx, sourceItem, image,
+    { summary: input.summaryReviewId, full: input.fullReviewId, image: input.imageReviewId });
+  await assertManifestDelivery(tx, input.imageId, manifest);
   if (!await first(tx, "SELECT 1 FROM category WHERE id=? AND active=1", [input.categoryId])) throw new DbError("Article category is inactive");
   await tx.run(`INSERT INTO article (id,slug,cluster_id,item_id,extraction_id,category_id,image_id,publisher_id,summary_review_id,
     full_review_id,image_review_id,item_revision,policy_version,source_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
@@ -189,12 +245,14 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
   if (translation) {
     await tx.run(`INSERT INTO article_version
       (id,article_id,language,role,headline,perex,paragraphs,captions,extraction_id,extraction_digest,original_version_id,
-        translation_model,translation_version,deterministic_fidelity,semantic_fidelity,escalation_usage_id)
-      VALUES (?,?,?,'translation',?,?,?,?,?,?,?,?,?,?,?,?)`,
+        translation_model,translation_version,deterministic_fidelity,semantic_fidelity,escalation_usage_id,
+        fidelity_digest,fidelity_full_review_id)
+      VALUES (?,?,?,'translation',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [nonempty(translation.id, "translation version ID"), input.id, translation.language, translation.headline,
         translation.perex, JSON.stringify(translation.paragraphs), JSON.stringify(translation.captions), ...base,
         originalId, nonempty(translation.model, "translation model"), nonempty(translation.modelVersion, "translation version"),
-        translation.deterministicFidelity, translation.semanticFidelity, translation.escalationUsageId ?? null]);
+        translation.deterministicFidelity, translation.semanticFidelity, translation.escalationUsageId ?? null,
+        translation.fidelityDigest, translation.fullReviewId]);
   }
   array(input.tags, "article tags");
   for (const tag of new Set(input.tags)) await tx.run("INSERT INTO article_tag VALUES (?,?)", [input.id, tag]);
@@ -203,39 +261,80 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
   return { id: input.id, revision: 0, state: "held" as const };
 }
 
-async function loadArticleGate(tx: Session, article: Row) {
+async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" | "history", legacyDeliveryOrigin?: string) {
   const item = await itemRow(tx, str(article, "item_id"));
   const extraction = required(await first(tx, "SELECT * FROM extraction WHERE id=? AND outcome='clean'", [str(article, "extraction_id")]),
     "Clean extraction is missing");
-  if (item.stage !== "ready" || item.revision !== article.item_revision || item.stage_digest !== extraction.digest ||
+  if (item.stage_digest !== extraction.digest || extraction.item_id !== item.id ||
     item.publisher_id !== article.publisher_id || item.cluster_id !== article.cluster_id || item.source_enabled !== 1 ||
-    item.publisher_enabled !== 1 || item.current_adapter !== extraction.adapter_version ||
+    item.publisher_enabled !== 1 ||
     !await first(tx, "SELECT 1 FROM story_cluster WHERE id=? AND selected_item_id=?", [str(article, "cluster_id"), str(item, "id")])) {
-    throw new DbError("Article source, provenance, extraction, or stage changed");
+    throw new DbError("Article source or committed provenance changed");
+  }
+  if (mode === "admission") {
+    if (item.stage !== "ready" || item.revision !== article.item_revision || item.current_adapter !== extraction.adapter_version) {
+      throw new DbError("Article stage or current source adapter changed");
+    }
+  } else if (article.state !== "published" || !await first(tx, `SELECT 1 FROM image_use
+    WHERE article_id=? AND image_id=? AND release_seq=? AND used_at=? AND category_id=?`,
+    [str(article, "id"), str(article, "image_id"), num(article, "release_seq"),
+      num(article, "released_at"), str(article, "category_id")])) {
+    throw new DbError("Historical article lacks an immutable release record");
   }
   const category = required(await first(tx, "SELECT * FROM public_category WHERE id=?", [str(article, "category_id")]), "Article category is inactive");
   const image = await imageRow(tx, str(article, "image_id"));
+  if (await first(tx, `SELECT 1 FROM admin_action WHERE
+      (target_kind='article' AND target_id=?) OR (target_kind='publisher' AND target_id=?)
+      OR (target_kind='source' AND target_id IN (?,?)) LIMIT 1`,
+    [str(article, "id"), str(article, "publisher_id"), str(item, "source_id"), str(image, "source_id")])) {
+    throw new DbError("Article or its provenance has a withdrawal tombstone");
+  }
   const manifest = await assertReviews(tx, item, image, {
     summary: str(article, "summary_review_id"), full: str(article, "full_review_id"), image: str(article, "image_review_id"),
   });
+  await assertManifestDelivery(tx, str(image, "id"), manifest, mode === "history" ? legacyDeliveryOrigin : undefined);
   const versions = await tx.query("SELECT * FROM article_version WHERE article_id=? ORDER BY role", [str(article, "id")]);
   const [original, translation] = versions;
-  if (original?.role !== "original" || original.extraction_id !== extraction.id || original.extraction_digest !== extraction.digest ||
-      JSON.stringify(text(original)) !== JSON.stringify(text(extraction))) throw new DbError("Genuine original is missing or changed");
-  const originalText = text(original);
-  completeText(originalText);
-  if (isCzech(originalText.language)) {
+  const extracted = text(extraction);
+  const extractedDigest = computeExtractionDigest({
+    ...extracted, id: str(extraction, "id"), fetchAttemptId: str(extraction, "fetch_attempt_id"),
+    adapterVersion: str(extraction, "adapter_version"), bodyDigest: str(extraction, "body_digest"), outcome: "clean",
+    byline: optionalStr(extraction, "byline") ?? undefined, publishedAt: optionalNum(extraction, "published_at") ?? undefined,
+    sourceUrl: str(extraction, "source_url"), imageCreditUrl: optionalStr(extraction, "image_credit_url") ?? undefined,
+  });
+  if (original?.role !== "original" || original.extraction_id !== extraction.id || original.extraction_digest !== extractedDigest ||
+      extraction.digest !== extractedDigest || JSON.stringify(text(original)) !== JSON.stringify(extracted)) {
+    throw new DbError("Genuine original is missing or changed");
+  }
+  completeText(extracted);
+  let translated: TextVersion | null = null;
+  if (isCzech(extracted.language)) {
     if (versions.length !== 1) throw new DbError("Native Czech article must contain one original");
   } else {
     if (versions.length !== 2 || translation?.role !== "translation" || translation.original_version_id !== original.id ||
-        translation.extraction_id !== extraction.id || translation.extraction_digest !== extraction.digest ||
+        translation.extraction_id !== extraction.id || translation.extraction_digest !== extractedDigest ||
         translation.semantic_fidelity !== "pass" || translation.deterministic_fidelity !== "pass") {
       throw new DbError("Bound Czech translation is missing or unverified");
     }
-    fromTranslation(originalText, text(translation));
+    translated = text(translation);
+    fromTranslation(extracted, translated);
+    const fullReviewId = optionalStr(translation, "fidelity_full_review_id");
+    const fidelityDigest = optionalStr(translation, "fidelity_digest");
+    const escalation = optionalStr(translation, "escalation_usage_id");
+    if (fullReviewId !== null && fidelityDigest !== null) {
+      assertTranslationEvidence({
+        ...translated, fullReviewId, fidelityDigest,
+        extractionId: str(translation, "extraction_id"), extractionDigest: str(translation, "extraction_digest"),
+        model: str(translation, "translation_model"), modelVersion: str(translation, "translation_version"),
+      }, extraction, str(article, "full_review_id"));
+      await assertFidelityReceipt(tx, escalation, fidelityDigest);
+    } else if (mode !== "history" || article.legacy_evidence !== 1 ||
+        fullReviewId !== null || fidelityDigest !== null || escalation !== null) {
+      throw new DbError("Translation fidelity evidence is missing");
+    }
   }
   const publisher = required(await first(tx, "SELECT name FROM publisher WHERE id=?", [str(article, "publisher_id")]), "Unknown publisher");
-  return { extraction, category, image, manifest, original: originalText, translation: translation ? text(translation) : null, publisher };
+  return { extraction, category, image, manifest, original: extracted, translation: translated, publisher };
 }
 
 async function articleRow(tx: Session, id: string) {
@@ -255,7 +354,7 @@ export async function schedule(tx: Session, input: ScheduleInput) {
   if (article.revision !== input.expectedRevision || article.state !== "held" || article.policy_version !== input.policyVersion) {
     throw new DbError("Stale article revision, state, or policy version");
   }
-  await loadArticleGate(tx, article);
+  await loadArticleEvidence(tx, article, "admission");
   await expectChange(tx, `UPDATE article SET state='scheduled',due_at=?,reason=NULL,revision=revision+1 WHERE id=? AND revision=?`,
     [integer(input.dueAt, "due time"), input.articleId, input.expectedRevision]);
   return { id: input.articleId, revision: integer(input.expectedRevision + 1, "article revision"), state: "scheduled" as const };
@@ -298,7 +397,7 @@ async function checkImageReuse(tx: Session, now: number, image: Row, id: string)
   if (cooldown.length > 3000 || cooldown.some(previous => sameImage(image, previous))) throw new DbError("Pool image cooldown cannot clear");
 }
 
-async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnType<typeof loadArticleGate>>) {
+async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnType<typeof loadArticleEvidence>>) {
   const image: PublicImage = {
     id: str(gate.image, "id"), alt: str(gate.image, "alt"), credit: str(gate.image, "credit"),
     sourcePageUrl: str(gate.image, "source_page_url"), creator: optionalStr(gate.image, "creator"),
@@ -314,7 +413,8 @@ async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnTyp
   const articleId = str(article, "id");
   const categoryId = str(article, "category_id");
   const releaseSeq = num(article, "release_seq");
-  await tx.run("INSERT INTO public_article VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+  await tx.run(`INSERT INTO public_article (id,slug,category_id,release_seq,released_at,headline,perex,image,publisher,czech,
+    original,translation_notice,delivery_verified) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,
     [articleId, str(article, "slug"), categoryId, releaseSeq, num(article, "released_at"), czech.headline, czech.perex,
       JSON.stringify(image), JSON.stringify(publisher), JSON.stringify(czech), gate.translation ? JSON.stringify(gate.original) : null,
       gate.translation ? "Český překlad původního článku." : null]);
@@ -329,7 +429,7 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
   }
   if (article.state !== "scheduled" || article.revision !== input.expectedRevision || article.policy_version !== input.policyVersion ||
       num(article, "due_at") > now) throw new DbError("Article is stale, not scheduled, or not due");
-  const gate = await loadArticleGate(tx, article);
+  const gate = await loadArticleEvidence(tx, article, "admission");
   const state = await siteState(tx);
   const gap = integer(input.minimumGapMs ?? 900_000, "minimum release gap", 900_000);
   if (state.lastReleaseAt !== null && now - state.lastReleaseAt < gap) throw new DbError("Minimum release interval has not elapsed");
@@ -367,7 +467,7 @@ export async function featureHour(tx: Session, now: number, hour: number, ids: s
   }
   await tx.run("INSERT INTO featured_snapshot VALUES (?)", [hour]);
   for (const [rank, id] of ids.entries()) {
-    const result = await tx.run(`INSERT INTO featured SELECT ?,?,id FROM public_article WHERE id=? AND released_at>=?
+    const result = await tx.run(`INSERT INTO featured SELECT ?,?,id FROM public_article WHERE id=? AND delivery_verified=1 AND released_at>=?
       AND released_at<=?`, [hour, rank, id, now - 12 * 3_600_000, now]);
     if (!result) throw new DbError("Featured article is not eligible");
     await tx.run("INSERT INTO public_feature VALUES (?,?,?)", [hour, rank, id]);
@@ -438,12 +538,12 @@ export async function projectedLiveBytes(tx: Session, imageId: string) {
   return liveObjectBytes(tx, imageId);
 }
 
-export async function rebuildArticleProjections(tx: Session) {
+export async function rebuildArticleProjections(tx: Session, legacyDeliveryOrigin?: string) {
   await tx.run("DELETE FROM public_feature");
   await tx.run("DELETE FROM public_category_member");
   await tx.run("DELETE FROM public_article");
   const articles = await tx.query("SELECT * FROM article WHERE state='published' ORDER BY release_seq");
-  for (const row of articles) await projectArticle(tx, row, await loadArticleGate(tx, row));
+  for (const row of articles) await projectArticle(tx, row, await loadArticleEvidence(tx, row, "history", legacyDeliveryOrigin));
   await tx.run(`INSERT INTO public_feature SELECT f.hour,f.rank,f.article_id FROM featured f
     JOIN public_article a ON a.id=f.article_id`);
 }

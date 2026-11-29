@@ -39,7 +39,9 @@ export async function reserveUsage(tx: Session, now: number, input: UsageReserva
   const bound = integer(input.boundMicroUsd, "micro-USD bound", 1, monthCap);
   const units = [integer(input.maxInputTokens, "input bound"), integer(input.maxOutputTokens, "output bound"),
     integer(input.otherBillableUnits, "other billable units")];
-  const payloadDigest = digest([input.logicalWorkId, input.purpose, input.model, input.priceVersion, units, bound, days]);
+  const evidenceDigest = input.evidenceDigest === undefined ? null : checkDigest(input.evidenceDigest, "usage evidence digest");
+  const payload = [input.logicalWorkId, input.purpose, input.model, input.priceVersion, units, bound, days];
+  const payloadDigest = digest(evidenceDigest === null ? payload : [...payload, evidenceDigest]);
   const prior = await first(tx, "SELECT payload_digest,status FROM llm_usage WHERE request_id=?", [input.requestId]);
   if (prior) {
     if (prior.payload_digest !== payloadDigest) throw new DbError("Usage idempotency key conflicts");
@@ -55,10 +57,10 @@ export async function reserveUsage(tx: Session, now: number, input: UsageReserva
     }
   }
   await tx.run(`INSERT INTO llm_usage (request_id,payload_digest,logical_work_id,purpose,model,price_version,
-    max_input,max_output,max_other,bound,status,reserved_at) VALUES (?,?,?,?,?,?,?,?,?,?,'reserved',?)`,
+    max_input,max_output,max_other,bound,status,reserved_at,evidence_digest) VALUES (?,?,?,?,?,?,?,?,?,?,'reserved',?,?)`,
     [nonempty(input.requestId, "usage ID"), payloadDigest, nonempty(input.logicalWorkId, "logical work ID"),
       nonempty(input.purpose, "usage purpose"), nonempty(input.model, "model"), nonempty(input.priceVersion, "price version"),
-      ...units, bound, now]);
+      ...units, bound, now, evidenceDigest]);
   for (const period of periods) {
     await tx.run("UPDATE cost_period SET reserved=reserved+? WHERE period=?", [bound, period]);
     await tx.run("INSERT INTO usage_period VALUES (?,?)", [input.requestId, period]);
@@ -71,7 +73,8 @@ export async function settleUsage(tx: Session, now: number, requestId: string, s
   const status = str(row, "status");
   const bound = num(row, "bound");
   const periods = (await tx.query("SELECT period FROM usage_period WHERE request_id=?", [requestId])).map(r => str(r, "period"));
-  if (settlement.kind === "unknown") {
+  if (settlement.kind === "unknown" ||
+      (settlement.kind === "confirmed" && settlement.actualOtherBillableUnits == null)) {
     if (status === "reserved") {
       await tx.run("UPDATE llm_usage SET status='unknown' WHERE request_id=?", [requestId]);
       for (const period of periods) await tx.run("UPDATE cost_period SET unknown=unknown+? WHERE period=?", [bound, period]);
@@ -84,11 +87,18 @@ export async function settleUsage(tx: Session, now: number, requestId: string, s
   const input = integer(settlement.inputTokens, "actual input");
   const cached = integer(settlement.cachedTokens, "cached input", 0, input);
   const output = integer(settlement.outputTokens, "actual output");
+  const other = integer(settlement.actualOtherBillableUnits!, "actual non-token units");
   const actual = integer(settlement.actualMicroUsd, "actual micro-USD");
   const evidence = nonempty(settlement.evidence, "settlement evidence");
-  const payloadDigest = digest([day, input, cached, output, actual, evidence]);
+  const payload = [day, input, cached, output, actual, evidence];
+  const payloadDigest = digest([...payload, other]);
   if (status === "confirmed") {
-    if (row.settlement_digest !== payloadDigest) throw new DbError("Usage settlement idempotency conflict");
+    if (row.actual_other === null && row.settlement_digest === digest(payload)) {
+      await tx.run("UPDATE llm_usage SET actual_other=?,settlement_digest=? WHERE request_id=?", [other, payloadDigest, requestId]);
+      if (other > num(row, "max_other")) await tx.run("UPDATE cost_control SET frozen=1 WHERE singleton=1");
+    } else if (row.settlement_digest !== payloadDigest) {
+      throw new DbError("Usage settlement idempotency conflict");
+    }
     return { requestId, status: "confirmed" as const };
   }
   for (const period of periods) {
@@ -96,7 +106,7 @@ export async function settleUsage(tx: Session, now: number, requestId: string, s
       [bound, status === "unknown" ? bound : 0, period]);
   }
   let exceeded = actual > bound || input > num(row, "max_input") || output > num(row, "max_output") ||
-    !periods.includes(day) || !periods.includes(month);
+    other > num(row, "max_other") || !periods.includes(day) || !periods.includes(month);
   for (const period of [day, month]) {
     await ensureCostPeriod(tx, period);
     const balance = await getCostBalance(tx, period);
@@ -106,8 +116,8 @@ export async function settleUsage(tx: Session, now: number, requestId: string, s
   }
   if (exceeded) await tx.run("UPDATE cost_control SET frozen=1 WHERE singleton=1");
   await tx.run(`UPDATE llm_usage SET status='confirmed',settled_at=?,charged_day=?,actual_input=?,actual_cached=?,
-    actual_output=?,actual_cost=?,evidence=?,settlement_digest=? WHERE request_id=?`,
-    [now, day, input, cached, output, actual, evidence, payloadDigest, requestId]);
+    actual_output=?,actual_other=?,actual_cost=?,evidence=?,settlement_digest=? WHERE request_id=?`,
+    [now, day, input, cached, output, other, actual, evidence, payloadDigest, requestId]);
   return { requestId, status: "confirmed" as const };
 }
 
@@ -267,6 +277,10 @@ export async function reserveObject(tx: Session, now: number, input: ObjectOpera
   }
   const object = await first(tx, "SELECT * FROM stored_object WHERE key=?", [key]);
   if (writeBytes) {
+    if (await first(tx, `SELECT 1 FROM object_operation WHERE key=? AND kind IN ('put','copy')
+      AND status IN ('reserved','unknown') AND (digest IS NOT ? OR bytes<>?) LIMIT 1`, [key, fingerprint, bytes])) {
+      throw new DbError("Conflicting pending object metadata for the same physical key");
+    }
     if (object && (object.digest !== fingerprint || object.bytes !== bytes || object.state === "deleting") ||
       await first(tx, "SELECT 1 FROM object_operation WHERE key=? AND kind='delete' AND status IN ('reserved','unknown')", [key])) {
       throw new DbError("Physical object key is immutable or deleting");

@@ -14,8 +14,11 @@ import type {
 } from "./types";
 
 export { computeExtractionDigest } from "./discovery";
+export { computeTranslationEvidenceDigest } from "./publication";
 
-export function createWriter(target: DatabaseTarget, options: { clock?: () => number } = {}) {
+export function createWriter(target: DatabaseTarget, options: { clock?: () => number; mediaDeliveryOrigin?: string } = {}) {
+  const mediaDeliveryOrigin = options.mediaDeliveryOrigin === undefined
+    ? undefined : publication.validateMediaDeliveryOrigin(options.mediaDeliveryOrigin);
   const db = connect(target, "writer");
   const clock = () => integer((options.clock ?? Date.now)(), "current time");
   const fenced = <T>(fence: Fence, operation: (tx: Session, now: number) => Promise<T>) =>
@@ -75,7 +78,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
       fenced(fence, (tx, now) => discovery.finishArticleFetch(tx, now, id, receipt)),
     commitStage: (fence: Fence, input: StageCommitInput) => fenced(fence, (tx, now) => discovery.commitStage(tx, now, input)),
     putCategory: (fence: Fence, input: CategoryInput) => fenced(fence, (tx, now) => publication.putCategory(tx, now, input)),
-    commitImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, tx => publication.commitImage(tx, input)),
+    commitImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, tx => publication.commitImage(tx, input, mediaDeliveryOrigin)),
     recentImageUses: (since: number, limit = 3000) => db.read(tx => publication.recentImageUses(tx, since, limit)),
     projectedLiveBytes: (id: string) => db.read(tx => publication.projectedLiveBytes(tx, id)),
     prepareArticle: (fence: Fence, input: ArticlePreparation) => fenced(fence, tx => publication.prepareArticle(tx, input)),
@@ -139,7 +142,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
         await accounting.reserveObject(tx, integer(at, "object journal time", 0, now), attempt, Boolean(recovery), true);
         await accounting.settleObject(tx, now, attempt.id, { kind: "unknown" });
       }
-      await publication.rebuildArticleProjections(tx);
+      await publication.rebuildArticleProjections(tx, mediaDeliveryOrigin);
       await assertFence(tx, fence, clock());
       await tx.run("UPDATE job_lease SET expires_at=0");
       await tx.run("DELETE FROM public_change");

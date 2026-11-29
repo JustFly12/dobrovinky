@@ -6,12 +6,13 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
 import { renditionRoles } from "../../lib/db/types";
-import type { ReviewInput, SourceItemInput } from "../../lib/db/types";
+import type { ArticlePreparation, ReviewInput, SourceItemInput } from "../../lib/db/types";
 
 const dirs: string[] = [];
 const closes: Array<() => void> = [];
 const sha = (value: string) => createHash("sha256").update(value).digest("hex");
 const day = Date.UTC(2026, 10, 29, 12);
+const mediaOrigin = "https://media.example.org";
 afterEach(() => {
   for (const close of closes.splice(0)) close();
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
@@ -28,7 +29,7 @@ async function fixture(ttlMs = 3_600_000) {
   const clock = () => now;
   const migrator = createMigrator(target, clock);
   try { await migrator.migrate(); } finally { migrator.close(); }
-  const writer = createWriter(target, { clock });
+  const writer = createWriter(target, { clock, mediaDeliveryOrigin: mediaOrigin });
   const reader = createReader(target);
   closes.push(() => reader.close(), () => writer.close());
   const fence = (await writer.claim({ job: "cycle", owner: "worker", dueAt: day, ttlMs }))!;
@@ -66,6 +67,8 @@ async function sources(f: Awaited<ReturnType<typeof fixture>>) {
 
 async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, options: {
   sourceId?: string; publisherId?: string; language?: string; omitTranslation?: boolean;
+  renditionUrl?: string;
+  amendTranslation?: (value: NonNullable<ArticlePreparation["translation"]>) => void | Promise<void>;
 } = {}) {
   const { writer, fence } = f;
   const language = options.language ?? "cs";
@@ -89,7 +92,7 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
   await commit({ kind: "full", review: review(`full-${id}`) });
   expect(await f.writer.getCurrentExtraction(id, state.inputDigest)).toMatchObject({ id: `extract-${id}`, paragraphs: original.paragraphs });
   const renditions = renditionRoles.map(role => ({ role, objectKey: "bucket/shared.webp",
-    url: "https://images.example.org/shared.webp", digest: sha("shared"), bytes: 20, width: 380, height: 220, recipeVersion: "v1" }));
+    url: options.renditionUrl ?? `${mediaOrigin}/${sha("shared")}/${role}.webp`, digest: sha("shared"), bytes: 20, width: 380, height: 220, recipeVersion: "v1" }));
   await f.writer.observeQuota(f.fence, observation(f.clock()));
   const upload = await f.writer.reserveObject(f.fence, { id: "upload-shared", period: "nov",
     kind: "put", key: "bucket/shared.webp", digest: sha("shared"), bytes: 20 });
@@ -100,14 +103,21 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
     digest: sha(id), dHash: sha(id).slice(0,16), width: 1000, height: 700, focalX: 0.5, focalY: 0.5,
     credit: "Photo credit", illustration: true, alt: "Hvězdy", family: id,
   } });
+  const czech = { ...original, id: `cs-${id}`, language: "cs", headline: "Celý český titulek", perex: "Český perex",
+    paragraphs: ["První odstavec", "Druhý odstavec"], captions: ["Popisek"], model: "recorded", modelVersion: "v1",
+    deterministicFidelity: "pass" as const, semanticFidelity: "pass" as const };
+  const extractionId = `extract-${id}`;
+  const fullReviewId = `full-${id}`;
+  const translation: ArticlePreparation["translation"] = language === "cs" || options.omitTranslation ? undefined : {
+    ...czech, extractionId, extractionDigest: extractedDigest, fullReviewId,
+    fidelityDigest: sha(JSON.stringify([extractionId, extractedDigest, fullReviewId,
+      czech.language, czech.headline, czech.perex, czech.paragraphs, czech.captions, czech.model, czech.modelVersion])),
+  };
+  if (translation) await options.amendTranslation?.(translation);
   return writer.prepareArticle(fence, {
     id, slug: id, item: state, categoryId: "sub", imageId: `img-${id}`, imageReviewId: `img-review-${id}`,
-    summaryReviewId: `summary-${id}`, fullReviewId: `full-${id}`, policyVersion: "v1", tags: [],
-    originalId: `original-${id}`, translation: language === "cs" || options.omitTranslation ? undefined : {
-      ...original, id: `cs-${id}`, language: "cs", headline: "Celý český titulek", perex: "Český perex",
-      paragraphs: ["První odstavec", "Druhý odstavec"], captions: ["Popisek"], model: "recorded",
-      modelVersion: "v1", deterministicFidelity: "pass", semanticFidelity: "pass",
-    },
+    summaryReviewId: `summary-${id}`, fullReviewId, policyVersion: "v1", tags: [],
+    originalId: `original-${id}`, translation,
   });
 }
 
@@ -251,7 +261,7 @@ it("retains unknown PUT liabilities and refuses over-cap or stale reservations",
   expect(await f.writer.reserveObject(f.fence, operation)).toMatchObject({ created: true });
   expect(await f.writer.reserveObject(f.fence, operation)).toMatchObject({ created: false });
   await f.writer.settleObject(f.fence, operation.id, { kind: "unknown" });
-  await expect(f.writer.reserveObject(f.fence, { ...operation, id: "retry", bytes: 21 })).rejects.toThrow(/capacity/i);
+  await expect(f.writer.reserveObject(f.fence, { ...operation, id: "retry", key: "bucket/other.webp", bytes: 21 })).rejects.toThrow(/capacity/i);
   expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ reservedPutBytes: 80, usedA: 1 });
   await f.writer.settleObject(f.fence, operation.id, { kind: "confirmed" });
   expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ knownPhysicalBytes: 80, reservedPutBytes: 0 });
@@ -277,7 +287,7 @@ it("serializes near-cap usage reservations, carries unknowns, and settles charge
   await f.writer.settleUsage(f.fence, requestId, { kind: "unknown" });
   expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ reserved: 300000, unknown: 300000 });
   const receipt = { kind: "confirmed" as const, chargedDay: "2026-12-01", inputTokens: 900,
-    cachedTokens: 30, outputTokens: 80, actualMicroUsd: 200000, evidence: "recorded-provider-receipt" };
+    cachedTokens: 30, outputTokens: 80, actualOtherBillableUnits: 0, actualMicroUsd: 200000, evidence: "recorded-provider-receipt" };
   const settled = await f.writer.settleUsage(f.fence, requestId, receipt);
   expect(await f.writer.settleUsage(f.fence, requestId, receipt)).toEqual(settled);
   expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ reserved: 0, unknown: 0, confirmed: 0 });
@@ -442,7 +452,174 @@ it("retains a confirmed cost above its bound and freezes future billing admissio
     boundMicroUsd: 900, possibleChargedDays: ["2026-11-29"] };
   await f.writer.reserveUsage(f.fence, reservation);
   await f.writer.settleUsage(f.fence, reservation.requestId, { kind: "confirmed", chargedDay: "2026-11-29",
-    inputTokens: 10, cachedTokens: 0, outputTokens: 10, actualMicroUsd: 901, evidence: "provider-recorded" });
+    inputTokens: 10, cachedTokens: 0, outputTokens: 10, actualOtherBillableUnits: 0, actualMicroUsd: 901, evidence: "provider-recorded" });
   expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ confirmed: 901, reserved: 0, frozen: true });
   await expect(f.writer.reserveUsage(f.fence, { ...reservation, requestId: "must-not-dispatch" })).rejects.toThrow(/budget/i);
+});
+
+
+it("authorizes compatible in-flight PUT/COPY attempts but rejects different bytes or digests before dispatch", async () => {
+  const f = await fixture();
+  const { createWriter } = await import("../../lib/db/writer");
+  const second = createWriter(f.target, { clock: f.clock });
+  closes.push(() => second.close());
+  await f.writer.observeQuota(f.fence, observation(day, 1000));
+  const put = { id: "put", period: "nov", kind: "put" as const, key: "bucket/collision.webp", bytes: 80, digest: sha("first") };
+  const copy = { ...put, id: "copy", kind: "copy" as const };
+  const competing = await Promise.allSettled([
+    f.writer.reserveObject(f.fence, put),
+    second.reserveObject(f.fence, { ...copy, id: "different-digest", digest: sha("different") }),
+  ]);
+  expect(competing[0]).toMatchObject({ status: "fulfilled", value: { created: true } });
+  expect(competing[1]).toMatchObject({ status: "rejected", reason: { message: expect.stringMatching(/pending.*metadata/i) } });
+  await f.writer.settleObject(f.fence, put.id, { kind: "unknown" });
+  await expect(second.reserveObject(f.fence, { ...copy, id: "different-size", bytes: 81 }))
+    .rejects.toThrow(/pending.*metadata/i);
+  const compatible = await Promise.all([
+    second.reserveObject(f.fence, copy),
+    f.writer.reserveObject(f.fence, { ...put, id: "same-metadata" }),
+  ]);
+  expect(compatible).toMatchObject([{ created: true }, { created: true }]);
+  await expect(f.writer.reserveObject(f.fence, put)).resolves.toMatchObject({ created: false, status: "unknown" });
+  expect(await second.getQuotaBalance("nov")).toMatchObject({ reservedPutBytes: 240, usedA: 3 });
+  await second.settleObject(f.fence, copy.id, { kind: "confirmed" });
+  expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ knownPhysicalBytes: 80, reservedPutBytes: 160, usedA: 3 });
+});
+
+it("restores surviving publication across an adapter revision while replaying a separate withdrawal", async () => {
+  const f = await fixture();
+  await sources(f);
+  const older = await prepare(f, "older-adapter", { language: "en" });
+  await publish(f, older.id, (await schedule(f, older.id, older.revision)).revision);
+  f.advance(900_000);
+  const withdrawn = await prepare(f, "withdraw-on-restore", { sourceId: "link-two", publisherId: "q" });
+  await publish(f, withdrawn.id, (await schedule(f, withdrawn.id, withdrawn.revision)).revision);
+  const held = await prepare(f, "held-on-restore");
+  await f.writer.putSource({ id: "link-one", kind: "link", adapterKey: "link-one", adapterVersion: "v2",
+    url: "https://link-one.example.org/feed", language: "cs", attribution: "link-one", enabled: true, revision: 2 });
+  await expect(schedule(f, held.id, held.revision)).rejects.toThrow(/adapter|provenance/);
+  const oldArticle = await f.reader.getArticle(older.id);
+  const before = await f.reader.getState();
+  const next = await f.writer.beginRestoredIncarnation(f.fence, {
+    withdrawals: [{ requestId: "cutover-off", actor: "operator", targetKind: "publisher", targetId: "q", reason: "fixture" }],
+  });
+  expect(next.incarnation).not.toBe(before.incarnation);
+  expect(await f.reader.getArticle(older.id)).toEqual(oldArticle);
+  expect(await f.reader.getArticle(withdrawn.id)).toBeNull();
+  expect(await f.reader.getArticle(held.id)).toBeNull();
+});
+
+it("rejects a translation crossed with another extraction, review or evaluated payload", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const [suffix, amendTranslation] of [
+    ["extract-id", (t: NonNullable<ArticlePreparation["translation"]>) => { t.extractionId = "another-extraction"; }],
+    ["extract-digest", (t: NonNullable<ArticlePreparation["translation"]>) => { t.extractionDigest = sha("another-extraction"); }],
+    ["review", (t: NonNullable<ArticlePreparation["translation"]>) => { t.fullReviewId = "earlier-full-review"; }],
+    ["payload", (t: NonNullable<ArticlePreparation["translation"]>) => { t.paragraphs[0] = "Text z jiného hodnocení."; }],
+  ] as const) {
+    await expect(prepare(f, `crossed-${suffix}`, { language: "en", amendTranslation })).rejects.toThrow(/fidelity evidence/i);
+    expect(await f.reader.getArticle(`crossed-${suffix}`)).toBeNull();
+  }
+});
+
+it("requires a confirmed fidelity attempt bound to the exact translation evidence", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const evidence of ["unknown", "unrelated-purpose", "different-payload", "verified"] as const) {
+    const promise = prepare(f, `fidelity-${evidence}`, { language: "en", async amendTranslation(translation) {
+      const id = `usage-${evidence}`;
+      await f.writer.reserveUsage(f.fence, {
+        requestId: id, logicalWorkId: id, model: "recorded", priceVersion: "v1", purpose: evidence === "unrelated-purpose" ? "full" : "fidelity",
+        evidenceDigest: evidence === "different-payload" ? sha("different") : translation.fidelityDigest,
+        maxInputTokens: 10, maxOutputTokens: 10, otherBillableUnits: 0, boundMicroUsd: 500, possibleChargedDays: ["2026-11-29"],
+      });
+      await f.writer.settleUsage(f.fence, id, evidence === "unknown" ? { kind: "unknown" } : {
+        kind: "confirmed", chargedDay: "2026-11-29", inputTokens: 10, cachedTokens: 0,
+        outputTokens: 8, actualOtherBillableUnits: 0, actualMicroUsd: 300, evidence: "recorded-provider",
+      });
+      translation.escalationUsageId = id;
+    } });
+    if (evidence === "verified") {
+      const a = await promise;
+      await publish(f, a.id, (await schedule(f, a.id, a.revision)).revision);
+      expect(await f.reader.getArticle(a.id)).toMatchObject({ original: { language: "en" } });
+    } else {
+      await expect(promise).rejects.toThrow(/fidelity receipt/i);
+    }
+  }
+});
+
+it("accepts only the canonical rendition on the configured delivery handler", async () => {
+  const f = await fixture();
+  await sources(f);
+  await expect(prepare(f, "signed-url", {
+    renditionUrl: `${mediaOrigin}/${sha("shared")}/thumb.webp?fixture_signature=synthetic`,
+  })).rejects.toThrow(/delivery URL/i);
+  await expect(prepare(f, "other-origin", {
+    renditionUrl: `https://publisher.example.org/${sha("shared")}/thumb.webp`,
+  })).rejects.toThrow(/delivery URL/i);
+  const a = await prepare(f, "stable-delivery");
+  await publish(f, a.id, (await schedule(f, a.id, a.revision)).revision);
+  const projection = await f.reader.getArticle(a.id);
+  expect(projection?.image.renditions.map(r => r.url)).toEqual(
+    [...renditionRoles].sort().map(role => `${mediaOrigin}/${sha("shared")}/${role}.webp`),
+  );
+});
+
+it("retains unknown liability for missing non-token units and freezes on confirmed unit overrun", async () => {
+  const f = await fixture();
+  await f.writer.reserveUsage(f.fence, {
+    requestId: "non-token-overrun", logicalWorkId: "work", purpose: "image", model: "recorded", priceVersion: "v1",
+    maxInputTokens: 10, maxOutputTokens: 10, otherBillableUnits: 4, boundMicroUsd: 1000, possibleChargedDays: ["2026-11-29"],
+  });
+  const confirmed = { kind: "confirmed" as const, chargedDay: "2026-11-29", inputTokens: 10, cachedTokens: 0,
+    outputTokens: 10, actualOtherBillableUnits: null, actualMicroUsd: 300, evidence: "recorded-provider" };
+  await expect(f.writer.settleUsage(f.fence, "non-token-overrun", confirmed)).resolves.toMatchObject({ status: "unknown" });
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ reserved: 1000, unknown: 1000, confirmed: 0, frozen: false });
+  const receipt = { ...confirmed, actualOtherBillableUnits: 5 };
+  await expect(f.writer.settleUsage(f.fence, "non-token-overrun", receipt)).resolves.toMatchObject({ status: "confirmed" });
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ reserved: 0, unknown: 0, confirmed: 300, frozen: true });
+  await expect(f.writer.settleUsage(f.fence, "non-token-overrun", { ...receipt, actualOtherBillableUnits: 4 }))
+    .rejects.toThrow(/idempotency/i);
+  const db = new DatabaseSync(f.filename, { readOnly: true });
+  try { expect(db.prepare("SELECT actual_other FROM llm_usage").get()?.actual_other).toBe(5); }
+  finally { db.close(); }
+});
+
+
+it("rechecks frozen translation evidence after scheduling", async () => {
+  const f = await fixture();
+  await sources(f);
+  const a = await prepare(f, "changed-pair", { language: "en" });
+  const scheduled = await schedule(f, a.id, a.revision);
+  const db = new DatabaseSync(f.filename);
+  try {
+    db.prepare("UPDATE article_version SET headline=? WHERE article_id=? AND role='translation'").run("Přepsaný text", a.id);
+  } finally { db.close(); }
+  await expect(publish(f, a.id, scheduled.revision)).rejects.toThrow(/fidelity evidence/i);
+  expect(await f.reader.getArticle(a.id)).toBeNull();
+});
+
+it("recertifies a legacy published manifest only on the configured canonical delivery origin", async () => {
+  const f = await fixture();
+  await sources(f);
+  const a = await prepare(f, "legacy-safe", { language: "en" });
+  await publish(f, a.id, (await schedule(f, a.id, a.revision)).revision);
+  const expected = await f.reader.getArticle(a.id);
+  const db = new DatabaseSync(f.filename);
+  try {
+    db.exec(`UPDATE rendition SET delivery_origin=NULL;
+      UPDATE article SET legacy_evidence=1 WHERE state='published';
+      UPDATE article_version SET fidelity_digest=NULL,fidelity_full_review_id=NULL WHERE role='translation';
+      UPDATE public_article SET delivery_verified=0`);
+  } finally { db.close(); }
+  expect(await f.reader.getArticle(a.id)).toBeNull();
+  const { createWriter } = await import("../../lib/db/writer");
+  const wrong = createWriter(f.target, { clock: f.clock, mediaDeliveryOrigin: "https://wrong.example.org" });
+  closes.push(() => wrong.close());
+  await expect(wrong.beginRestoredIncarnation(f.fence)).rejects.toThrow(/delivery URL/i);
+  expect(await f.reader.getArticle(a.id)).toBeNull();
+  await f.writer.beginRestoredIncarnation(f.fence);
+  expect(await f.reader.getArticle(a.id)).toEqual(expected);
 });

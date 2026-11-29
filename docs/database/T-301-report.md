@@ -26,3 +26,15 @@ The accounting fixtures exercise concurrent reservations from two writer connect
 ## Handoff
 
 Hosted G4 still needs the deployed token's positive/negative grant tests and immediate freshness proof on the selected primary. T-303/T-402/T-502 integrate pre-dispatch journal writes, provider receipts, inventory and post-restore admission. The local SQLite runtime reports its experimental warning on Node 22.23.3.
+
+## Independent review corrections
+
+Verified 2026-11-29, Europe/Prague, on Node 22.23.3. The [first independent review](T-301-review.md) identified four important findings and one minor finding. The correction is ready for scoped re-review.
+
+- A serialized quota reservation checks every unresolved PUT/COPY for the physical key before returning dispatch authority. Compatible attempts retain their independent worst-case liabilities.
+- Restore verifies a historical release and its pinned evidence independently of the current source adapter. Candidate scheduling still requires the current adapter. The regression fixture also replays a withdrawal and confirms held content remains private.
+- Foreign preparation and release check exact extraction ID/digest, full review ID and evaluated translation digest. A supplied escalation receipt must be confirmed for purpose `fidelity` and bind the same digest. Tests reject crossed and edited evidence, an unknown receipt, and unrelated usage.
+- Rendition delivery is pinned to the trusted HTTPS handler origin and the digest/role path. Migration 3 scrubs pre-existing unverified public rendition URLs, invalidates older reader identities, and preserves private evidence for controlled recertification.
+- Confirmed usage stores actual non-token units. Missing units keep liability unknown. A verified unit overrun freezes further admissions even when actual money remains below the reservation.
+
+All 90 unit tests passed, including 29 database tests. Typecheck and `git diff --check` passed. Lint reported zero errors and the existing `app/feed.tsx:13` warning. The disposable CLI confirmed 0→2, 2→3, and idempotent 3→3. The migrations already committed in the initial checkpoint retain their original checksums.

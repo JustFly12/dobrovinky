@@ -196,6 +196,19 @@ export interface ImageUse {
   usedAt: number;
   categoryId: string;
 }
+export interface PreparedTranslation extends TextVersion {
+  id: string;
+  model: string;
+  modelVersion: string;
+  extractionId: string;
+  extractionDigest: string;
+  fullReviewId: string;
+  fidelityDigest: string;
+  deterministicFidelity: "pass";
+  semanticFidelity: "pass";
+  escalationUsageId?: string;
+}
+
 export interface ArticlePreparation {
   id: string;
   slug: string;
@@ -208,10 +221,7 @@ export interface ArticlePreparation {
   policyVersion: string;
   tags: string[];
   originalId: string;
-  translation?: TextVersion & {
-    id: string; model: string; modelVersion: string;
-    deterministicFidelity: "pass"; semanticFidelity: "pass"; escalationUsageId?: string;
-  };
+  translation?: PreparedTranslation;
 }
 export interface HoldArticleInput { articleId: string; expectedRevision: number; reason: string }
 export interface ScheduleInput { articleId: string; expectedRevision: number; dueAt: number; policyVersion: string }
@@ -312,13 +322,14 @@ export interface UsageReservation {
   maxInputTokens: number;
   maxOutputTokens: number;
   otherBillableUnits: number;
+  evidenceDigest?: string;
   boundMicroUsd: number;
   possibleChargedDays: string[];
 }
 export type UsageSettlement =
   { kind: "unknown" } |
   { kind: "confirmed"; chargedDay: string; inputTokens: number; cachedTokens: number;
-    outputTokens: number; actualMicroUsd: number; evidence: string };
+    outputTokens: number; actualOtherBillableUnits: number | null; actualMicroUsd: number; evidence: string };
 export interface CostBalance {
   period: string;
   limit: number;

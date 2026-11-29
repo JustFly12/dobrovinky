@@ -39,7 +39,7 @@ export function createReader(target: DatabaseTarget) {
         verifyVisibility(await publicState(tx), expectedVisibility);
         const row = await first(tx, `SELECT ${cardFields},a.publisher,a.czech,a.original,a.translation_notice,
           c.slug AS category_slug,c.label,c.parent_id FROM public_article a
-          JOIN public_category c ON c.id=a.category_id WHERE a.slug=?`, [nonempty(slug, "slug")]);
+          JOIN public_category c ON c.id=a.category_id WHERE a.delivery_verified=1 AND a.slug=?`, [nonempty(slug, "slug")]);
         if (!row) return null;
         const article: PublicArticle = {
           ...card(row), category: { id: str(row, "category_id"), slug: str(row, "category_slug"),
@@ -58,16 +58,16 @@ export function createReader(target: DatabaseTarget) {
       const before = input.before === undefined ? Number.MAX_SAFE_INTEGER : integer(input.before, "before");
       const rows = input.categoryId === undefined
         ? await tx.query(`SELECT ${cardFields} FROM public_article a
-          WHERE a.release_seq<=? AND a.release_seq<? ORDER BY a.release_seq DESC LIMIT ?`, [head, before, limit])
+          WHERE a.delivery_verified=1 AND a.release_seq<=? AND a.release_seq<? ORDER BY a.release_seq DESC LIMIT ?`, [head, before, limit])
         : await tx.query(`SELECT ${cardFields} FROM public_category_member m JOIN public_article a ON a.id=m.article_id
-          WHERE m.category_id=? AND m.release_seq<=? AND m.release_seq<? ORDER BY m.release_seq DESC LIMIT ?`,
+          WHERE a.delivery_verified=1 AND m.category_id=? AND m.release_seq<=? AND m.release_seq<? ORDER BY m.release_seq DESC LIMIT ?`,
           [nonempty(input.categoryId, "category"), head, before, limit]);
       return { state, head, cards: rows.map(card) };
     }),
     getFeatures: (hour: number, scope?: Pick<DbState, "incarnation" | "visibilityEpoch">) => db.read(async tx => {
       verifyVisibility(await publicState(tx), scope);
       return (await tx.query(`SELECT ${cardFields} FROM public_feature f JOIN public_article a ON f.article_id=a.id
-        WHERE f.hour=? ORDER BY f.rank LIMIT 100`, [integer(hour, "feature hour")])).map(card);
+        WHERE a.delivery_verified=1 AND f.hour=? ORDER BY f.rank LIMIT 100`, [integer(hour, "feature hour")])).map(card);
     }),
     getJokePool: (bucket: number, revision?: number, scope?: Pick<DbState, "incarnation" | "visibilityEpoch">) =>
       db.read(async tx => {
