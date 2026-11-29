@@ -1,6 +1,6 @@
 # Current product requirements
 
-Updated 2026-11-29. This is the current requirement summary, not a claim that every feature is implemented. [DECISIONS.md](DECISIONS.md) explains changes; [LEDGER.md](LEDGER.md) records implementation and checks. Details remain in the [brief](Dobrovinky_project_brief_v6.md), [plan and amendments](Dobrovinky_implementation_plan_v2.md), and [architecture contracts](docs/architecture/contracts.md).
+Updated 2026-11-30. This is the current requirement summary, not a claim that every feature is implemented. [DECISIONS.md](DECISIONS.md) explains changes; [LEDGER.md](LEDGER.md) records implementation and checks. Details remain in the [brief](Dobrovinky_project_brief_v6.md), [plan and amendments](Dobrovinky_implementation_plan_v2.md), and [architecture contracts](docs/architecture/contracts.md).
 
 - Build a calm Czech news reader intended for the owner and friends. Use relevant, varied images and complete articles; screening must hold or reject unsuitable and uncertain content.
 - Pages and images open without a password. Keep robots exclusion and noindex. The web reader has no editorial database/object-store write credential or OpenAI key; trusted changes use the operator path.
@@ -12,6 +12,6 @@ Updated 2026-11-29. This is the current requirement summary, not a claim that ev
 - Ingestion and publication default to hold. Incomplete extraction, failed screening/translation, missing images and provider errors do not publish unreviewed stories or erase previously committed publication. Source/publisher withdrawal remains an explicit trusted action.
 - Enforce the $10/month API cap with reservations and conservative unknown-charge accounting. G3 is required before live API use. G4 is required before provider setup and deployment; published free tiers are conditional on actual account headroom.
 
-The owner approved the current fixture-based mobile prototype at G2 on 2026-11-29. Real ingestion, approved content pools and production operation are tracked separately. The current preview is local; no production deployment is implied.
+The owner approved the fixture-based mobile prototype at G2 on 2026-11-29. The local mobile reader subsequently passed T-306 independent review on 2026-11-30 with database-backed fixtures. The current preview uses labelled demo publications. Live ingestion, editorially approved content pools and production operation are tracked separately.
 
 When an owner decision changes these requirements, update this file, add or supersede a decision entry, update the affected plan/backlog and ADR, and record implementation evidence in the ledger.
