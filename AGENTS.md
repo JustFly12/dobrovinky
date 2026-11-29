@@ -16,6 +16,8 @@
 
 ## Git and task completion — owner decision 2026-11-29
 
+- The current local branch is `main`. Preserve the selected checkout/branch unless the hub assigns another; do not recreate the retired `codex/bootstrap` branch.
+
 - Each agent commits its own finished, verified task; do not accumulate all work into a final project commit. Review corrections get separate commits.
 - This checkout and Git index are shared. Request a commit window from the hub before staging; only one agent may stage/commit at a time. Continue independent file work while waiting.
 - Stage explicit task paths and inspect the staged file list and diff. Never use `git add .`, `git add -A`, or `git commit -a`. If unrelated changes are staged, stop and coordinate; never reset another agent's index or files.
