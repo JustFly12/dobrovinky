@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reduced 2026-11-29 publisher feed structure with synthetic item values. -->
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/">
+  <channel>
+    <item>
+      <title>Fixture Garden Telescope</title>
+      <link>https://www.optimistdaily.com/2026/11/fixture-garden-telescope/</link>
+      <dc:creator><![CDATA[Fixture Author]]></dc:creator>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 +0000</pubDate>
+      <category><![CDATA[Arts & Culture]]></category>
+      <guid isPermaLink="false">optimist-fixture</guid>
+      <description><![CDATA[<p>Fixture summary.</p>]]></description>
+      <content:encoded><![CDATA[<p>Fixture body.</p>]]></content:encoded>
+    </item>
+  </channel>
+</rss>

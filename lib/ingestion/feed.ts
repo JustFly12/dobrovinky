@@ -19,9 +19,13 @@ const rss1 = "http://purl.org/rss/1.0/";
 const dc = "http://purl.org/dc/elements/1.1/";
 const maximumItems = 500;
 
+const isoDate = /^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/i;
+const rssDate = /^(?:[a-z]{3},?\s+)?\d{1,2}\s+[a-z]{3}\s+\d{4}\s+\d{2}:\d{2}(?::\d{2})?\s+(?:[+-]\d{4}|UT|UTC|GMT|[ECMP][SD]T)$/i;
+
 export function feedDate(text?: string) {
-  if (!text || !/\d{4}/.test(text)) return undefined;
-  const at = Date.parse(text);
+  const date = text?.trim();
+  if (!date || (!isoDate.test(date) && !rssDate.test(date))) return undefined;
+  const at = Date.parse(date);
   return Number.isSafeInteger(at) && at >= 0 ? at : undefined;
 }
 

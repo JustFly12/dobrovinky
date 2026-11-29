@@ -81,7 +81,11 @@ export function createIngestion(options: {
     } catch (error) {
       const reason = error instanceof FetchError ? error.reason : "article-fetch-error";
       if (!attemptId) {
-        if (reason === "origin-backoff" || reason === "origin-delay") return "skipped";
+        if (reason === "origin-backoff") return "skipped";
+        if (error instanceof FetchError && reason === "origin-delay" && error.retryAt !== undefined) {
+          await commit({ kind: "defer-extraction", nextEligibleAt: Math.max(clock.now() + 1, error.retryAt) });
+          return "skipped";
+        }
         if (reason === "article-fetch-consumed") {
           const concurrent = await writer.getArticleFetchAttempt(item.id);
           if (concurrent) return recover(concurrent);
@@ -117,8 +121,8 @@ export function createIngestion(options: {
   return {
     async tick() {
       const now = clock.now();
-      const fence = await writer.claim({ job: "ingestion", owner, ttlMs: leaseMs,
-        dueAt: Math.floor(now / pollIntervalMs) * pollIntervalMs });
+      const dueSlot = Math.floor(now / pollIntervalMs) * pollIntervalMs;
+      const fence = await writer.claim({ job: "ingestion", owner, ttlMs: leaseMs, dueAt: dueSlot });
       if (!fence) return { status: "coalesced" as const };
 
       // The durable lease spans the complete tick. Operations are sequenced so every dispatch
@@ -127,7 +131,7 @@ export function createIngestion(options: {
       const fetch = createSafeFetch({
         clock, dispatch, resolve, timeoutMs, journal: {
           read: writer.getIngestionOrigin,
-          readRobots: writer.getIngestionRobots,
+          readRobots: writer.getLatestIngestionRobots,
           cacheRobots: (origin, text) => writer.cacheIngestionRobots(fence, origin, text),
           start: async (origin, delay) => {
             const current = authority;
@@ -140,8 +144,38 @@ export function createIngestion(options: {
       });
 
       const counts = { polled: 0, pollFailures: 0, extracted: 0, held: 0, itemErrors: 0 };
+      const hasArticleCapacity = () => counts.extracted + counts.held + counts.itemErrors < 40;
+      const visited = new Set<string>();
+      const runArticle = async (item: Queued) => {
+        visited.add(item.id);
+        await writer.heartbeat(fence, leaseMs);
+        const source = await writer.getEnabledDiscoverySource(item.sourceId);
+        if (!source) return;
+        authority = { sourceId: source.id, revision: source.revision, item };
+        try {
+          const outcome = await article(fence, item, source, fetch);
+          if (outcome !== "skipped") counts[outcome]++;
+        } catch {
+          await writer.heartbeat(fence, leaseMs);
+          counts.itemErrors++;
+        }
+      };
+
       try {
-        for (const source of await writer.listDueSources(now)) {
+        const dueSources = await writer.listDueSources(now);
+        // A queued article deferred by pacing can take one early turn per origin. A due
+        // feed already deferred by pacing gets the next turn, so neither queue starves.
+        const earlyOrigins = new Set(dueSources.filter(source => source.pacingDeferred).map(source => new URL(source.url).origin));
+        for (const item of await writer.listStageItems("summary-passed", now, 500)) {
+          if (!hasArticleCapacity()) break;
+          if (item.reason !== "origin-delay") continue;
+          const origin = new URL(item.canonicalUrl).origin;
+          if (earlyOrigins.has(origin)) continue;
+          earlyOrigins.add(origin);
+          await runArticle(item);
+        }
+
+        for (const source of dueSources) {
           await writer.heartbeat(fence, leaseMs);
           const publisherId = sourcePilot(source)?.publisher.id;
           if (publisherId && !await writer.isEnabledPublisher(publisherId)) continue;
@@ -150,33 +184,30 @@ export function createIngestion(options: {
           try {
             const at = clock.now();
             const result = await pollSource(source, fetch, await writer.findRecentClusters(at, 1000), at);
-            await writer.commitPoll(fence, { ...check, nextDueAt: clock.now() + source.periodMs, result });
+            await writer.commitPoll(fence, { ...check, nextDueAt: dueSlot + source.periodMs, result });
             counts.polled++;
           } catch (error) {
-            const failure = classifyFailure(error, clock.now(), source.poll.failures);
+            const at = clock.now();
+            const pacedAt = error instanceof FetchError && error.reason === "origin-delay" ? error.retryAt : undefined;
+            const failure = classifyFailure(error, at, source.poll.failures);
             try {
-              await writer.commitPoll(fence, { ...check, nextDueAt: failure.nextDueAt, result: { kind: "failure", reason: failure.reason } });
+              await writer.commitPoll(fence, pacedAt !== undefined ? {
+                ...check, nextDueAt: Math.max(at + 1, pacedAt), result: { kind: "pacing-deferred" },
+              } : {
+                ...check, nextDueAt: failure.nextDueAt, result: { kind: "failure", reason: failure.reason },
+              });
             } catch {
               // A config/withdrawal race cannot persist an old poll result. Expired authority
               // must terminate the cycle rather than attempting more sources.
               await writer.heartbeat(fence, leaseMs);
             }
-            counts.pollFailures++;
+            if (pacedAt === undefined) counts.pollFailures++;
           }
         }
+
         for (const item of await writer.listStageItems("summary-passed", clock.now(), 500)) {
-          if (counts.extracted + counts.held + counts.itemErrors >= 40) break;
-          await writer.heartbeat(fence, leaseMs);
-          const source = await writer.getEnabledDiscoverySource(item.sourceId);
-          if (!source) continue;
-          authority = { sourceId: source.id, revision: source.revision, item };
-          try {
-            const outcome = await article(fence, item, source, fetch);
-            if (outcome !== "skipped") counts[outcome]++;
-          } catch {
-            await writer.heartbeat(fence, leaseMs);
-            counts.itemErrors++;
-          }
+          if (!hasArticleCapacity()) break;
+          if (!visited.has(item.id)) await runArticle(item);
         }
         const failure = counts.pollFailures + counts.itemErrors;
         await writer.finishClaim(fence, failure ? "failure" : "success", counts.polled + counts.extracted + counts.held,

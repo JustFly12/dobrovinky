@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { parseFeed } from "../../lib/ingestion/feed";
 import { extractArticle } from "../../lib/ingestion/article";
@@ -92,4 +93,28 @@ it("separates Optimist hero alt text from credit and discards its syndication fo
   expect(result).toMatchObject({ kind: "whole", original: { paragraphs: [first, "Night observations", last],
     figures: [{ url: "https://www.optimistdaily.com/wp-content/uploads/garden.jpg", alt: "The garden telescope" }] } });
   if (result.kind === "whole") expect(result.original.figures[0].credit).toBeUndefined();
+});
+
+it("holds visible subscriber forms while retaining ordinary newsletter forms", () => {
+  const body = `<p>${first}</p><p>${last}</p>`;
+  const gate = '<form><p>Subscribe to continue reading</p><button>Subscribe</button></form>';
+  expect(extractArticle(page(body + gate), url, source)).toEqual({ kind: "hold", reason: "paywall" });
+  const newsletter = '<form><p>Subscribe to our newsletter for weekly science stories</p><button>Subscribe</button></form>';
+  expect(extractArticle(page(body + newsletter), url, source)).toMatchObject({
+    kind: "whole", original: { paragraphs: [first, last] },
+  });
+  expect(extractArticle(page(body + '<div hidden>' + gate + '</div>'), url, source)).toMatchObject({ kind: "whole" });
+});
+
+it("interprets zoned timestamps consistently and rejects timezone-dependent clock values", () => {
+  const invoke = (tz: string) => execFileSync(process.execPath, ["--import", "tsx", "-e",
+    `const { feedDate } = require("./lib/ingestion/feed.ts");
+    process.stdout.write(JSON.stringify([
+      feedDate("2026-11-29T12:00:00"), feedDate("2026-11-29 12:00:00"),
+      feedDate("2026-11-29T12:00:00Z"), feedDate("2026-11-29T13:00:00+01:00"),
+      feedDate("Sun, 29 Nov 2026 13:00:00 +0100"), feedDate("2026-11-29"),
+    ]));`], { encoding: "utf8", env: { ...process.env, TZ: tz } });
+  const expected = [null, null, Date.UTC(2026, 10, 29, 12), Date.UTC(2026, 10, 29, 12),
+    Date.UTC(2026, 10, 29, 12), Date.UTC(2026, 10, 29)];
+  expect([JSON.parse(invoke("UTC")), JSON.parse(invoke("Europe/Prague"))]).toEqual([expected, expected]);
 });

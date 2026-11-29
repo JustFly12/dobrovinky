@@ -37,6 +37,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     getEnabledDiscoverySource: (sourceId: string) => db.read(tx => discovery.getEnabledDiscoverySource(tx, sourceId)),
     getIngestionOrigin: (origin: string) => db.read(tx => discovery.ingestionOrigin(tx, origin)),
     getIngestionRobots: (origin: string, at: number) => db.read(tx => discovery.ingestionRobots(tx, origin, at)),
+    getLatestIngestionRobots: (origin: string) => db.read(tx => discovery.ingestionRobots(tx, origin)),
     cacheIngestionRobots: (fence: Fence, origin: string, text: string) =>
       fenced(fence, (tx, now) => discovery.cacheIngestionRobots(tx, now, origin, text)),
     beginIngestionRequest: (fence: Fence, origin: string, delayMs: number,

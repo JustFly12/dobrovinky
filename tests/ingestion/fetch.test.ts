@@ -80,3 +80,22 @@ it("scopes a recorded robots exception to one exact path and rejects an unavaila
     .rejects.toMatchObject({ reason: "robots-unavailable" });
   expect(starts.map(([, url]) => url)).toEqual([origin + "/story/allowed", origin + "/robots.txt"]);
 });
+
+it("allows only robots redirect paths authorized by the configured scope", async () => {
+  const policy = origin + "/policy/robots.txt";
+  const feed = origin + "/feed";
+  const gateway = () => fixture(({ url }) => {
+    if (url.pathname === "/robots.txt") return response(302, { location: policy });
+    if (url.href === policy) return response(200, { "content-type": "text/plain" });
+    return response(200, { "content-type": "text/xml" }, bytes("<rss><channel/></rss>"));
+  });
+
+  const denied = gateway();
+  await expect(denied.fetch(feed, "feed", { paths: [feed] })).rejects.toMatchObject({ reason: "robots-unavailable" });
+  expect(denied.starts.map(([, url]) => url)).toEqual([origin + "/robots.txt"]);
+
+  const allowed = gateway();
+  await expect(allowed.fetch(feed, "feed", { paths: [feed, policy], allows: url => url.href === feed }))
+    .resolves.toMatchObject({ status: 200 });
+  expect(allowed.starts.map(([, url]) => url)).toEqual([origin + "/robots.txt", policy, feed]);
+});

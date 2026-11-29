@@ -76,7 +76,7 @@ export interface PollCommitInput {
   nextDueAt: number;
   result: ({ kind: "items"; items: SourceItemInput[] } | { kind: "not-modified" }) &
     { etag?: string; lastModified?: string } |
-    { kind: "failure"; reason: string };
+    { kind: "failure"; reason: string } | { kind: "pacing-deferred" };
 }
 export interface IngestionOrigin {
   lastStartedAt: number | null;
@@ -151,6 +151,7 @@ export interface StageCommitInput {
     | { kind: "prefilter"; decision: Decision; reason?: string }
     | { kind: "summary" | "full"; review: ReviewInput }
     | { kind: "extraction"; extraction: ExtractionInput }
+    | { kind: "defer-extraction"; nextEligibleAt: number }
     | { kind: "hold" | "reject"; reason: string; nextEligibleAt?: number };
 }
 export interface CategoryInput {

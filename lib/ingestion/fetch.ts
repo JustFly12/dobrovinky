@@ -19,7 +19,7 @@ export interface OriginJournal {
   read(origin: string): Promise<IngestionOrigin>;
   start(origin: string, delayMs: number): Promise<number | null>;
   finish(origin: string, retryAt?: number): Promise<void>;
-  readRobots?(origin: string, at: number): Promise<{ text: string; expiry: number } | null>;
+  readRobots?(origin: string): Promise<{ text: string; expiry: number } | null>;
   cacheRobots?(origin: string, text: string): Promise<void>;
 }
 export interface Conditional { etag?: string | null; lastModified?: string | null }
@@ -226,16 +226,20 @@ export function createSafeFetch(options: {
     });
   }
 
+  async function latestRobots(origin: string) {
+    const state = forOrigin(origin);
+    if (state.robots) return state.robots;
+    const cached = await journal?.readRobots?.(origin);
+    if (cached) state.robots = { value: parseRobots(cached.text, agent), expiry: cached.expiry };
+    return state.robots;
+  }
+
   async function robots(url: URL, scope: FetchScope) {
     const state = forOrigin(url.origin);
     if (state.robots && state.robots.expiry > clock.now()) return state.robots.value;
     state.loadingRobots ??= (async () => {
-      const cached = await journal?.readRobots?.(url.origin, clock.now());
-      if (cached) {
-        const value = parseRobots(cached.text, agent);
-        state.robots = { value, expiry: cached.expiry };
-        return value;
-      }
+      const cached = await latestRobots(url.origin);
+      if (cached && cached.expiry > clock.now()) return cached.value;
       let next = new URL("/robots.txt", url);
       const delay = Math.max(3000, scope.minimumDelayMs ?? 0, state.robots?.value.delayMs ?? 0);
       try {
@@ -243,7 +247,10 @@ export function createSafeFetch(options: {
           const result = await once(next, "robots", delay);
           if (redirects.has(result.status) && result.headers.location && count < 3) {
             const target = httpsUrl(result.headers.location, next);
-            if (target.origin !== url.origin) throw new FetchError("robots-unavailable");
+            const conventional = target.pathname === "/robots.txt" && !target.search;
+            if (target.origin !== url.origin || (!conventional && !permitted(target, scope))) {
+              throw new FetchError("robots-unavailable");
+            }
             next = target;
             continue;
           }
@@ -273,10 +280,7 @@ export function createSafeFetch(options: {
       if (!permitted(url, scope) || (scope.allows && !scope.allows(url))) throw new FetchError("route-denied");
       const exception = scope.robotsException;
       const bypass = exception && exception.origin === url.origin && matchesPath(url.pathname, exception.path);
-      const stored = bypass && !forOrigin(url.origin).robots
-        ? await journal?.readRobots?.(url.origin, clock.now()) : null;
-      const policy = bypass ? forOrigin(url.origin).robots?.value ?? (stored ? parseRobots(stored.text, agent) : undefined)
-        : await robots(url, scope);
+      const policy = bypass ? (await latestRobots(url.origin))?.value : await robots(url, scope);
       if (!bypass && !policy?.allows(url)) throw new FetchError("robots-denied");
       const result = await once(url, kind, Math.max(3000, scope.minimumDelayMs ?? 0, policy?.delayMs ?? 0),
         url.href === initial ? conditional : undefined, count === 0 ? authorize : undefined);

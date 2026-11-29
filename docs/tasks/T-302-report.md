@@ -48,9 +48,35 @@ The 15 hand-checked pages below had matching headings, body order and opening an
 
 ## Limits and validation
 
-Verification is offline. This work fetched no publisher pages, used no model or provider credentials, and left publisher enablement, live response changes, extraction yield, media suitability and production operation to their existing gates. Parsers are intentionally limited to identified publisher templates and UTC timestamp parsing. An undetectable template change can still omit valid body content. Exact URLs and the cached template evidence must be checked before any live enablement. No full article HTML, full third-party prose, research scratch, or reference assets are tracked.
+The initial checkpoint used offline verification. It used no model or provider credentials. Publisher enablement, extraction yield, media suitability and production operation remain subject to their existing gates. Parsers are intentionally limited to identified publisher templates and UTC timestamp parsing. An undetectable template change can still omit valid body content. Exact URLs and the cached template evidence must be checked before any live enablement. No full article HTML, full third-party prose, research scratch, or reference assets are tracked.
 
 - `npm test` passed 109 tests across 15 files. The fixture subset is `npm test -- tests/ingestion tests/db tests/worker.test.ts`.
 - `npm run typecheck` passed. `npm run lint` reported zero errors and one existing warning about the raw `img` at `app/feed.tsx:13`.
 - `npm run test:security` passed four tests. `npm run security:history` found no leaks in 30 prior commits. The staged path and content check runs before the task commit.
 - `git diff --check` passed. The shared preview was left running without a production build or restart.
+
+## Correction after independent review
+
+- Normal feed successes now schedule from the claimed 15-minute slot. Real failures keep completion-based backoff. Pacing deferrals persist the actual next eligible request time separately from consecutive failures and leave conditional validators intact.
+- An accepted article deferred before dispatch retains its review digest and a durable eligibility time. A due feed with a previous pacing deferral gets its origin's next turn. Otherwise one paced article may go ahead of the feed. This gives both queues a turn without extending the gateway's 20-second inline wait or increasing the source's 15-minute period.
+- The robots gateway allows the conventional `/robots.txt` entry point and checks a same-origin alternate redirect path against the configured scope. After permission expires, the last known crawl delay still applies to the refresh. Content decisions use a current verified policy or a recorded exception. These changes reuse existing database fields.
+- The extractor checks visible article-area forms for access language before stripping interactive elements. Newsletter forms remain ordinary page furniture. Zoned publication dates normalize to UTC in any worker timezone. Unzoned date-times are discarded so the confirmed feed timestamp can supply the fallback. An ISO date without a time represents UTC midnight.
+- The six review regressions first failed against the implementation checkpoint. `npm test -- tests/ingestion/cycle.test.ts tests/ingestion/fetch.test.ts tests/ingestion/adapters.test.ts` then passed 22 cases. The SQLite fixtures include exact 15-minute slots with 17 ms feed latency, two competing articles across reopened writers, and reservation-free deferrals. The expired-policy case reopens one second after expiry, waits for the old 3,600-second floor, and applies the refreshed permission. The timestamp test spawns separate UTC and Europe/Prague workers. [Independent review](T-302-review.md)
+
+### Recorded publisher feed fixtures
+
+On 2026-11-29, one ordinary request per configured pilot feed returned HTTP 200 through the corrected gateway after its robots check. The five requests began between 20:14:34 and 20:14:48 UTC. The decoded XML response bytes and their metadata remain in the ignored `.local/tasks/t302/recorded-feeds/` folder. This recording did not enable the sources or fetch any articles, images, or model data.
+
+The offline verifier `node --import tsx .local/tasks/t302/verify-recorded-feeds.ts` checked each original XML file against the manifest and parsed 90 of 90 items, all with zoned publication dates. MIT supplied 50 image candidates in the parsed feed metadata. The other four rely on their configured publisher image routes. The five tracked one-item fixtures preserve the corresponding XML shapes and namespace behavior with synthetic values. `npm test -- tests/ingestion/recorded-feeds.test.ts` passed all five parser and normalization checks.
+
+| Pilot feed | Decoded XML bytes | Parsed items | SHA-256 |
+| --- | ---: | ---: | --- |
+| [Sciencemag.cz](https://sciencemag.cz/feed/) | 15,365 | 10 | `412134baf303b13cd639b9d76f0365c24a4432e99303875e07586f463b6cfb11` |
+| [MIT News](https://news.mit.edu/rss/feed) | 530,598 | 50 | `35e8b4660f32606f082a6b007e19be8108307d119630663035a3dea53a242c56` |
+| [Upworthy](https://www.upworthy.com/feed/) | 153,097 | 10 | `96b25e6d700423fa561ac5d4754f6b3d7dff969ac43323fdc605235a8b7421bd` |
+| [Reasons to be Cheerful](https://reasonstobecheerful.world/feed/) | 177,295 | 10 | `b0f4b52c7c570d3b9a0884418a3330ed1efdaa25ff84f059991c45d1cbd0fdd0` |
+| [The Optimist Daily](https://www.optimistdaily.com/feed/) | 125,692 | 10 | `3405b7dcf560a7e4ef37ac5908f70acfe5650f51248a33767a1d4a92d1f1c3a6` |
+
+A fresh offline `compare.ts` run again matched all 15 selected cached articles. The 50-page corpus retained 43 exact matches, six holds and one whitespace difference. The five new recordings verify one response per feed on the stated date. Sustained feed and production article availability remain outside those observations.
+
+Final correction checks passed with 119 tests across 16 files, four security tests, TypeScript checking, and the Git whitespace check. Lint reported zero errors and the existing `app/feed.tsx:13` warning. The precommit history scan found no leaks across 32 commits.

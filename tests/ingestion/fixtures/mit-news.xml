@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Reduced 2026-11-29 publisher feed structure with synthetic item values. -->
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"
+  xmlns:content="http://purl.org/rss/1.0/modules/content/"
+  xml:base="https://news.mit.edu" xmlns:media="http://search.yahoo.com/mrss/">
+  <channel>
+    <item>
+      <title>Fixture Garden Telescope</title>
+      <link>https://news.mit.edu/2026/fixture-garden-telescope-1129</link>
+      <description>&lt;p&gt;Fixture summary.&lt;/p&gt;</description>
+      <pubDate>Sun, 29 Nov 2026 12:00:00 GMT</pubDate>
+      <guid isPermaLink="true">https://news.mit.edu/2026/fixture-garden-telescope-1129</guid>
+      <dc:creator>Fixture Author</dc:creator>
+      <content:encoded>&lt;p&gt;Fixture body.&lt;/p&gt;</content:encoded>
+      <media:content url="https://news.mit.edu/sites/default/files/fixture.jpg" medium="image" type="image/jpeg" width="390" height="260">
+        <media:description type="plain">Fixture caption</media:description>
+        <media:credit>Fixture Author</media:credit>
+      </media:content>
+      <category domain="https://news.mit.edu/topic/research">Research</category>
+    </item>
+  </channel>
+</rss>

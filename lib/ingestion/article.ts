@@ -1,6 +1,6 @@
 import type { ExtractionMedia, TextVersion } from "../db/types";
 import { feedDate } from "./feed";
-import { classes, elements, hasClass, hidden, isElement, parseHtml, plainText, safeText, whitespace, within } from "./html";
+import { classes, elements, hasClass, hidden, isElement, parseHtml, plainText, safeText, visuallyHidden, whitespace, within } from "./html";
 import type { Element } from "./html";
 import { httpsUrl } from "./network-policy";
 import { imageHint, normalizeArticleUrl } from "./sources";
@@ -90,6 +90,22 @@ function isPaywall(nodes: Element[], schemas: Record<string, unknown>[]) {
     (node.attribs.itemprop === "isAccessibleForFree" && /^(?:false|0)$/i.test(node.attribs.content ?? ""))) ||
     schemas.some(schema => schema.isAccessibleForFree === false || schema.isAccessibleForFree === 0 ||
       (typeof schema.isAccessibleForFree === "string" && /^(?:false|0)$/i.test(schema.isAccessibleForFree)));
+}
+
+function subscriberForm(nodes: Element[], roots: Element[]) {
+  const region = new Set(roots);
+  for (const root of roots) {
+    if (root.parent && isElement(root.parent) && root.parent.name !== "body") region.add(root.parent);
+    within(root, parent => {
+      if (parent.name !== "article") return false;
+      region.add(parent);
+      return true;
+    });
+  }
+  // Forms and buttons are excluded from the extracted text, but their visible access notices count.
+  const inaccessible = (node: Element) => node.name === "form" || node.name === "button" ? visuallyHidden(node) : hidden(node);
+  return nodes.some(node => node.name === "form" && !inaccessible(node) &&
+    !within(node, inaccessible) && within(node, parent => region.has(parent)) && teaser.test(plainText(node, inaccessible)));
 }
 
 type Content = { paragraphs: string[]; captions: string[]; inline: Element[]; incomplete: boolean };
@@ -269,6 +285,7 @@ export function extractArticle(
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const roots = visible.filter(e => rootMatches(e, id));
   if (roots.length === 0) return hold("article-template");
+  if (subscriberForm(nodes, roots)) return hold("paywall");
   if (!html || !closed(html, raw) || roots.some(root => !closed(root, raw)) ||
       (id !== "mit-news" && roots.length !== 1) ||
       roots.some(root => within(root, p => roots.includes(p)))) return hold("partial-extraction");

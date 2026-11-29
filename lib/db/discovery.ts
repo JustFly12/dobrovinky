@@ -159,7 +159,10 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
   }
   const due = integer(input.nextDueAt, "next poll time");
   const { result } = input;
-  if (result.kind === "failure") {
+  if (result.kind === "pacing-deferred") {
+    integer(due, "paced poll time", now + 1);
+    await tx.run("UPDATE poll_state SET next_due_at=?,last_error='origin-delay' WHERE source_id=?", [due, input.sourceId]);
+  } else if (result.kind === "failure") {
     await tx.run(`UPDATE poll_state SET failures=failures+1,next_due_at=?,last_attempt_at=?,last_error=? WHERE source_id=?`,
       [due, now, nonempty(result.reason, "poll reason"), input.sourceId]);
   } else {
@@ -291,6 +294,14 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
       reason = e.outcome === "clean" ? null : e.outcome;
       break;
     }
+    case "defer-extraction":
+      if (input.expectedStage !== "summary-passed" || await getArticleFetchAttempt(tx, input.itemId)) {
+        throw new DbError("Only an unconsumed accepted extraction can be deferred");
+      }
+      stage = input.expectedStage;
+      reason = "origin-delay";
+      nextEligibleAt = integer(result.nextEligibleAt, "paced extraction time", now + 1);
+      break;
     case "hold":
     case "reject":
       if (["ready", "blocked", "rejected"].includes(input.expectedStage)) throw new DbError("Item stage is terminal");
@@ -330,11 +341,13 @@ export async function getEnabledDiscoverySource(tx: Session, sourceId: string) {
 }
 
 export async function listDueSources(tx: Session, now: number, limit: number) {
-  const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at
+  const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at,p.last_error
     FROM source s JOIN poll_state p ON p.source_id=s.id
     WHERE s.enabled=1 AND s.kind IN ('news','link') AND p.next_due_at<=?
     ORDER BY p.next_due_at,s.rank,s.id LIMIT ?`, [integer(now, "due time"), integer(limit, "source limit", 1, 500)]);
-  return rows.map(row => ({ ...mapSource(row), poll: mapPoll(row) }));
+  return rows.map(row => ({ ...mapSource(row), poll: mapPoll(row),
+    ...(row.last_error === "origin-delay" ? { pacingDeferred: true } : {}),
+  }));
 }
 
 function validateOrigin(origin: string) {
@@ -348,9 +361,10 @@ export async function ingestionOrigin(tx: Session, origin: string): Promise<Inge
     : { lastStartedAt: null, retryAt: 0, failures: 0 };
 }
 
-export async function ingestionRobots(tx: Session, origin: string, at: number) {
+export async function ingestionRobots(tx: Session, origin: string, at?: number) {
+  const after = at === undefined ? -1 : integer(at, "robots lookup time");
   const row = await first(tx, "SELECT robots_text,robots_expires_at FROM ingestion_origin WHERE origin=? AND robots_expires_at>?",
-    [validateOrigin(origin), integer(at, "robots lookup time")]);
+    [validateOrigin(origin), after]);
   return row ? { text: str(row, "robots_text"), expiry: num(row, "robots_expires_at") } : null;
 }
 

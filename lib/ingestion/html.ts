@@ -48,9 +48,13 @@ const activeTags = new Set([
   "object", "script", "select", "style", "svg", "template", "video",
 ]);
 
-export function hidden(element: Element) {
-  return activeTags.has(element.name) || "hidden" in element.attribs || element.attribs["aria-hidden"] === "true" ||
+export function visuallyHidden(element: Element) {
+  return "hidden" in element.attribs || element.attribs["aria-hidden"] === "true" ||
     /(?:^|;)\s*(?:display\s*:\s*none|visibility\s*:\s*hidden)\b/i.test(element.attribs.style ?? "");
+}
+
+export function hidden(element: Element) {
+  return activeTags.has(element.name) || visuallyHidden(element);
 }
 
 export function whitespace(value: string) {

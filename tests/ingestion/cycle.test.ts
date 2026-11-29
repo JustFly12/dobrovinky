@@ -201,38 +201,104 @@ it("times out a source and never lets a disabled discovery policy authorize an a
   } finally { db.writer.close(); }
 });
 
-it("keeps a crawl-delayed source eligible across worker restarts without an article attempt", async () => {
+it("uses the same 15-minute feed slots despite request latency", async () => {
   const db = await setup();
   try {
     await db.enable(science);
-    const calls: string[] = [];
+    const calls: number[] = [];
     const fixture: Dispatch = ({ url }) => {
-      calls.push(url.href);
+      if (url.pathname === "/robots.txt") return ok("text/plain", "");
+      calls.push(Math.floor((db.clock.now() - startTime) / (15 * minute)));
+      db.advance(17);
+      return ok("text/xml", rss(""));
+    };
+    for (let slot = 0; slot < 6; slot++) {
+      db.advance(startTime + slot * 15 * minute - db.clock.now());
+      await db.tick(fixture);
+    }
+    expect(calls).toEqual([0, 1, 2, 3, 4, 5]);
+    expect((await db.writer.getPollState(science.source.id))?.nextDueAt).toBe(startTime + 90 * minute);
+  } finally { db.writer.close(); }
+});
+
+it("makes bounded feed and article progress at the default period under a durable 30-second crawl delay", async () => {
+  const db = await setup();
+  try {
+    await db.enable(science);
+    const calls: Array<{ url: string; at: number }> = [];
+    const fixture: Dispatch = ({ url }) => {
+      calls.push({ url: url.href, at: db.clock.now() });
       if (url.pathname === "/robots.txt") return ok("text/plain", "User-agent: *\nCrawl-delay: 30");
-      if (url.pathname === "/feed/") return ok("text/xml", rss(item(scienceUrl, "Garden telescope opens to visitors", "Věda")));
+      if (url.pathname === "/feed/") return ok("text/xml", scienceFeed);
       return ok("text/html", scienceArticle(url.href));
     };
     await db.tick(fixture);
-    expect(calls).toEqual(["https://sciencemag.cz/robots.txt"]);
     db.advance(15 * minute);
     await db.tick(fixture);
-    expect(calls).toEqual(["https://sciencemag.cz/robots.txt", science.source.url]);
     await db.accepted();
+    const waiting = await db.writer.listStageItems("summary-passed", db.clock.now());
+    expect(waiting).toHaveLength(2);
+    expect(await db.writer.getArticleFetchAttempt(waiting[0].id)).toBeNull();
 
-    // At the next eligible tick the conditional poll has just occupied the origin.
-    db.advance(15 * minute);
-    await db.tick(fixture);
-    const [waiting] = await db.writer.listStageItems("summary-passed", db.clock.now());
-    expect(waiting?.canonicalUrl).toBe(scienceUrl);
-    expect(await db.writer.getArticleFetchAttempt(waiting.id)).toBeNull();
-
-    db.advance(15 * minute);
-    await db.writer.putSource({ ...science.source, enabled: true, revision: 3, periodMs: 30 * minute });
-    await db.tick(fixture);
-    db.advance(15 * minute);
-    expect(await db.tick(fixture)).toMatchObject({ extracted: 1 });
-    expect(calls.filter(url => url === scienceUrl)).toHaveLength(1);
+    for (let index = 0; index < 5; index++) {
+      db.advance(15 * minute);
+      const restarted = db.open();
+      try {
+        const result = await db.tick(fixture, restarted, "paced-worker");
+        expect(result).toMatchObject({ status: "ran", pollFailures: 0 });
+        if (index === 0) {
+          const pacedAt = db.clock.now() + 30_000;
+          expect(await restarted.listStageItems("summary-passed", pacedAt - 1)).toEqual([]);
+          expect(await restarted.listStageItems("summary-passed", pacedAt)).toMatchObject([
+            { reason: "origin-delay" }, { reason: "origin-delay" },
+          ]);
+          for (const queued of waiting) expect(await restarted.getArticleFetchAttempt(queued.id)).toBeNull();
+        }
+      } finally { restarted.close(); }
+    }
+    const articleCalls = calls.filter(call => call.url === scienceUrl || call.url === secondUrl);
+    expect(articleCalls.map(call => call.url).sort()).toEqual([scienceUrl, secondUrl].sort());
+    expect(Math.max(...articleCalls.map(call => call.at))).toBeLessThanOrEqual(startTime + 6 * 15 * minute + minute);
+    expect(calls.filter(call => call.url === science.source.url).length).toBeGreaterThanOrEqual(3);
+    expect(calls.slice(1).every((call, index) => call.at - calls[index].at >= 30_000)).toBe(true);
+    expect(await db.writer.listStageItems("extracted", db.clock.now())).toHaveLength(2);
+    expect((await db.writer.getEnabledDiscoverySource(science.source.id))?.periodMs).toBe(15 * minute);
   } finally { db.writer.close(); }
+});
+
+it("retains the expired robots pacing floor after reopening without using the old permission", async () => {
+  const db = await setup();
+  const origin = new URL(science.source.url).origin;
+  const elapsed = 24 * 60 * minute;
+  try {
+    await db.enable(science);
+    const setupFence = (await db.writer.claim({ job: "robots-fixture", owner: "tests", ttlMs: minute, dueAt: db.clock.now() }))!;
+    await db.writer.beginIngestionRequest(setupFence, origin, 3000);
+    await db.writer.cacheIngestionRobots(setupFence, origin, "User-agent: *\nCrawl-delay: 3600\nDisallow: /feed/");
+    await db.writer.finishClaim(setupFence, "success", 1);
+    db.advance(elapsed - 1000);
+    const lastRequest = db.clock.now();
+    const newFence = (await db.writer.claim({ job: "robots-fixture", owner: "tests", ttlMs: minute, dueAt: lastRequest }))!;
+    await db.writer.beginIngestionRequest(newFence, origin, 3_600_000);
+    await db.writer.finishClaim(newFence, "success", 1);
+  } finally { db.writer.close(); }
+  db.advance(2000);
+  const starts: Array<{ url: string; at: number }> = [];
+  const fixture: Dispatch = ({ url }) => {
+    starts.push({ url: url.href, at: db.clock.now() });
+    return url.pathname === "/robots.txt" ? ok("text/plain", "User-agent: *\nAllow: /") : ok("text/xml", rss(""));
+  };
+  const fresh = db.open();
+  try {
+    await db.tick(fixture, fresh, "robots-restarted");
+    expect(starts).toEqual([]);
+    const eligible = startTime + elapsed - 1000 + 3_600_000;
+    expect((await fresh.getPollState(science.source.id))?.nextDueAt).toBe(eligible);
+    db.advance(startTime + elapsed + 3_600_000 - db.clock.now());
+    await db.tick(fixture, fresh, "robots-restarted");
+    expect(starts.map(call => call.url)).toEqual([origin + "/robots.txt", science.source.url]);
+    expect(starts[0].at).toBeGreaterThanOrEqual(eligible);
+  } finally { fresh.close(); }
 });
 
 it("keeps an enabled source's publisher-off feed and article routes dark", async () => {
