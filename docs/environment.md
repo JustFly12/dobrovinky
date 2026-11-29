@@ -61,3 +61,7 @@ Smallest proposed fallback (requires owner approval under brief 8.2–8.3): load
 ## Phase-zero update — 2026-11-28
 
 The owner approved explicit routing. T-001 is accepted under that deviation; two workers and a follow-up completed successfully. Effective settings remain unobservable. The owner sees workers in chat only, not the sidebar. G0 awaits openability and acceptance of that placement. See `phase-zero.md` for identifiers and evidence; earlier discovery statements above describe the pre-test state.
+
+## Native profile selector update — verified 2026-11-29
+
+The current collaboration tool now exposes `agent_type` with the six project profile names. T-303 was dispatched with `agent_type: dv_builder`; the tool accepted the request and returned `/root/t303_images`. Its declared settings are Sol medium; effective runtime model/effort remain unobservable. Earlier explicit-routing evidence records the previous tool limitation. Resume existing workers to preserve fix context; prefer named project profiles for new tasks while the selector is available. Existing owner approval of in-chat worker visibility remains valid. No configuration or subscription change was made by the agent.
