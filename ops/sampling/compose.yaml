@@ -1,0 +1,26 @@
+services:
+  sampler:
+    build:
+      context: ../..
+      dockerfile: ops/sampling/Dockerfile
+    image: dobrovinky-t103-sampler:local
+    environment:
+      SAMPLING_STOP_AT: ${SAMPLING_STOP_AT:?Set an absolute UTC deadline}
+    volumes:
+      - type: bind
+        source: ${SAMPLING_HOST_DATA:?Set an isolated absolute data path}
+        target: /data
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1.0
+    mem_limit: 768m
+    pids_limit: 64
+    restart: on-failure:3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'

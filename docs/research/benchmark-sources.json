@@ -1,0 +1,11 @@
+{
+  "sources": [
+    {
+      "id": "novinky-benchmark",
+      "name": "Novinky benchmark",
+      "feed_url": "https://www.novinky.cz/rss",
+      "language": "cs",
+      "role": "benchmark"
+    }
+  ]
+}

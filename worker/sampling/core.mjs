@@ -26,10 +26,14 @@ export function parseFeed(xml, source) {
   return JSON.parse(p.stdout).map(item => ({...item, id:createHash('sha256').update(source + '\0' + (item.guid || item.link || item.title + item.date)).digest('hex'), guid:undefined}));
 }
 export function summarize(runs) {
-  const dates = runs.map(r => Date.parse(r.startedAt)).filter(Number.isFinite).sort((a,b)=>a-b); const unique = new Map();
-  for (const run of runs) for (const result of run.results) for (const item of result.items || []) { if (!item.id || !item.title?.trim() || !/^https?:\/\//i.test(item.link || '')) continue; unique.set(result.source + ':' + item.id, {...item, source:result.source, language:result.language}); }
+  const dates = runs.map(r => Date.parse(r.startedAt)).filter(Number.isFinite).sort((a,b)=>a-b);
+  const aggregate = role => {
+  const filtered = runs.map(run => ({...run,results:run.results.filter(result => (result.role || 'candidate') === role)})); const unique = new Map();
+  for (const run of filtered) for (const result of run.results) for (const item of result.items || []) { if (!item.id || !item.title?.trim() || !/^https?:\/\//i.test(item.link || '')) continue; unique.set(result.source + ':' + item.id, {...item, source:result.source, language:result.language}); }
   const items = [...unique.values()]; const daily = {}; const languages = {}; const links = new Map(); const sourceStatuses = {};
-  for (const run of runs) for (const result of run.results) { const counts = sourceStatuses[result.source] ??= {}; counts[result.status || 'unknown'] = (counts[result.status || 'unknown'] || 0) + 1; }
+  for (const run of filtered) for (const result of run.results) { const counts = sourceStatuses[result.source] ??= {}; counts[result.status || 'unknown'] = (counts[result.status || 'unknown'] || 0) + 1; }
   for (const item of items) { const parsedDate = Date.parse(item.date); const day = Number.isFinite(parsedDate) ? new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Prague',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(parsedDate)) : 'unknown'; daily[day] ??= {}; daily[day][item.source] = (daily[day][item.source] || 0) + 1; languages[item.language || 'unknown'] = (languages[item.language || 'unknown'] || 0) + 1; if (item.link) { const sources = links.get(item.link) || new Set(); sources.add(item.source); links.set(item.link, sources); } }
-  return {firstRun:dates.length ? new Date(dates[0]).toISOString() : null,lastRun:dates.length ? new Date(dates.at(-1)).toISOString() : null,elapsedHours:dates.length ? (dates.at(-1)-dates[0])/3600000 : 0,runs:runs.length,runTimestamps:dates.map(d=>new Date(d).toISOString()),gapsOver30Minutes:dates.slice(1).filter((d,i)=>d-dates[i]>1800000).length,sourceStatuses,uniqueItems:items.length,withImage:items.filter(i=>i.image).length,imagePercent:items.length ? 100*items.filter(i=>i.image).length/items.length : null,duplicateLinksAcrossSources:[...links.values()].filter(s=>s.size>1).length,languages,daily};
+  return {sourceStatuses,uniqueItems:items.length,withImage:items.filter(i=>i.image).length,imagePercent:items.length ? 100*items.filter(i=>i.image).length/items.length : null,duplicateLinksAcrossSources:[...links.values()].filter(s=>s.size>1).length,languages,daily};
+  };
+  return {firstRun:dates.length ? new Date(dates[0]).toISOString() : null,lastRun:dates.length ? new Date(dates.at(-1)).toISOString() : null,elapsedHours:dates.length ? (dates.at(-1)-dates[0])/3600000 : 0,runs:runs.length,runTimestamps:dates.map(d=>new Date(d).toISOString()),gapsOver30Minutes:dates.slice(1).filter((d,i)=>d-dates[i]>1800000).length,...aggregate('candidate'),benchmark:aggregate('benchmark')};
 }

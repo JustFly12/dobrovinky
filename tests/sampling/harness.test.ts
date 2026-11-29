@@ -73,3 +73,10 @@ test('publication day uses Prague time and empty entries do not count', () => {
   expect(result.uniqueItems).toBe(1);
   expect(result.daily).toEqual({'2026-11-28':{a:1}});
 });
+
+test('benchmark observations stay separate from candidate metrics and legacy results remain candidates', () => {
+  const candidate = {id:'a',title:'Candidate',link:'https://example.org/shared',date:'2026-11-28T00:00:00Z',image:null};
+  const benchmark = {id:'b',title:'Benchmark',link:'https://example.org/shared',date:'2026-11-28T00:00:00Z',image:'https://example.org/b.jpg'};
+  const report = summarize([{startedAt:'2026-11-28T00:00:00Z',results:[{source:'legacy',language:'en',status:'ok',items:[candidate]},{source:'novinky',role:'benchmark',language:'cs',status:'ok',items:[benchmark]}]}]);
+  expect(report).toMatchObject({uniqueItems:1,withImage:0,duplicateLinksAcrossSources:0,languages:{en:1},daily:{'2026-11-28':{legacy:1}},sourceStatuses:{legacy:{ok:1}},benchmark:{uniqueItems:1,daily:{'2026-11-28':{novinky:1}},sourceStatuses:{novinky:{ok:1}}}});
+});
