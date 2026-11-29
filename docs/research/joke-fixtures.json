@@ -1,0 +1,38 @@
+{
+  "verified_date": "2026-11-28",
+  "note": "Verbatim decoded source-page text. One whole joke per source page; <=25 words per source page. Item references on Yin are page ordinals, not native anchors. T-203 to select typography and fit rules; fixtures do not imply approval.",
+  "fixtures": [
+    {
+      "source_page": "https://www.alik.cz/v/kratke",
+      "source_item_reference": "https://www.alik.cz/v/266448",
+      "text": "Chuck Norris se budí o 10 minut dříve, aby vzbudil svůj budík.",
+      "unicode_codepoints": 62,
+      "word_count": 12,
+      "suitability": "unreviewed fixture; not approved"
+    },
+    {
+      "source_page": "https://www.alik.cz/v/kratke/2",
+      "source_item_reference": "https://www.alik.cz/v/265256",
+      "text": "Dobrá známka ze školního testu je čistě pudová záležitost. Buď to pude, nebo nepude.",
+      "unicode_codepoints": 84,
+      "word_count": 14,
+      "suitability": "unreviewed fixture; not approved"
+    },
+    {
+      "source_page": "https://vtipy.yin.cz/pro-deti/",
+      "source_item_reference": "https://vtipy.yin.cz/pro-deti/#item-2",
+      "text": "Jdou dvě sušenky přes přechod, jednu přejede auto, druhá se otočí a volá na ni: \"Zvedni se a nedrob.\"",
+      "unicode_codepoints": 101,
+      "word_count": 19,
+      "suitability": "unreviewed fixture; not approved"
+    },
+    {
+      "source_page": "https://vtipy.yin.cz/pro-deti/4/",
+      "source_item_reference": "https://vtipy.yin.cz/pro-deti/4/#item-1",
+      "text": "Jdou dvě rajčata po silnici, jedno přejede auto a volá na to první... to se otočí a řekne: \"S kečupem se nebavím!\"",
+      "unicode_codepoints": 114,
+      "word_count": 22,
+      "suitability": "unreviewed fixture; not approved"
+    }
+  ]
+}

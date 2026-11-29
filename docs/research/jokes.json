@@ -1,0 +1,4146 @@
+{
+  "verified_date": "2026-11-28",
+  "method": "Revised 2026-11-28: exclude Yin linked excerpts; NFC not applied; trim each line, collapse whitespace within lines, preserve HTML br and successive p/li as newline; Unicode code points and UTF-8 sha256; format eligibility is <=220 and no hard breaks, not safety or final fit. IDs without detail use listing and one-based ordinal; dynamic listings can change.",
+  "samples": [
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/261193",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 113,
+      "linebreak": false,
+      "sha256_utf8": "f32371c6c8c0161f0ea12dcd6c7536d075eb180d55d320f2c34227c6461c7bdc",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266489",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 81,
+      "linebreak": false,
+      "sha256_utf8": "2a772d6e82bdd77a2aa014dbcd85390b568f64614b66bfc85d1c0f45bb60951c",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/262314",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 80,
+      "linebreak": true,
+      "sha256_utf8": "d51bfcf9bee85d2ccdfbaa9255fe00e02ed572d511a987a7d541a54b38429719",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265297",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 135,
+      "linebreak": true,
+      "sha256_utf8": "e17fd604a58a872bd918eed35fbbf13e4be56907e068d77129d18f4623b0e2a8",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264217",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 46,
+      "linebreak": true,
+      "sha256_utf8": "d62d96f53c702a4c5748db7ac13a0a3af991a7a7ae80f40fd7c38bff30c4726b",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266477",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 94,
+      "linebreak": true,
+      "sha256_utf8": "c932b22d3f1864ef277fb14890550e04ae3e392d86a2c50cb2551837d22f1467",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266487",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 126,
+      "linebreak": true,
+      "sha256_utf8": "d608a69e51d767a48b89783fae69cde973b30288fa842f0e538b1b1b9d439d8a",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264554",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 60,
+      "linebreak": true,
+      "sha256_utf8": "ac24356a55f07bacc5daba52e95e8ba41a7e0898cddaad066ea6e32023da45f1",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266484",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 105,
+      "linebreak": true,
+      "sha256_utf8": "9e2d876133df3cb90d3952776255966ee8811c0f738e056d6946cb46e2d91d5a",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265254",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 112,
+      "linebreak": true,
+      "sha256_utf8": "b74ac608ea9a31294768666dc623adee8e8f2a56b5664ab732a792705da55605",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266448",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 62,
+      "linebreak": false,
+      "sha256_utf8": "895825ad434c1d571c9413fff8c28ff059ba62f31a173f430cdcb11b413580b7",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265238",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 128,
+      "linebreak": true,
+      "sha256_utf8": "f8b6c6ce8876185abbb831388ab19674e5babbb782a4240f916f0e89a9c54432",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265358",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 103,
+      "linebreak": true,
+      "sha256_utf8": "a2af971ff21a863140cc6cb3ade77a82908d806e6b85eab2384ba61dcd7ae54f",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266568",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 117,
+      "linebreak": true,
+      "sha256_utf8": "d2801d24f036e84854ea1c8b4311bfecfdda4681292767534d0e6c693440c899",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266425",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "29af3f568414d6169ebfdd3fbe10dc11ab5dc74ae8aaff08cacaeabe6d62c580",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266459",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 87,
+      "linebreak": false,
+      "sha256_utf8": "ce7fece3abdef9d7117909c4d7bf9838e676bde1ac150f63d393ebbb1ede6ac7",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265236",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 92,
+      "linebreak": false,
+      "sha256_utf8": "9eb09c47fb41c08d41b8fa71625def839ae5b7fcb680ea8f8d1743c174e8d2af",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266447",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 58,
+      "linebreak": false,
+      "sha256_utf8": "d4a4bb248fece761c2a4d52aa320d8cda3c88fbd166f0cda7f2434a5f5e37544",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266453",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 99,
+      "linebreak": true,
+      "sha256_utf8": "067030910c84f32aa6ee4fb9699e963f5adf76d6eea1bf548fddba35ab8609b4",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264880",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 76,
+      "linebreak": true,
+      "sha256_utf8": "ccb5ce979f4a6f44acbacd88aed099a16c29c2d6b4d7f3dd2bb3aae2df22bade",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265197",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 109,
+      "linebreak": true,
+      "sha256_utf8": "cfbad98281a7196397fb8632b11c28edf63706f9c6f7840a26d7154203da803d",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265227",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 133,
+      "linebreak": true,
+      "sha256_utf8": "3e7807942c88226334a0d8a788cc73f4362ac9e9a8c261378d2a3f90779b6141",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265346",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 84,
+      "linebreak": true,
+      "sha256_utf8": "1c18384bb7683d4cc54513e9ba505e0895c45b24728a1476dd5a36d339bd8dac",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265261",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 91,
+      "linebreak": true,
+      "sha256_utf8": "b16c58e78be1eff523d4939ecf2cfff4509970c3d15b6576cd3d81aa68dc3df1",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265386",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 104,
+      "linebreak": false,
+      "sha256_utf8": "1639f6241cc8fab2acebc0158afd5c168b56957d266e1ae77f2f9c11d25cd9c7",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265249",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 85,
+      "linebreak": false,
+      "sha256_utf8": "a609e747920b1e87204bfd4648f2afb1ac6e17a8616b7afb802633522dbc99b3",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/262915",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 96,
+      "linebreak": true,
+      "sha256_utf8": "098e4148f0b243ef5ffb006d5993d7e536083229a6044b089752a3341e6097ee",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264235",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 97,
+      "linebreak": false,
+      "sha256_utf8": "ddf269a6317d7e92cd3673da884e5f820f1466e6670a985a3ec96c3552f802fb",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265228",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "cc3c42268ea9aa5d520a8035965d47823f03c1f88ddaf1215799ab1c016f24d6",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265223",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 56,
+      "linebreak": false,
+      "sha256_utf8": "3b51073a36ae237630af721136c2db37594a0a79182a379acbc20b608aca4dee",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265099",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 108,
+      "linebreak": true,
+      "sha256_utf8": "bd36588fe27d1673e3e7e1a2152fc4ef0058401c7f13b1300982111ab21563bb",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/262776",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 121,
+      "linebreak": true,
+      "sha256_utf8": "5bca79eb1a1545a8beb6674ce635887c0477e4b71c090907c99ac49650b05c3e",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265157",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 83,
+      "linebreak": true,
+      "sha256_utf8": "003025f508f83639506068aeeb174a758d1831652b0dea6406901ac1bb2b65a9",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/261828",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 134,
+      "linebreak": true,
+      "sha256_utf8": "e881a94003b190198d6c38b18632e7ef2f7f7d335e9aaeea4eb5821b8e2a3d2a",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264076",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 114,
+      "linebreak": false,
+      "sha256_utf8": "27c658814687e74c9b1d119b0440fdbf9704b043000139fb245dd5f4d256e35e",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264934",
+      "listing_url": "https://www.alik.cz/v/kratke",
+      "codepoints": 111,
+      "linebreak": true,
+      "sha256_utf8": "c81eadffc32e71833cf965f3d750c59ff45407b80de5557db5124ddd192a404b",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265120",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 128,
+      "linebreak": true,
+      "sha256_utf8": "fb79376678ee366a7374956a9aeaa7667955a91ed88bf1db253513615d858f73",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264932",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 40,
+      "linebreak": true,
+      "sha256_utf8": "49d516d88f19b1d526adaf3f109e3123c4462232e23e5ae00a78895f1c1d7e63",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264617",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 45,
+      "linebreak": false,
+      "sha256_utf8": "fd56c43d32f1e916508be85d64a15bf31e9ed2693593fd9c1e558a664da14467",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264953",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 106,
+      "linebreak": true,
+      "sha256_utf8": "6e87e96e320f3b07ed713d0e13692d7d95a78417d4f205c30e60381b2dfa8333",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265256",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 84,
+      "linebreak": false,
+      "sha256_utf8": "4e5bba4f85032a5806b8fae4de7ae163d2b7a0cccb4c0051e00151c53118d50d",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265043",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 88,
+      "linebreak": false,
+      "sha256_utf8": "ffa52a323556a9ef5f61ab7f1c16716327fc4c5ac9ef10c825915950add97acd",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265376",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 125,
+      "linebreak": false,
+      "sha256_utf8": "19e8ff35b91a297bd9bbbbf5c1895a445ba2f1438444ed2e0a7bc37180638653",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/256688",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 46,
+      "linebreak": true,
+      "sha256_utf8": "2816feb5207480eb8cbe988c0ecf17d627531c0dbb5a0b7d44a638bde1a22eb1",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/247719",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 129,
+      "linebreak": true,
+      "sha256_utf8": "03ff3b94d946064b6c62d5175fd018ce04a84bf5716619dc57075c0740a864d4",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265220",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 101,
+      "linebreak": false,
+      "sha256_utf8": "6237ba6f6f992f9e613e16921efc1f976c38f29bc47e5de794b714dc665fa334",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265175",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 394,
+      "linebreak": true,
+      "sha256_utf8": "bf5b5afe1c3f5bb8ae6615d5c2f1453cc111dd4c22545b1e44e9340d9f261caf",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/261844",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 46,
+      "linebreak": true,
+      "sha256_utf8": "c5fb1ff6f742548431ac55363ad32db7fbded542b4844dcfac6ee545e70839ee",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264694",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 100,
+      "linebreak": false,
+      "sha256_utf8": "8de96c972028589d228dc2d15a58ea7562039811df3293d3b47c6f340335e3a1",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/255807",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 53,
+      "linebreak": false,
+      "sha256_utf8": "6e51d0945174e387d0dc6b33f629d407eb45c0dadb61d4abf5cf0d78a503b672",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264531",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 118,
+      "linebreak": true,
+      "sha256_utf8": "3c33223ea9acd2ec5e996cbf76ad25a4cd0da43419eb33720e41a26b4fbcaa08",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265128",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 70,
+      "linebreak": true,
+      "sha256_utf8": "4aea02093532e942f54b0bda3ae6d329548deb029c645ae2e56fecc4d545f178",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/261546",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 85,
+      "linebreak": true,
+      "sha256_utf8": "da842424178403b030ddcb82b6ad891b04fd1f7dbb5d0a3e6c651fe12cfc18b9",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265159",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 119,
+      "linebreak": true,
+      "sha256_utf8": "72d1b35931765f1bf45ed470d0836d798b73231dcb48a54d1e16dedc2b233204",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/266411",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 64,
+      "linebreak": false,
+      "sha256_utf8": "0f8b0b8a033cc5cca5c8e523249d3d4e9c7ad790f7b95b61aa208c7b492498d6",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264931",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 99,
+      "linebreak": false,
+      "sha256_utf8": "5f7d8c4d43bc8028f9895767d4e3797d7ac3f1960c8108d60b5b6da1326259ac",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265062",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 54,
+      "linebreak": true,
+      "sha256_utf8": "c87151c44efbf6bac2b3f5abe8615518c00f189b9c91a21bdaeb3869dc9e2c42",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265137",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 113,
+      "linebreak": true,
+      "sha256_utf8": "0c9e9931b2fc00f859491ec508ed2c95536da89ff149c50ca4ee64418966da57",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265116",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 62,
+      "linebreak": false,
+      "sha256_utf8": "e32cbd5200366e7730a2140d56a3681a7114810248b3a62fe0072e56d5d6561c",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265151",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 57,
+      "linebreak": false,
+      "sha256_utf8": "013e9f950a7a5e1d2793581659d5d8c24eb8c7de2d18ec9a89a9a71698928790",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264640",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 119,
+      "linebreak": false,
+      "sha256_utf8": "cfaed854d0adc357cdccc1f4c1286a2b46b872738f0a06b2b397d3aa47385c4b",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/260704",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 53,
+      "linebreak": true,
+      "sha256_utf8": "68ee4cd7af6930d5ea561cb954fc112223033eb99e7736625d21fc20fae436ee",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264901",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 74,
+      "linebreak": true,
+      "sha256_utf8": "fb22c0df947906eea60c632d67d95936d2fbcdd3419ca0676311a58eaf8b7d04",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264582",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 68,
+      "linebreak": true,
+      "sha256_utf8": "4858baa194b7d98408bc374420c2d93dfff768ef13055b456cc29f1e2770184c",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/261419",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 133,
+      "linebreak": true,
+      "sha256_utf8": "50088ae6d1114ce7c3b2c23bcaa9fc3e3bd5c1ab0b09dd9ea773b7ae24f65743",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264737",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 111,
+      "linebreak": false,
+      "sha256_utf8": "b4487c5c59974bf70dfab573c5945fa219c8988624395078e972fd8f18a26f98",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/246292",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 59,
+      "linebreak": true,
+      "sha256_utf8": "d4940b948563afbde73e32fd420668c6d52c2eb493e7440df19f7b90eff455c5",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264952",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 97,
+      "linebreak": false,
+      "sha256_utf8": "f0095a73096aa58601bee42e80002ac6d6119c3b9607dca70a04acab59eaa21f",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/263794",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 105,
+      "linebreak": true,
+      "sha256_utf8": "5d5577102687b413dc6f7a3ec6220972a8f47306e9c28b3d0060156f39df60cb",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264984",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 89,
+      "linebreak": true,
+      "sha256_utf8": "bf721b90e75321e3a8422ee5bd294fdfdcdddc7033292a2c43ea274ae43aa26d",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/247139",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 81,
+      "linebreak": false,
+      "sha256_utf8": "9e0a6d8b1100216bf98fc8aef5861def8dfc9e7c6c960044922a467ba3fb4895",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/262428",
+      "listing_url": "https://www.alik.cz/v/kratke/2",
+      "codepoints": 49,
+      "linebreak": true,
+      "sha256_utf8": "5a4e80a46ad8164dff3c326b872b12b659b6cf1e80c1086efd2b0abffeb01e1c",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264933",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 122,
+      "linebreak": true,
+      "sha256_utf8": "aca8174e6343a1f7d208be512b2656907b8e4de8192b359da646e10becd34438",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/257024",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "ed822e33834c4a213f2be2e2b6feecd3bd3f39b8d6103b9fa1e237c1cb379e76",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264366",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 109,
+      "linebreak": false,
+      "sha256_utf8": "c09a41f721b6d36a3b025ce391d0c6ba02804e51d1a0d789e173294a15b8e85f",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264651",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 76,
+      "linebreak": false,
+      "sha256_utf8": "ad2063bc974848e4525f597c67322a5462023c8048f068f90b2bc5c6adfb21ad",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264471",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 116,
+      "linebreak": true,
+      "sha256_utf8": "ebbd585053503bf33b8db7113856f069f17c90f792856180bb7d6fba6e37193b",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/248091",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 50,
+      "linebreak": false,
+      "sha256_utf8": "03468c9dfc50020b601493aa13943ed1c59b5b657ddf245d139aabd4e3abfa6e",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264498",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 60,
+      "linebreak": true,
+      "sha256_utf8": "cce8ef2cbc737c2c73b92c0b880289834928aa2673359f90d8c3906cc229dafb",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264845",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 62,
+      "linebreak": true,
+      "sha256_utf8": "7b4faeff65443f4f6386cbfdc0ebddd49c6ca60ae8fd6c5c27a1f0eb05477905",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264407",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 76,
+      "linebreak": true,
+      "sha256_utf8": "6dbf2f9f25842f53880d833a89689032644c260eea2a4791b1b8d52146778926",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264806",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 69,
+      "linebreak": true,
+      "sha256_utf8": "46d7f9fac516397be962c54938475a4e5292053e09d718b32342c07d68d7ed44",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/261719",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 41,
+      "linebreak": true,
+      "sha256_utf8": "eeeb46686d495ddae50a9ce266ceac447291682ed01b3314efa7699bd4216415",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264555",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 106,
+      "linebreak": true,
+      "sha256_utf8": "710acfbde12609d2d99b69f639fe378ee0839a656788318b3e13e4983896b97e",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264884",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 55,
+      "linebreak": true,
+      "sha256_utf8": "9e1aa5931d97b6bf55805f0f82c1de8ed253ccaa61a3ec040253496cf98abdaa",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264766",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 58,
+      "linebreak": true,
+      "sha256_utf8": "8b6aefcb90ac98b5be82a25100f2cb50221aef3d6c4cf017a837ca9d8b985677",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264764",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 122,
+      "linebreak": true,
+      "sha256_utf8": "17031127a70fb5f907e48d0d0fd410c288abca2ff24dfb38a20c13c60e6d3249",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264780",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 37,
+      "linebreak": true,
+      "sha256_utf8": "f0d9a9a00a90ef814a2cc96af532fb860157a27e4b834059ef4a4116fd8ee5ca",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264661",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 57,
+      "linebreak": false,
+      "sha256_utf8": "b1ff4c45104395a5f4972ff37a1e5ea05dca33f2d6f00e522a062e679fb39c0e",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264898",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 117,
+      "linebreak": true,
+      "sha256_utf8": "2bad542c5dccb32fae076b56ccdd893cf273d2eebc9822a2d7687beec5fc7b73",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/218092",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 46,
+      "linebreak": true,
+      "sha256_utf8": "6f0e4af8cc1e9e992be868b61bb86d70e32f3cf98e7febd0a1608fca8dbed4ca",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264836",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 122,
+      "linebreak": true,
+      "sha256_utf8": "3836ca9c06ad747d78c02036d84bd846113ab99b2b453ccae86a5439553e17b7",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/255451",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 93,
+      "linebreak": false,
+      "sha256_utf8": "1eeb7b3c0575857af5bef3a86a9112c247236749fd48a4e58bff36552525ad7c",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264457",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 69,
+      "linebreak": true,
+      "sha256_utf8": "6d870e2d29f4532d59309fa27cc5b0cb3a388833cb442255c6fa2fc5098bd86b",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264795",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 75,
+      "linebreak": true,
+      "sha256_utf8": "047f402718c4044ce6149a5fc869bd6dd22c6581436df51ac985b9aa84036d1a",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264657",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 68,
+      "linebreak": true,
+      "sha256_utf8": "b91d4b74d7e22ad6dd5ded74e906ec95507d963dca541021724889aaabe56be2",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/259844",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 93,
+      "linebreak": true,
+      "sha256_utf8": "63749830f1dac47696b754dc45c280a57a8ced7d129ab2f9df8cf62ecbbc0dc2",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264526",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 94,
+      "linebreak": true,
+      "sha256_utf8": "3a9b597d6e5aeca6b1849918d684d308e94558eada7490c3200ac15788ee32f5",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264489",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 289,
+      "linebreak": false,
+      "sha256_utf8": "c877d611a7592983cda003101967f4ac7ca17656dc450b43f5a6be296dd2c9ea",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264825",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 66,
+      "linebreak": true,
+      "sha256_utf8": "60311ab9e41aa8a646a07ddda3b36e9f0b76f75ae90b4acfbaa348c46a341132",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264927",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 110,
+      "linebreak": false,
+      "sha256_utf8": "455985047ca70d574062f058cbadcd4098b65e96aee10980fab942eec76c90f5",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/259864",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 97,
+      "linebreak": false,
+      "sha256_utf8": "18433774206dc9f50246344366ef72206daa5ed73f96e44c94641549529ab487",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/260391",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 54,
+      "linebreak": true,
+      "sha256_utf8": "ac53a760091bfe628e0f4554b4be6faa153065e3d809cee26a6ea792b5f896fe",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264992",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 111,
+      "linebreak": true,
+      "sha256_utf8": "4e9d84348e4466c9717fdb2f6eaf9adb232ca6637f40bf1ca1bb74e5dcb53486",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264698",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 132,
+      "linebreak": true,
+      "sha256_utf8": "007db7857e28590a3429ee11d621633af78d81ca5f1022304efdcb4e1ffe58b7",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264977",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 92,
+      "linebreak": true,
+      "sha256_utf8": "554891e6d3fa1bbcc585797724639297e53cf2574c6d7f35eb9f6366d0e1404e",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/259784",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 682,
+      "linebreak": true,
+      "sha256_utf8": "0be996ea006e15b62e5c17556e9af9f0edd8910bc82364db52a84693a77077e4",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264957",
+      "listing_url": "https://www.alik.cz/v/kratke/3",
+      "codepoints": 67,
+      "linebreak": false,
+      "sha256_utf8": "681f3f0af546a8fadff931d64fc50689fc506196713e17d7cfbed8716487c612",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264799",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 95,
+      "linebreak": true,
+      "sha256_utf8": "d1d990b10c35902da4f3b9c16fbc53c505b25557a606af587dba5745607c04a1",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264876",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "0a277a0389acf98b4dfe7b82e93a8156c91c93d7539f5f26a714cf57b96d729a",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264559",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 42,
+      "linebreak": true,
+      "sha256_utf8": "eea9a6b2aa9a649eacddcbbc3ea6d500f3d6b86382865a0a0f1e89d3b8940d47",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/248596",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 109,
+      "linebreak": false,
+      "sha256_utf8": "88b8b86e7b99725756827cb45be6079ebdbcedb53058a89ea8149c9d488b62cd",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264937",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 89,
+      "linebreak": true,
+      "sha256_utf8": "03d01cfed88df2c69eccb53cbd7aab7526eace45da4b25cfd31e413f913c0144",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264870",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 88,
+      "linebreak": false,
+      "sha256_utf8": "20faa1764c8b7c762b1e88027d4b30391a5463688ff0444036f8e51609bdeb67",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/254965",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 110,
+      "linebreak": false,
+      "sha256_utf8": "e69c3d087b5af387b0a47165cc65c0feb52f71d191388f698b29f1be9a429219",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264862",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 81,
+      "linebreak": false,
+      "sha256_utf8": "e018830e221a58c59e11442f256055d8f7d7ce85b7af8a02b98bce5509663433",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264655",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 53,
+      "linebreak": true,
+      "sha256_utf8": "dc0e2ac564d7f54392937e303eaa2255946b916d2f8d2128cab3c9b4d3404860",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/259848",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 56,
+      "linebreak": false,
+      "sha256_utf8": "931c700c0d5514c1087580bd650ba1fff4031d0f1775f5d569ad657f79016ee9",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264271",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 95,
+      "linebreak": true,
+      "sha256_utf8": "252e31d9814a9cce69aa49463b7310948307cefd15df8a107500ad35992eda32",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/265021",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 84,
+      "linebreak": false,
+      "sha256_utf8": "ea8790d487f8379a1ba67c732206cb60fb63b132b17cdc01f8a063b75c522b27",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264656",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 68,
+      "linebreak": false,
+      "sha256_utf8": "a930950d853d6307146aef46c8fab0b5672131d62afdf455fa3eef42f56aebb6",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264436",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 61,
+      "linebreak": false,
+      "sha256_utf8": "b9463d36c14bd021ecbc6ffdc330bc71dac79f4c48b0805ce57101a59bb8437f",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264455",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 88,
+      "linebreak": false,
+      "sha256_utf8": "98775a8a2089369ec1c4c9332b1622595cabbaa706de0fa8f180be8b4d1cf7f9",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264608",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 77,
+      "linebreak": false,
+      "sha256_utf8": "802a1f0b523ee9e8b17423ec0350af2438c954b253e7d3e7c1db982b9c369b8c",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264453",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 84,
+      "linebreak": true,
+      "sha256_utf8": "876902c8b4a25b81d55cc48d6452b4daed65c31e194966fc3239c00373b0949b",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264930",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 113,
+      "linebreak": true,
+      "sha256_utf8": "d48692ae572cf12c3254a4256b8996c7ab9079e9ef9459f60a5f56fe82d5997f",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/262152",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 133,
+      "linebreak": true,
+      "sha256_utf8": "f7b5ab54d022990ffaea3e75d6cfc05af43e4a4ed66be9caba4fedfe0b37ff30",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264658",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 69,
+      "linebreak": false,
+      "sha256_utf8": "c6e959da0870d11663e465c6c2a81f90c49f7f3ee35e67f9a66e2f8367588bfe",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264786",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 104,
+      "linebreak": true,
+      "sha256_utf8": "84017f2569650aec4e342c41f3ac80f3a2a70acb613494a3d31053e001f2a917",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264528",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 62,
+      "linebreak": false,
+      "sha256_utf8": "329d894551fe57e14dd28e8896de2b001563870303e5ee85071accd2f5832517",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264430",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 75,
+      "linebreak": true,
+      "sha256_utf8": "b07d44ff848c8a4459d7378c2516e58400dc8113e7ba9afd6792d4c88f786d11",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/256139",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 51,
+      "linebreak": true,
+      "sha256_utf8": "f4ed81490951d9c74d7e6dc23c338624ad3b0e331120a0e7d9ab71d39841423f",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264725",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 68,
+      "linebreak": false,
+      "sha256_utf8": "1a518d727244809ff49fb29c86a4eac25b9e9160d355efecfe862ff87350ead8",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264778",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 113,
+      "linebreak": true,
+      "sha256_utf8": "34a8d68be61577ce7a7c49250d6d4a6c247320d62d02538ccebddb36b1f7c533",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264707",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 138,
+      "linebreak": true,
+      "sha256_utf8": "b0097fafe61690151f32dfeb706f43873b2dcb407dd01590c8ae281800be09d0",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264647",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 93,
+      "linebreak": false,
+      "sha256_utf8": "571f4f89b78f11e7c55a014aacae25d5f4ba1bddcedade8575c1e88fc6f1a40c",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264523",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 112,
+      "linebreak": true,
+      "sha256_utf8": "50d868c542da29250482de37ab1fea05312acf2ea99eaf407b6b14afc10c8d23",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264549",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "b2851fc4e0f02566a9640b02b181ecadacdb56fb688d19fea923504d81a563ed",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264741",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 72,
+      "linebreak": true,
+      "sha256_utf8": "71707ea3b106d9924137658904f288aa1a980f279e3fe32a3a78a9a635b5f208",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/255907",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 109,
+      "linebreak": true,
+      "sha256_utf8": "a927248e06319edae20677284cb5783e7ac79f22ffc5f84db0352f82165d3a91",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264711",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 66,
+      "linebreak": false,
+      "sha256_utf8": "f1f545bd2c30d010af6f88cdbadf5401aff42fe90969eef9049d070b7c622655",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264481",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 108,
+      "linebreak": true,
+      "sha256_utf8": "eaf425b41cb2df5a63124c95bd09b8619ef4d169929282a2cee5f70712cf4a98",
+      "provisional_fit": false
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/264632",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 122,
+      "linebreak": false,
+      "sha256_utf8": "5f5acdae9a7e9b81e436b14f2bcc6ba7bc78c035e3d6d369feef69f24788a4dd",
+      "provisional_fit": true
+    },
+    {
+      "source": "alik",
+      "id": "https://www.alik.cz/v/254233",
+      "listing_url": "https://www.alik.cz/v/kratke/4",
+      "codepoints": 60,
+      "linebreak": true,
+      "sha256_utf8": "2cfabe90da86c7a0feb519e3d0ae48f5e206a1bca74a1aa73f5f1c4220749ea0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/",
+      "codepoints": 206,
+      "linebreak": true,
+      "sha256_utf8": "2c6663bc3264e7a3bbec13c3cc0f273610fd25e9ee3a534f6651e87ced80b782",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/",
+      "codepoints": 101,
+      "linebreak": false,
+      "sha256_utf8": "6287444bab2f48a91320831641d35811a32bda69bc9f439b9b81385a76db7cf3",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/",
+      "codepoints": 186,
+      "linebreak": true,
+      "sha256_utf8": "a9a9101efc6c2b484ad09665107029029612f37d666bc0df1426cb1a1719226b",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/",
+      "codepoints": 109,
+      "linebreak": true,
+      "sha256_utf8": "7b05d9de59bab877e1863d9a23414dd04f2eece281293771d028491dbe9038f0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/2/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/2/",
+      "codepoints": 249,
+      "linebreak": true,
+      "sha256_utf8": "ac555e49dabf71111e06528d76afc757b858383373ec5e0945b868cc84cf4676",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/2/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/2/",
+      "codepoints": 136,
+      "linebreak": true,
+      "sha256_utf8": "26e3956c6ba2cadd42420b8c0a54b955f9d9f713680dad606380e80f9707b3cf",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/2/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/2/",
+      "codepoints": 223,
+      "linebreak": true,
+      "sha256_utf8": "cdb42bc966f18af90b920ac91dc6a8881cc07dcde16b411c0beee1096bd7a983",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/2/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/2/",
+      "codepoints": 59,
+      "linebreak": false,
+      "sha256_utf8": "5e02219ac0e04a571521256b5913c9a1691330df1e7881cf85e5c0e1564a1446",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/3/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/3/",
+      "codepoints": 145,
+      "linebreak": true,
+      "sha256_utf8": "c26a0aa6e56eb0c27ae2e7abf3abe574ab5a439c108db095bdf14890456c36aa",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/3/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/3/",
+      "codepoints": 99,
+      "linebreak": true,
+      "sha256_utf8": "4af00d406426eed09242a3d1f80f6328eed86c647c088f66044f706e28f38ba0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/3/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/3/",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "8223307035615ffac4ad1c9e34fbc9c51681ef7411d22043880a97e0dafb7fcd",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/3/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/3/",
+      "codepoints": 25,
+      "linebreak": false,
+      "sha256_utf8": "38c3e0effe8d51d73340ef753b9634f9a7b3ad2f71909caebe542804230f155a",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/4/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/4/",
+      "codepoints": 114,
+      "linebreak": false,
+      "sha256_utf8": "4637988616dc8cfab47de107568cdfdd38bc4f15ae6d9250fb47350c03085c84",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/4/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/4/",
+      "codepoints": 59,
+      "linebreak": true,
+      "sha256_utf8": "e26b9180209ac7e6b98c2a287cc0ae8932f11ba21669d858e218565d0478ea65",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/5/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/5/",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "a62b123c277cd933c94617c03b318be9e63502bc9c088a736652309fa8cd1990",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/5/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/5/",
+      "codepoints": 92,
+      "linebreak": true,
+      "sha256_utf8": "b50b6a2f6851d888bebbfe1ebc0cdbf384fcfcd80bbff395da4a26fed7a2c78c",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/5/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/5/",
+      "codepoints": 166,
+      "linebreak": true,
+      "sha256_utf8": "0668673fb580b5dce4eeb715b2d72fda608632a20f3fe18dc0898279bfffbbee",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/6/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/6/",
+      "codepoints": 50,
+      "linebreak": true,
+      "sha256_utf8": "c5145fae55f85bd637e1b31148a3b9711eb4fc55b6575234b2a9813347524300",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/6/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/6/",
+      "codepoints": 202,
+      "linebreak": true,
+      "sha256_utf8": "56e282c819a0b1eb1e41ec59458adef6d46bebf47b2f7109aad08820b1fcb84a",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/6/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/6/",
+      "codepoints": 154,
+      "linebreak": true,
+      "sha256_utf8": "345690b05a82b791fe4e48becf354ae59a25f7bdea9678cce2216849093fb4ef",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/7/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/7/",
+      "codepoints": 55,
+      "linebreak": false,
+      "sha256_utf8": "2265c7aff3aecc8c77c42585d96bbfc0b0e950d72db637c8df5f4d0c01c227fd",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/7/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/7/",
+      "codepoints": 87,
+      "linebreak": true,
+      "sha256_utf8": "b2c83d9ef9c5d08bae9603785471414a0977aafd32c08d2ce7cd3f2f9d505e8f",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/7/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/7/",
+      "codepoints": 51,
+      "linebreak": false,
+      "sha256_utf8": "694471b1de287c4525327fb62f9c8ec15c16c0f7f35a3975ff52a3f09effc558",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/8/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/8/",
+      "codepoints": 73,
+      "linebreak": true,
+      "sha256_utf8": "f514170601388d11defcf10ff99ddd9d75e7d0652612fcb3e11fcb937dd7f552",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/8/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/8/",
+      "codepoints": 139,
+      "linebreak": true,
+      "sha256_utf8": "5a509f7e0a16ed982dd8990910e81f965d5fff2aebec1443248f1af1ab1de7b1",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/8/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/8/",
+      "codepoints": 87,
+      "linebreak": true,
+      "sha256_utf8": "297b4337d6258acd4dbd4a6c939d3b083a22a654ceca67edadf2b6ddc7b92b82",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/8/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/8/",
+      "codepoints": 68,
+      "linebreak": false,
+      "sha256_utf8": "a6097b42443c290bfb5511f88ab442a8f6ddd2287c8a99a820873bf693b5f214",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/9/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/9/",
+      "codepoints": 22,
+      "linebreak": false,
+      "sha256_utf8": "693535c5cb66656ff8f227c89b353df60a6499a630c82631710cdf0673108be9",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/9/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/9/",
+      "codepoints": 212,
+      "linebreak": true,
+      "sha256_utf8": "6b22837bea59c5bf0f2370cb537324f7f4c60fa68fa9341f7f76ca908f86095d",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/9/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/9/",
+      "codepoints": 72,
+      "linebreak": false,
+      "sha256_utf8": "83b55b39473b5c8ec818cf2d559f5db5049377e4717cccd129a2ffbe9e2c6b30",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/9/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/9/",
+      "codepoints": 75,
+      "linebreak": false,
+      "sha256_utf8": "63fc38d80eba3874665b4eb825f9aa6bd58bd82ef6220784afdda55175391ae9",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/10/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/10/",
+      "codepoints": 149,
+      "linebreak": true,
+      "sha256_utf8": "0646ee92530a4838f3770a87d0802a912825c770f48121552471d3544b5fc1b0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/10/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/10/",
+      "codepoints": 210,
+      "linebreak": true,
+      "sha256_utf8": "e40a984f207f769e3a2e5c9ace6a39a0bcf38c8d6b9b0ea938ba0f0d2d3a0a3f",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/10/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/10/",
+      "codepoints": 140,
+      "linebreak": true,
+      "sha256_utf8": "84a5907a7dd76b2c14c851c0ccf77cb28444e4dd68512dc058a9b35ad5598b35",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/10/#item-4",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/10/",
+      "codepoints": 134,
+      "linebreak": true,
+      "sha256_utf8": "5204432f3869a090ba06e8aed64196585338cb4b77460db2723296818901734c",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/11/#item-1",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/11/",
+      "codepoints": 101,
+      "linebreak": true,
+      "sha256_utf8": "a0e30299b4c0b52df471e6b7ee86e9e99d969420fa23b219eaf39c48bdc01a99",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/11/#item-2",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/11/",
+      "codepoints": 109,
+      "linebreak": false,
+      "sha256_utf8": "37e64352c87ed46d5ed8c8673b0904880cac776183cfb977e51ac4b00f6bece8",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/pro-deti/11/#item-3",
+      "listing_url": "https://vtipy.yin.cz/pro-deti/11/",
+      "codepoints": 63,
+      "linebreak": false,
+      "sha256_utf8": "4de89bd8741c35b4c642b8a6e4eba62928bc43d3964e896ae555bbaa26058c2a",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/syn-cestou-do-rakouska-na-hory-axn0zrnd",
+      "listing_url": "https://bestvtip.cz/",
+      "codepoints": 113,
+      "linebreak": true,
+      "sha256_utf8": "f24d3cd46060ea7c923ed376e2b1974b91e44ba07a5b4fa259218fdefb64e6eb",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-ze-zivota/karkulka-nesla-babicce-vysluzk-s7ympiar",
+      "listing_url": "https://bestvtip.cz/",
+      "codepoints": 198,
+      "linebreak": true,
+      "sha256_utf8": "ad1fdbe46edbcb9b764092e940ca90c7d25e161952e6e731c5493fce082d36cc",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/ostatni-vtipy/vojaci-maji-skoleni-o-minach-a-ox8jjl7z",
+      "listing_url": "https://bestvtip.cz/",
+      "codepoints": 184,
+      "linebreak": false,
+      "sha256_utf8": "252904afab1f79c0aff6fe9e15964814b0fa181bda240af4a01b4058e158c366",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-manzelstvi/kazdy-muz-potrebuje-krasnou-ma-myuq4w76",
+      "listing_url": "https://bestvtip.cz/",
+      "codepoints": 206,
+      "linebreak": false,
+      "sha256_utf8": "08109229c7c8cfe4c12718db24fd451f1e1f66fa8ecb9f0d5d93a2f9033dde9c",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-blondynach/jak-utopit-blondynu-dejte-na-qakzfthl",
+      "listing_url": "https://bestvtip.cz/",
+      "codepoints": 49,
+      "linebreak": false,
+      "sha256_utf8": "b1ce56626064fefa756b02083421425bc939ff1784b7378c9ed36c6975655467",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/uz-spim-yxwyaktc",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 65,
+      "linebreak": true,
+      "sha256_utf8": "a525792a8a325393e4829d23471657df9abf42d9d5a170c4bb58ce88b2190597",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/maminka-s-sestiletym-synkem-je-lhkggz1g",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 293,
+      "linebreak": true,
+      "sha256_utf8": "03f4dc0e27fe6536460b1f8a7f5e198c0610510b13f433f7d9b3b9d8e83b5e1e",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/co-je-nejhezci-na-detech-vyr-40oat3xp",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 33,
+      "linebreak": true,
+      "sha256_utf8": "b04c5b6773d437a4ccd93a40f671e78d093dbfd7a91e9cca1c3668f340694988",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/hraji-si-tri-chlapecci-na-pisk-kkgex4oh",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 382,
+      "linebreak": false,
+      "sha256_utf8": "99f8d0fbb9377ec1c9ad37484f90f12654b3983be42512272dfd5b00da138bef",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/kricel-jsem-je-to-kluk-to-je-e61m930m",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 154,
+      "linebreak": true,
+      "sha256_utf8": "9418cae90a0a2431042e643a1c8ca7e6c7fdbdd8c0afa1adc549bfc36d2b77c3",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/silhani-hnwnbqal",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 94,
+      "linebreak": true,
+      "sha256_utf8": "2b40cf1d45f530d914c9788f7a0555ec982db5de44caccec14d6e0fbd0127ed3",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/marketko-proc-tvoje-mladsi-sestra-breci-uwo39fvm",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 155,
+      "linebreak": false,
+      "sha256_utf8": "0e2ce4e69ce3e08c9ae1632680bc13b99e05f04ff05dac00922285776576bfaa",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/gramofon-ugttgefk",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 328,
+      "linebreak": false,
+      "sha256_utf8": "b5fbd146b529618302e26bf74f36fa15d721b6c13fc20327cad13a5399c078e6",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/modleni-pred-jidlem-yi45tult",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 124,
+      "linebreak": true,
+      "sha256_utf8": "9bca2f2b8ecd9ff4b3ddaae86b16c55fafe6446322cf178e17ebbb5851de45af",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/mafiansky-synek-j8pe22p0",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech",
+      "codepoints": 415,
+      "linebreak": false,
+      "sha256_utf8": "df8a7d41a9bd1565cedb439afde6a83756e232c2b0b581a513b3b275b73a1ba4",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/synu-je-cas-si-promluvit-o-sexu-ok-tati-a-nw6unam8",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 69,
+      "linebreak": true,
+      "sha256_utf8": "d433a929596c9c4ae22e78c6954b1f7171b528835deaa69dee2ff34fec6ed840",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/jedinacek-w6gtdwhm",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 179,
+      "linebreak": true,
+      "sha256_utf8": "1265a8538c9d3ca11aad627239fcce959064d0e51583a1fa359ed81bdcad73fc",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/chlap-ve-skolce-dobry-den-prisel-jsem-si-dpdtm6xn",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 119,
+      "linebreak": true,
+      "sha256_utf8": "5f57bfb9f2c4bfd9c31b51b107fa1a09ce5d70c7b54bee8feb7b0eb5baca4a4e",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/detektivka-zeptq2rb",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 142,
+      "linebreak": true,
+      "sha256_utf8": "a38611b8e84f7f3b6b784c05c22c024fff217b195db8e208c94521d75e04f145",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/hraji-si-chlapecek-a-holcicka-g8b3unlu",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 348,
+      "linebreak": true,
+      "sha256_utf8": "cf2ecb7d3ef8ca16e2b9073a268889c226b06b832ec6e80224fd702e08338b7f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/stejne-vanoce-qqivvswy",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 128,
+      "linebreak": true,
+      "sha256_utf8": "a400175b225587378ee70dcfacdb5869ffaf33c22c9e2a6c35428aaf5eb42329",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/tata-a-kladivo-xwcuo9by",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 190,
+      "linebreak": true,
+      "sha256_utf8": "903439b58c9f89767ba9ed2eb8d499d3b288c3a6445942da8664ec4baad8b9ef",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/chlapec-budeme-hrat-hru-na-hasice-divka-1ne2dwws",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 242,
+      "linebreak": true,
+      "sha256_utf8": "73dd6139cd30ded0fdfd049df0e1e61c9041b727221e205150f881e8435e931b",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/maminka-vedouci-za-ruku-sveho-h1mqfoih",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 357,
+      "linebreak": true,
+      "sha256_utf8": "0a70e1ca33fc639ac63db2929ec3179010974bba2fee09202a765b4c8c7c79b8",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/prijede-dcera-z-tabora-hned-j-lairdp6w",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=2",
+      "codepoints": 166,
+      "linebreak": true,
+      "sha256_utf8": "9678878f96955bea1cffc128c7872dc03f3ae70417c0565f9100086cee5029ac",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/pesimista-a-optimista-oqtxwnyj",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 503,
+      "linebreak": false,
+      "sha256_utf8": "1e6d0cf908e6dee2aace5ed0ad3d5127ea8ad620ece1cb516c2657c87f3dcb3d",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/pani-ucitelka-deti-co-nam-dava-ovce-puxlenua",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 141,
+      "linebreak": true,
+      "sha256_utf8": "9f7ac783e47c22bdcc35d823557da9b454306023da497af9b35f680e26aa662f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/cirkus-w7ljja6r",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 178,
+      "linebreak": true,
+      "sha256_utf8": "a6829391f59148141783c0c520247de0b2950fd2ab789fd5cff6389ee055cab0",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/jak-prisli-na-svet-dvc4qirz",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 202,
+      "linebreak": true,
+      "sha256_utf8": "295158443c553acd9b3a13029beb202adeb8be20c3343a557db40b6d31d92dc8",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/sestilety-synek-pribehne-za-ma-er15ikrf",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 346,
+      "linebreak": true,
+      "sha256_utf8": "6e5ac023439b20ab37ee755e880b59ab08f976e1d44d6ca4d8353baafe86e277",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/male-devcatko-si-zabali-kufrik-k3c0t8zp",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 167,
+      "linebreak": true,
+      "sha256_utf8": "586e3970a1f3b432fdce28cc107c1b58be51eb40fe029e2fabb894514df59c17",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/cokoladova-figurka-c7gph3td",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 159,
+      "linebreak": true,
+      "sha256_utf8": "c89a2492e0bd28d59ea87d1e8e3962f942537834ec5275b76a3c43316c1683e4",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/matka-s-malym-ditetem-se-usazu-6yjpobqr",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 339,
+      "linebreak": true,
+      "sha256_utf8": "e6cecd3a21222c2d6d4db0fcb9c90dc2bcbff06ed6bdad2d47ddc64a72624962",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/vola-fotbalista-otci-ahoj-tati-dneska-jsem-r4qmxpsi",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 103,
+      "linebreak": true,
+      "sha256_utf8": "f67446a4eaab65a0db40269c309d17a05c05b4417634f04cfa1d0aa4b7dcd17c",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/maminko-co-to-nosis-v-ubqqkkcd",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=3",
+      "codepoints": 103,
+      "linebreak": true,
+      "sha256_utf8": "ccda3c97f1f9073809ac3e85700d877a5c946b4b63267aef7b0983d7960a219b",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/tati-vyzkousel-jsem-tvoji-novou-bfdagof0",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "9ea0a9600d2296184f058655c71d6d291a950df51aac1ac3d3c4ce20a974499c",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/maminka-266fktag",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 134,
+      "linebreak": true,
+      "sha256_utf8": "16bf86aaf13609a40160a5a76dbb5e58e601a5ac2cc9c60973d1befd2572236d",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/povolani-otcu-2xzsfis7",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 409,
+      "linebreak": true,
+      "sha256_utf8": "1bd6cfc221f0fafae05eabcaf0e8308c22028fd2825a5bda589cd4fcb4c3dbc4",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/bungee-jumping-cislcmeo",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 134,
+      "linebreak": true,
+      "sha256_utf8": "af000efb5176c88804187f40c5e52c1aeeb08181ff2ea0773a95bed30ba4ec1f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/vejdou-rodice-do-pokojiku-syna-on-v-latexu-u-tx7o6w4b",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 134,
+      "linebreak": true,
+      "sha256_utf8": "d35ceb95f8c2bf9566104f0b2616c7562e313fba6b533bd43da6387f2c871957",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/k-prostitutce-na-ulici-pristou-ikdwso9w",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 172,
+      "linebreak": true,
+      "sha256_utf8": "d056ed66fc60eec4a3f65633e46c7e0614e8830db6edb34d668b9a21e3745b24",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/chlapecek-a-holcicka-si-spolu-f4c5gtpj",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 157,
+      "linebreak": true,
+      "sha256_utf8": "814d94fe40449eed8295f7e1d7896088fe9ecc4a09d084b9e5926cbd86a9c74f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/perem-uq6zxldg",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 231,
+      "linebreak": true,
+      "sha256_utf8": "456eb97b5b3ca7474098424e063a9546953700b15f8e43b723229dc26db5a487",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/tati-potrebuji-opravit-penezenku-a-co-s-pderxg71",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=4",
+      "codepoints": 74,
+      "linebreak": true,
+      "sha256_utf8": "00fc455751dcffe946cd9aea087ab6e4650db2da9c5ebf4bd96d407737a26557",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/dcerka-se-diva-na-maminku-jak-khe7dvv9",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 179,
+      "linebreak": true,
+      "sha256_utf8": "12fe4d1f6988b09ca8d2433b09272cb85287df00d076c4b4d2ce0b03815a01a8",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/rybicky-kenby9yj",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 304,
+      "linebreak": true,
+      "sha256_utf8": "53e4ef7f7922cd09b9a4ee241083d5a44abe2b539db42ae21d7e024b118f8478",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/vykutaleny-synek-rqhmv4dg",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 493,
+      "linebreak": true,
+      "sha256_utf8": "7da8e1f50ad5888d634e8e2e15df543db4da2c6d9d2a527af7a364b49b1fd815",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/syn-tati-zamiloval-jsem-se-do-krasne-holky-a-av4s4q9r",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 494,
+      "linebreak": true,
+      "sha256_utf8": "d1be5f0189a9706984e9f11dcc7f77350f799b5c670768677a7f9868eb23528f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/prijde-nactilety-synek-za-svym-nmbosyow",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 187,
+      "linebreak": true,
+      "sha256_utf8": "00d41bad1a0f2129675f1586577f71c920adc442927204ab32ef49fa55a79fbd",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/detsky-smich-je-to-nejkrasnejs-hj9hhzew",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 113,
+      "linebreak": false,
+      "sha256_utf8": "66f16476b2907e474e72316c82c0abe363178af189a7673d6a1fdecdfaa380a6",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/sestricka-cud6jcvr",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 179,
+      "linebreak": true,
+      "sha256_utf8": "f79edb8db414e31df6b2be6ed112f9e075258ae9b06842b93c94177cbfbf01b8",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/mami-kam-se-davaji-tampony-tam-odkud-ucwxwmvx",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 81,
+      "linebreak": true,
+      "sha256_utf8": "ec23eb7fb76f4bb3b84ab3e4cad39a5c574ef8f0865b35909d9c11b4a14a087e",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/dcerin-napadnik-zsxyvlgl",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 259,
+      "linebreak": true,
+      "sha256_utf8": "13837fe86212003ed16f2def0e59b03f998e4d70be67f382fd8159149dc34dc0",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/cura-na-chodniku-petilety-kluk-qm4plpte",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=5",
+      "codepoints": 308,
+      "linebreak": true,
+      "sha256_utf8": "bbf7bbd1d217bcc08bd2571d1f2d51bb6b8c4092bae243f5f48f6dfbfbae910f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/jak-si-ziji-rodice-i8remuhe",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 489,
+      "linebreak": true,
+      "sha256_utf8": "d1cd3111e98d6d5d5e8914ecb433b51e613150e8359d39338361536c26261873",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/potka-babicka-maleho-chlapecka-rkdudpzx",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 235,
+      "linebreak": true,
+      "sha256_utf8": "20dd321327ff462a14805266c39f3c19ac043ecb26038fb467bf2668b2ea3ee7",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/deti-jsou-nevdecne-stezoval-si-boybsnfb",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 156,
+      "linebreak": true,
+      "sha256_utf8": "fa8dab1933bafe3517a529df283b45141f87868bfc2c4e214fa7bfe53d20108c",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/bily-prasek-qjheibej",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 250,
+      "linebreak": true,
+      "sha256_utf8": "c9e69c560b603a4035f19121b012f30ec49b096994d50db9d0266518deea93b9",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/sklenice-vody-nttkzhw7",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 456,
+      "linebreak": true,
+      "sha256_utf8": "e51559ce46015d43eb461ea79fca580bd0076c58d54abeb287c617de7b9e1e01",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/baby-sitter-pfkngl1f",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 178,
+      "linebreak": true,
+      "sha256_utf8": "e8f76d3dc4596e48357206bcc3eabc1e4e5a715c6cb6a4e8dc8102f6f3874262",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/pta-se-mala-holcicka-maminky-j-higui8cr",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 245,
+      "linebreak": true,
+      "sha256_utf8": "6d2bc8418176f5fa09a67437be3cf141c064b6d3cc198b6f19cf97f98868da4c",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/honzik-prijde-za-maminkou-ze-5xqzelas",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 453,
+      "linebreak": true,
+      "sha256_utf8": "63b5fc5aac8b0be17817dcad078236dbb8063d735b54f2960b47b85c39ce04f6",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/potkaji-se-dve-kamosky-a-jedna-o3ciuuiz",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 168,
+      "linebreak": true,
+      "sha256_utf8": "3f2184a7a50ac77332602ea9be2a32a296f185f8c304b58247078a4253bcd9eb",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/zazobany-muz-udrzuje-dlouholet-q6nnquy7",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=6",
+      "codepoints": 493,
+      "linebreak": true,
+      "sha256_utf8": "9cd12f46f0b458782f2d16f9d0ef7c570cbdd289ee6e867acf61ee9f3e5da59a",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/na-icq-a-hezkeho-silvestra-stastny-novy-scchnthf",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 225,
+      "linebreak": true,
+      "sha256_utf8": "da202b6061b7f9d5db30ba2389f94a14b1016a9c52ca5f020288ba2401e0dfea",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/pani-ucitelka-pomaha-chlapecko-fuovd0nr",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 498,
+      "linebreak": true,
+      "sha256_utf8": "db4130bdb6398a98a432ea4d0484781769adc58e378798eac9cbdfca1d70dade",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/tampon-jako-darek-wjlzbhmw",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 207,
+      "linebreak": true,
+      "sha256_utf8": "8fa02a3f13fc65bbc0ce08a64a12cb951d7605151287222dcf307d941154c3c8",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/matka-pracuje-v-kuchyni-a-posl-ngxf9uua",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 495,
+      "linebreak": true,
+      "sha256_utf8": "5ff1881d958ea5a4fc0ef5bf65061afdee38c3611ba404fc90f91588329a5047",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/politika-4ycd5t15",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 499,
+      "linebreak": true,
+      "sha256_utf8": "639bb9f165117ae40f9492bf7fddf26213973d7fa60c858dd341ed35490adffb",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/dva-mladici-kolem-20-stoji-v-o-ar9tuavk",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 193,
+      "linebreak": true,
+      "sha256_utf8": "1cca1205bb4d8b0a769f1aa1b7fe829f8f12ea5005ed06ce91c95797c4906c7d",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/pta-se-mama-pepicka-proc-krmis-slepice-rueik99f",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 91,
+      "linebreak": true,
+      "sha256_utf8": "881356c0b8ab1740ab3b41fcbb5d6639200308785018aa134bacc002741511f2",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/spolecna-koupel-gzquiblu",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 142,
+      "linebreak": true,
+      "sha256_utf8": "207d4eec0f4002d794e1f9cb13ea8bedc1b0c7bb86bce4a84c8761dec4ad3974",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/matka-kam-se-chystas-ze-si-se-tak-vetohfu4",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 106,
+      "linebreak": true,
+      "sha256_utf8": "efbbbb850feba43f9cb16231569e0496bbf96562352001d27d5bf7eb428b40a1",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/mami-vis-kolik-zubni-pasty-je-v-jedne-dbhzll6i",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=7",
+      "codepoints": 95,
+      "linebreak": true,
+      "sha256_utf8": "36407d18bc8bb4ca0607476572b2bfdc98bab4e583a20ed3582ee1917d7bed84",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/otec-se-vraci-z-prace-kolem-hr-tp1nxbod",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 496,
+      "linebreak": true,
+      "sha256_utf8": "5aa1588672020c248054eac0c32c7eff819a6c73af7d1064d3ee557cfb33b3a3",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/vlak-na-nehty-ktuheu5w",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 127,
+      "linebreak": true,
+      "sha256_utf8": "6ace890976f123b92224c16c0a2ae5d4d5917c970af2f945aa037b9eda8a9c90",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/remen-iwlofqwg",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 106,
+      "linebreak": true,
+      "sha256_utf8": "392989c54f3c314b802d83242174c22b52b2997e78bbf043f80fe27bc45cebd9",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/sedi-dve-holcicky-na-pisecku-a-gcwfcxrn",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 498,
+      "linebreak": true,
+      "sha256_utf8": "ef55801102e8448d9f3188762251f7d81de50866307c9c527edca0d6d96847f8",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/tatinku-a-co-je-dal-brno-nebo-9hegtgfn",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 103,
+      "linebreak": true,
+      "sha256_utf8": "432926f47583cf00f870d77a220eb99feef26472301071dd5355e4fb810cdc8d",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/rok-2513-zee1ecly",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 491,
+      "linebreak": true,
+      "sha256_utf8": "6ef72cf47e694ddd9525a95437d4439b8bda5d18430b519b7c9785ce28c39668",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/dve-kamaradky-predstav-si-robin-me-dnes-yysnbmin",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 123,
+      "linebreak": true,
+      "sha256_utf8": "cdc00ef8fc1d985cb2733e941498e6ae4883db61281bdfc061ae0804b969c5b1",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/vzala-jsem-nedavno-deti-do-res-rwyo5ptf",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 177,
+      "linebreak": true,
+      "sha256_utf8": "a428da0ae9f9160e45cbbbb29fc3e810ff5ac9244e67a29eb7697dc1d6ddc6da",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/kdyz-te-rodice-pristihnou-pri-y6lu2ane",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 114,
+      "linebreak": false,
+      "sha256_utf8": "341eada29b25101fa2ad25eb6478ede501c985c3501bb2e4d43eed18112c2ff1",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-detech/vic-ptacku-iozbrptc",
+      "listing_url": "https://bestvtip.cz/vtipy-o-detech?page=8",
+      "codepoints": 136,
+      "linebreak": true,
+      "sha256_utf8": "3cd70cb625cf6ced9a6400045a82cbf78fcd79ed28118cf80e7ea42a77ece515",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/jedna-samice-mamuta-se-pta-dru-z71avhcl",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 115,
+      "linebreak": true,
+      "sha256_utf8": "fedc2319ff670fe37872a7f447426794fd56b89f376c1c75af065b1ecdda575f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/jsou-3-kuzlatka-a-mama-koza-jednou-se-mama-tyeyquw7",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 492,
+      "linebreak": true,
+      "sha256_utf8": "11c341594672ee274dad8803fb93a16cc5d223c46e68efe1050f236f77be96f9",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/lesem-jde-cervena-karkulka-z-krovi-zliofmel",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 159,
+      "linebreak": true,
+      "sha256_utf8": "7b42f5f1ab9a4c17faa972af28be7a64e4fd4aaae62ec8f8a44c3e90f5c9ef5e",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/dva-sousede-se-potkaji-na-ulic-2umbowfl",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 224,
+      "linebreak": true,
+      "sha256_utf8": "1f5c1333f5aca0d8cb06c49b540b4f3c34741c2e76bd868a512dcfd6bfe47aa7",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/had-sni-viagru-a-pomysli-si-sssssssi-klcekwul",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 72,
+      "linebreak": false,
+      "sha256_utf8": "129b9d97c90b96b2ef5203c3c56b331df3857886136c5e64c93bd50ea89efec0",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/prefikl-jsem-lvici-ci57g3wf",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 495,
+      "linebreak": true,
+      "sha256_utf8": "2af89ab6f174275abae3d1a9897a727fdf4f143cd3d0c524d05d8ee88f1a725f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/prijde-se-vlk-podivat-do-porod-x2xjcxrg",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 203,
+      "linebreak": true,
+      "sha256_utf8": "a5a973a04e12ff52ed800542ee81739fe17122447003a15c22173143ff26239a",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/opily-zajic-vq51k1dl",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 419,
+      "linebreak": true,
+      "sha256_utf8": "64491dd03ded55225cbd8e0bbc246b2e490e5aff1a5a60b3ad21a6765e79517d",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/jede-automobilista-kdyz-tu-ho-kaiwcz26",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 334,
+      "linebreak": false,
+      "sha256_utf8": "5f014728cefc952b062d49782a2d64a853ed7e60b171b59eb5c387d1a669e290",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/plavou-dve-rybky-v-akvarku-a-j-ilihhdrc",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech",
+      "codepoints": 84,
+      "linebreak": false,
+      "sha256_utf8": "51c6c89633379082ca1acdcdf27bebb4465c71fa9f3c077ecad15f912dfba996",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/jak-se-ma-tvuj-novy-papousek-ale-uypbvxil",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 170,
+      "linebreak": true,
+      "sha256_utf8": "8d4a53fb5d5d728172cacac42b64bddea3e4f127ce40647daa330dfad40412e7",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/prijde-kohout-do-kfc-a-vidi-j-qv5rw9sv",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 157,
+      "linebreak": false,
+      "sha256_utf8": "436211a025f50c0d7ae76ee9bf18ca6b934fdf35b8a3d759b85d5504d7031456",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/potka-zajic-vlka-a-pta-se-ho-vlku-hele-proc-zshg6jxn",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 494,
+      "linebreak": true,
+      "sha256_utf8": "94cbc181bd2c1f94bb93c9f83daebae34105b46caea8c865726fcec6c1c9292f",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/prijde-pani-do-zverimexu-a-pta-se-mate-tnnwle4i",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 444,
+      "linebreak": true,
+      "sha256_utf8": "c8bab12aa40153fb19ca2720805c67269d8786bd84a068401cbd7ffc12842347",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/a-takhle-jednou-se-dostane-hle-1zpkfxmy",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 313,
+      "linebreak": true,
+      "sha256_utf8": "24ba90e3c414c57fc7bdbc5143d93e53f5db49aeaf6c8abbf1aee09221c4ece9",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/jak-soulozi-jezci-opatrne-w1helaoj",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 28,
+      "linebreak": true,
+      "sha256_utf8": "0a21667ad34af8800740d19a1d01a61882f856b463435cd6fece4f92513fefeb",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/skace-blecha-z-jedne-pulky-na-wxxeixxa",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 90,
+      "linebreak": false,
+      "sha256_utf8": "ac41d59775d5e229375eb42ca9193b822bfd2339d484d93d5c721192d472031d",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/vychazi-inseminator-z-kravina-r5iizr4w",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 98,
+      "linebreak": true,
+      "sha256_utf8": "435c240b31c98af3038a4d76f170cf9c480cd7ca4fb6879fdee1684482b074cd",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/prave-jsem-byl-svedkem-kterak-4l7mpv3n",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 213,
+      "linebreak": true,
+      "sha256_utf8": "a5c5b3ed5f97ce1c0e6890651c20346658beb3f2f5361122d979d178061c3b0a",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/pan-ma-papouska-a-ten-mluvi-st-ex2poqpj",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=2",
+      "codepoints": 241,
+      "linebreak": true,
+      "sha256_utf8": "79431637f68f71ea8a8c580e9b86d6ed11a634dd5e8a181a1c8c1e40bbb4e1fc",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/dotaz-zacinajici-chovatelky-pelicha-eppwhiv9",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "800822f25dc3b6ffb28f2a9d136cb9cd1c025324cfdd04740a8d469e005d3693",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/potkaji-se-dve-prasatka-prvni-bflskdrp",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 207,
+      "linebreak": true,
+      "sha256_utf8": "8b53e60b411327a3228dc0f1e3afe5eb5cc0535edda44894e0a20970a5dc5cc4",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/na-sber-hub-mam-specialne-vycviceneho-od9ahstz",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 166,
+      "linebreak": false,
+      "sha256_utf8": "5a667402187e50e2b489a232da0acf6466f6bd91db5aabf1aeded85867a88d9c",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/prijde-jezek-do-lekarny-a-chce-pzruvowd",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 143,
+      "linebreak": false,
+      "sha256_utf8": "54239e299c1faae674cf773f7d7c247b5b051b31417b5e278a73e8da2d036909",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/povoleni-ke-stavbe-jvdd9rxq",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 503,
+      "linebreak": false,
+      "sha256_utf8": "7a219257aa81423fd59d15b7dadff7e724a6e59c21873a6770a60f166331134c",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/pan-sehnal-papouskovi-samicku-mphyzaqx",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 283,
+      "linebreak": true,
+      "sha256_utf8": "c550c63802471b56320571ca7e8f95552e58bb616856e9e078b9519f3b104871",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/farmar-se-ptal-ovecky-jak-to-chces-za-a-495wx6ix",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 123,
+      "linebreak": true,
+      "sha256_utf8": "fa8adf9839331d694483b9122bee82a7bac6fbb8c3d11a4b30b2cd5ae269d637",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/zajic-liska-a-medved-hraji-ka-o9oz9cb4",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 133,
+      "linebreak": false,
+      "sha256_utf8": "252394c2799da9ecacbab97697c0cfc5691d133397f865d2bd99ba00d3ca86fe",
+      "provisional_fit": true
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/o-zviratech-a-lidech-jen-se-nebojte-zallldrx",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 253,
+      "linebreak": true,
+      "sha256_utf8": "9e84cefa4cc20a11e14b7dfde0d8f0742f150491fa0594eab985a1a222e6fcfe",
+      "provisional_fit": false
+    },
+    {
+      "source": "best",
+      "id": "https://bestvtip.cz/vtipy-o-zviratech/bojacny-zajicek-hlegqulm",
+      "listing_url": "https://bestvtip.cz/vtipy-o-zviratech?page=3",
+      "codepoints": 236,
+      "linebreak": true,
+      "sha256_utf8": "611a548c68e5ca57933b5f50e114f60afd5f0e6620bd32a9aa71461fb153c48c",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/velikosti-baleni-kondomu/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 559,
+      "linebreak": true,
+      "sha256_utf8": "d42a3a45fdd9cabd99cd9a52df8cf5f1a15cdb5c1959a6161f0b26df643408e5",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/vzkaz-z-rodicovskych-schuzek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 94,
+      "linebreak": true,
+      "sha256_utf8": "7a51b5a29b322da4025052a73dcecc11f2943f9ef1a093cfdca0a5df22970821",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/koho-si-vzit-do-postele/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 184,
+      "linebreak": true,
+      "sha256_utf8": "e0ee722c4ef8b27c358dab7a43db2df11c56c7bf9f741af8c60819e01534c3af",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/boji-se-dite-prisery/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 236,
+      "linebreak": true,
+      "sha256_utf8": "ddcb65e4b7026350e4e3d398aa198d6df505cb29e24190505e85accc3bad3e48",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/jidlo/palacinky-jsou-jako-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 129,
+      "linebreak": true,
+      "sha256_utf8": "4dd0ccbb745b784d94db9fe1d2717913a1ac1af90312ff99117803c59d47ac2d",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/financni-plan/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 192,
+      "linebreak": true,
+      "sha256_utf8": "1d2b33de4d2637b1deb8b6df45fadced31529c87570e8fb9d7313c768deec253",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/nechod-do-erotickeho-klubu/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 178,
+      "linebreak": true,
+      "sha256_utf8": "a248e1d9b18976765548a7c3e9d40c13af94734babd6c4b0efa1edbd0400f70d",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/motivace-ke-cteni/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 217,
+      "linebreak": true,
+      "sha256_utf8": "3aa780cc2ac9daa664e9c3c257dc0499d8111f43cf3a67974526c876258731e5",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/cerny-humor/rodinna-fotka-sirotka/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 41,
+      "linebreak": true,
+      "sha256_utf8": "1e764f8ab5e46b327e36bf482462d480c8e0e35c69950180896b4f53127c46cd",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/mas-dve-moznosti-jak-byt-bohaty/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 135,
+      "linebreak": true,
+      "sha256_utf8": "fb3e7019216e82b89a595203babc4d329aaad19df3a49b24f82229b51f281234",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/dedecek-a-papuce/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 281,
+      "linebreak": true,
+      "sha256_utf8": "df9e1acd3a378fdf65c83c4afd6efa4d5e51cde9d1694de40e06e555ef0b0205",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/pribere-se-po-diteti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "d35fba0fcf74c1ae717d4ab37b9976e61b6700c87de15f6291b6b2223dd24ae7",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/2/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/2/",
+      "codepoints": 350,
+      "linebreak": true,
+      "sha256_utf8": "e546ffd55832f11775cff7e43ef7f662149f948198dcf2ac6b248ba612c5572d",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/2/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/2/",
+      "codepoints": 235,
+      "linebreak": true,
+      "sha256_utf8": "7d2839e76753ab35b7500b863420989237b46d68bde74fad6d12133a726c9bc6",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/3/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/3/",
+      "codepoints": 153,
+      "linebreak": true,
+      "sha256_utf8": "7b2782c1ac9d6e4cdd03c8374cdf3c1ccc3ef83726b0613b9cbe66a5b8d5fa21",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/3/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/3/",
+      "codepoints": 340,
+      "linebreak": true,
+      "sha256_utf8": "358dbbbc9b7c6ac9f3353fabedc84e8b0f13f6b653f4559e0dacabd4526fb44d",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/3/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/3/",
+      "codepoints": 410,
+      "linebreak": true,
+      "sha256_utf8": "e314a70129eaa18fae2dc05e24da58d238ed6743699d282d6e242d09101f422e",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/4/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/4/",
+      "codepoints": 93,
+      "linebreak": true,
+      "sha256_utf8": "0d738a0f8ed52cfa63e2dfe35a413556786d35ecae9fd5266886b33ee90d6640",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/5/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/5/",
+      "codepoints": 176,
+      "linebreak": true,
+      "sha256_utf8": "52c22ff3325570d1295cd0b1a5f3d31eac4d5939bf6ab7c5aacf6f042c232a9e",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/5/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/5/",
+      "codepoints": 118,
+      "linebreak": true,
+      "sha256_utf8": "2578bd70ba69524074950b240a3d28b2476213e16b6573af2df761052ddd2d02",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/5/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/5/",
+      "codepoints": 141,
+      "linebreak": true,
+      "sha256_utf8": "3c1f9dd5126f6ddbf87889f685d262ffb94ccda3154397f23a0b2ed451602181",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/6/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/6/",
+      "codepoints": 166,
+      "linebreak": true,
+      "sha256_utf8": "e9c48bcbd0823590d336d1b240326dbc9d4c02e23f8a7afef10675a2c9f39593",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/6/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/6/",
+      "codepoints": 150,
+      "linebreak": true,
+      "sha256_utf8": "9c7ed7d39337dd55ec1d52db0a77532247631d2fb1f212caec0ba211f455f654",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/6/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/6/",
+      "codepoints": 163,
+      "linebreak": false,
+      "sha256_utf8": "ae8f2bc332e6f64e769bf5d05f884280713f470069fd8f14c43510e455896776",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/7/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/7/",
+      "codepoints": 51,
+      "linebreak": true,
+      "sha256_utf8": "9db02f87a35154f7cf63873d7f669a71c21dc764894c4299999434e8d7e0d79a",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/7/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/7/",
+      "codepoints": 55,
+      "linebreak": true,
+      "sha256_utf8": "5f19489e51ef0d37ebe08ec325aa8e186cea956ced59706447ca5659a4ddc8c4",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/7/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/7/",
+      "codepoints": 87,
+      "linebreak": true,
+      "sha256_utf8": "1701822835fbd228e0b09e27339fd240a307ace4256bb990a74c1cec9262f066",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/#item-3",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "5e183696149bea1bbb8891049c053bbb8a9ec553f2a54e76b29b7bcdd3644acf",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/2/#item-2",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/2/",
+      "codepoints": 62,
+      "linebreak": false,
+      "sha256_utf8": "af880c12c111a073dc31f92d5b754e80e35603fce1d6995aed375675aae58941",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/2/#item-3",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/2/",
+      "codepoints": 62,
+      "linebreak": true,
+      "sha256_utf8": "df35c865cb708d32337211dfcb63ec6ab2313745cd36b7fc7efd461d7d83e260",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/2/#item-4",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/2/",
+      "codepoints": 64,
+      "linebreak": true,
+      "sha256_utf8": "52f9276254013923950e8f30ec74e6a34817ff9caef96e0e9e729e266c513d06",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/3/#item-1",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/3/",
+      "codepoints": 73,
+      "linebreak": true,
+      "sha256_utf8": "ab198d5422b45db68e6db13ff208e55e289669a10f1e3fa9136e30bec176dfa4",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/3/#item-4",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/3/",
+      "codepoints": 176,
+      "linebreak": true,
+      "sha256_utf8": "05d199819fdf81871c3153a7716c23bb8177e58bfc05d2aff3cb2afd2c3ecd1f",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/4/#item-1",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/4/",
+      "codepoints": 353,
+      "linebreak": true,
+      "sha256_utf8": "a4c38e5969be97c7606decc7e1a1fca7d458b14993edf53f732ad11701fc1bbd",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/4/#item-4",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/4/",
+      "codepoints": 158,
+      "linebreak": false,
+      "sha256_utf8": "dbaa09d90e3316ed64d3bd527ad691e9b45cef4baf22deb89397e64807713c49",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/5/#item-1",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/5/",
+      "codepoints": 73,
+      "linebreak": true,
+      "sha256_utf8": "a645cf27ebdac641dc860e3f50afc6f1dcb014681d56ad9e004b3b59cb4e2c24",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/5/#item-3",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/5/",
+      "codepoints": 229,
+      "linebreak": true,
+      "sha256_utf8": "2e32aa4a360f61a8d22b0c895a9f125e2805a38e0a66b17924f2cdc09e355dbc",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/6/#item-3",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/6/",
+      "codepoints": 83,
+      "linebreak": true,
+      "sha256_utf8": "6a57a3eb62797f860588c0effebefc8f816fc50fb5e9e7ececcdd97993d8c4ad",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/z-pohadky/7/#item-4",
+      "listing_url": "https://vtipy.yin.cz/z-pohadky/7/",
+      "codepoints": 80,
+      "linebreak": true,
+      "sha256_utf8": "2944a4717039d30ef490c39513e221ae6cff561b76010786a85daa7c99c7e458",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/2/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-skole/2/",
+      "codepoints": 131,
+      "linebreak": true,
+      "sha256_utf8": "d753ec333c2655c63c0b2c73699a949f292ee921daab99fad53fedf96caa01e5",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/2/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-skole/2/",
+      "codepoints": 221,
+      "linebreak": true,
+      "sha256_utf8": "d6e72afa2cd3b99fc9962156f36b047b1d89783ebc47d78f46dceb43421689b6",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/3/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-skole/3/",
+      "codepoints": 155,
+      "linebreak": true,
+      "sha256_utf8": "4ab0f3a3f77f86503580c487dc9eaec0cbabbedbe4ea1b0ef6d495e08c87027a",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/3/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-skole/3/",
+      "codepoints": 175,
+      "linebreak": true,
+      "sha256_utf8": "ee9eae6be3f926a782165a36709910e998305fe65d881ceed2a74b4df543bc44",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/4/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-skole/4/",
+      "codepoints": 309,
+      "linebreak": true,
+      "sha256_utf8": "001d046b9646821ad1f61ffa61163aebbdf5a72ceb08cce501f74dc4455cacda",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/4/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-skole/4/",
+      "codepoints": 77,
+      "linebreak": true,
+      "sha256_utf8": "378b60e6aa8b451b849ed3779051b99fe02a5de95f38363e3af5a365aa62fd62",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/5/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-skole/5/",
+      "codepoints": 141,
+      "linebreak": false,
+      "sha256_utf8": "0a8ceafc14b892c33aa9faa20007e4cfbc810369efb798ac410addf343ae1f4c",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/5/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-skole/5/",
+      "codepoints": 72,
+      "linebreak": true,
+      "sha256_utf8": "3a48016085d1999133983cd23b5aa6397869a345d91fd423b666500d91e376e3",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/6/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-skole/6/",
+      "codepoints": 151,
+      "linebreak": true,
+      "sha256_utf8": "c3028245117d72ab406d6e89884a517c074fe6b8afdb2a79045db43b8f35806d",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/6/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-skole/6/",
+      "codepoints": 188,
+      "linebreak": true,
+      "sha256_utf8": "b73c560cfb9b93323ad6ec5dad5f8471a50c613b3c8ca92762c08c38259e9dfc",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/6/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-skole/6/",
+      "codepoints": 72,
+      "linebreak": false,
+      "sha256_utf8": "4c0973764a019038f905abb7da0bcda60f7dbbd047052dab9afd07bf66313fd9",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/7/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-skole/7/",
+      "codepoints": 166,
+      "linebreak": true,
+      "sha256_utf8": "5f5046f3714ced8df8fbc61896ed3cae39dca010037a66ce280d12ca14b34f32",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/7/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-skole/7/",
+      "codepoints": 103,
+      "linebreak": true,
+      "sha256_utf8": "26853ee86cf4b707f8cb9fd4785729881cc75b4485dd468f773855c26353f5e0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-skole/7/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-skole/7/",
+      "codepoints": 87,
+      "linebreak": false,
+      "sha256_utf8": "9915274fe857d20d6f6fbf4633b761880e629f2ee850b59b07ea6da6324a0548",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/",
+      "codepoints": 198,
+      "linebreak": true,
+      "sha256_utf8": "f051dee37a1c64895d8b57507b486ff43cff03da4bb049ee3d7b1b056baf2add",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/",
+      "codepoints": 149,
+      "linebreak": true,
+      "sha256_utf8": "e930e1bc79bd193971edd25f4bdc1ecd10dd89406e1fa99dbdf125b092ac650f",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/",
+      "codepoints": 296,
+      "linebreak": true,
+      "sha256_utf8": "fd82e0ab756d90aa78cec53514a206569976992d9da90f5abbaca0ce77000c61",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/2/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/2/",
+      "codepoints": 137,
+      "linebreak": true,
+      "sha256_utf8": "5bd36acd5bc2e6f0730805b7b3ebda1d74c45fc1890b5d1ae7fa92f990a9f042",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/2/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/2/",
+      "codepoints": 225,
+      "linebreak": true,
+      "sha256_utf8": "f12b54b94940feda8e05643b6c0307497c9a95831e3e5c6157ca302bfbed887e",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/2/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/2/",
+      "codepoints": 198,
+      "linebreak": true,
+      "sha256_utf8": "f190880d8b848d750081fc2cbd1ae2bdc46de47f101b21ce393c8f4327e3a55d",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/3/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/3/",
+      "codepoints": 174,
+      "linebreak": false,
+      "sha256_utf8": "26583c2d29f47a202a30927efa7212bfe540ac19f876d136725684439a162f9e",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/3/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/3/",
+      "codepoints": 186,
+      "linebreak": true,
+      "sha256_utf8": "ad0067f934e87f30d8a43f808cbc49ab55659c99cf19177b8738f03a56ba5726",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/4/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/4/",
+      "codepoints": 178,
+      "linebreak": true,
+      "sha256_utf8": "02d4c9ebb6a9dae3030afd42dd3297940abd897137071310db531785f71fb972",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/4/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/4/",
+      "codepoints": 63,
+      "linebreak": true,
+      "sha256_utf8": "33212200e48690f55a46fa4ce2f3a5b19f480ee25848447b6c70be1c3570dcd0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/5/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/5/",
+      "codepoints": 103,
+      "linebreak": true,
+      "sha256_utf8": "8d5238df2b150f0a7c7d339c6c5fe4558ffdfc51d58c13c4c400e6b7df15446b",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/5/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/5/",
+      "codepoints": 98,
+      "linebreak": true,
+      "sha256_utf8": "9e4c97cf2e93eb64c93cc16ce7f7cf28f0431d8bd356f4f862acd9e0aabea2bf",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/6/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/6/",
+      "codepoints": 122,
+      "linebreak": true,
+      "sha256_utf8": "f9a391f50dd9fa3fbe1266582d30f27b7cd47cc4dc875b1f584810723fe386e8",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/6/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/6/",
+      "codepoints": 216,
+      "linebreak": true,
+      "sha256_utf8": "9177815df1043cd826f9141eee3554aab954479ce34426c4bc0c951a32f0cfdc",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/7/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/7/",
+      "codepoints": 142,
+      "linebreak": true,
+      "sha256_utf8": "d7ce571f6a5797e0a1177905567e77a57e347e1295ddb3a9150c345b00bed02c",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/7/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/7/",
+      "codepoints": 212,
+      "linebreak": true,
+      "sha256_utf8": "23c051a14e562ef6c5b2b3380aaffc46bc39e9f268a91a3580be3dc5f16a4ad0",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-pepickovi/7/#item-3",
+      "listing_url": "https://vtipy.yin.cz/o-pepickovi/7/",
+      "codepoints": 187,
+      "linebreak": true,
+      "sha256_utf8": "065fa5fe4b0896c67384ab8f580179221dc35b24988eff2abb30c762d54524e8",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/poslusne-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 86,
+      "linebreak": true,
+      "sha256_utf8": "17659333f838f489807fe4023053e2251dc75e9fcc8989cd9da6f461e4ea6ab3",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/pokojik-z-ledoveho-kralovstvi/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 90,
+      "linebreak": true,
+      "sha256_utf8": "5b65ac28d125296c9d57e269d9cc1b104cf46834539291a2c3d75ef608918e24",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/byl-jsi-adaptovany/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 120,
+      "linebreak": true,
+      "sha256_utf8": "99c67919013f5758de4799707e13082acff7609eb806905d422f4594e7402271",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/doktori/to-dite-neni-moje/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 220,
+      "linebreak": true,
+      "sha256_utf8": "62cf0793f019585d7af602e5ebf17ca1d1984753494b86677a83ba14cb9aa369",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/matka-5-ti-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 157,
+      "linebreak": true,
+      "sha256_utf8": "d7aaf0ba0841ed5c99e87cf016571e8dfe70192a8d66fc756321dfb86622b399",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/cerny-humor/co-dostal-bezruky-k-vanocum/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "b0a6608978e6bb77a73094ec7dde97a7501277ab793bf138ae3cd765f7db1f16",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/deti-dlouho-u-babicky/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 162,
+      "linebreak": true,
+      "sha256_utf8": "aa72896776fc1cb6710fef3a5931a00da675aedb35097f6ce7ad7e3ee06ece6f",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/alkohol/kolik-mas-v-prasatku/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 181,
+      "linebreak": true,
+      "sha256_utf8": "951378126120fcc61569e5680be08f52c814b3bdbf9b17aaa61db030a0b07f15",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/ztratil-jsem-petikorunu/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 272,
+      "linebreak": true,
+      "sha256_utf8": "3d55238500360ab1337b4d3405a47f7ff149fbb546d37d693d04d751e88ab448",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/u-porodu-brasky/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 177,
+      "linebreak": true,
+      "sha256_utf8": "4f5bc012529b6d8899fa0b9d33e935672c6ff81a60f4c00332a9e1cc58303cac",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/mami-jsem-3d-tiskarna/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 73,
+      "linebreak": true,
+      "sha256_utf8": "519baeaeaefc4c7775f74a5b3d4f048b4bd2402f62c7563d281ae0fda0966caf",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/muzu-si-jit-hrat-ven/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/2/",
+      "codepoints": 71,
+      "linebreak": true,
+      "sha256_utf8": "a6fd7d4e381a77c63452dc7fd0babfb2c49fe4fab4aa35a4b1a7b001fc39a190",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/pohadky/na-jakou-pohadkovou-bytost-neveri-deti-v-africe/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 60,
+      "linebreak": true,
+      "sha256_utf8": "8994bc2e34617939a432391a44e082357da5a093e0dd7799e3347e0965b4ddad",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/veta-s-uplnek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 114,
+      "linebreak": true,
+      "sha256_utf8": "35c1b458b2fe46201101c50017ed435ba5afc10df2c4ea8693e0772e853ebbbe",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/deti-jsou-jako-zmrzlina/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 65,
+      "linebreak": true,
+      "sha256_utf8": "301d139ea45e50234627c20e0077839bd9a9ce466b24de4b66f7c651371e0729",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/cerny-humor/kolik-deti-vymaluje-stenu/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 72,
+      "linebreak": true,
+      "sha256_utf8": "989f27e64c69d0a2cd3b09b056849d368c3e22c46c6fc945daa28ed7ca3bc229",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/az-vyrostu-budu-mit-take-dva-curaky/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 212,
+      "linebreak": true,
+      "sha256_utf8": "ff51b6ebda5632534cecec7d7d17ee6c60c494e902287160c7afe6bb86b21e84",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/jsem-adoptovana/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 125,
+      "linebreak": true,
+      "sha256_utf8": "8e1fd3e8f6a95eb864fe0ad96604b2af18397dec7b6ab2f7b88cab6209ed4744",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/zakaz-jidla-do-postele/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 112,
+      "linebreak": true,
+      "sha256_utf8": "1695e3e35e9380223f4953f257d5a92b9f4ed0396f3959d377771b63ee7bd186",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/sikana-vlastniho-ditete/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 174,
+      "linebreak": true,
+      "sha256_utf8": "9058f49094231968f2b0ede4354389c4259bdd1374f7c60493d2027600f097de",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/mami-mam-v-posteli-strasidlo/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 127,
+      "linebreak": true,
+      "sha256_utf8": "c087921a5fef6984a70c2239fddc9f825a11dbee99b35bcf92d9be770104af35",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/zbouchnuta-dcera/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 635,
+      "linebreak": true,
+      "sha256_utf8": "b3d3f6055450b5090e709b408a56ef8352aedf87c3acaf9856b580a21864bf88",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/mami-jsem-tehotna/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 92,
+      "linebreak": true,
+      "sha256_utf8": "075dd97b0dfa5c3ed19e791d7756ce1f9a01727a6328f7aaa17bdcd702a80bbd",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/vterinove-lepidlo/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/3/",
+      "codepoints": 73,
+      "linebreak": true,
+      "sha256_utf8": "a9969c8b3b137d2f6649eacf84d9ff17fdde768ad4fe3e71d923fe391fe9193d",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/10kg-po-diteti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "b894d4f0831c285ae69249458d72f45544cfde247d33fceda8dd3de81b40b761",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/neucinna-antikoncepce/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 132,
+      "linebreak": true,
+      "sha256_utf8": "05df50213389c10e565151affb387c697becaeb4a322cb2127f9697e1f4ab44e",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/cekam-dite/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 59,
+      "linebreak": true,
+      "sha256_utf8": "a00f2c0d441180cbb1f72a2793d1490af995b55069413c46bb4ad1b877eb5ce1",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/skola/znamky-jara/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 360,
+      "linebreak": true,
+      "sha256_utf8": "4d81b8050bd55a9decdebf39d645e2e03f007ae7960b3b2349d06281afe42c43",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/cim-chces-byt-az-budes-velky/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 201,
+      "linebreak": true,
+      "sha256_utf8": "9b303567479196c0c6d3187b13508fd4c2d3d5ee5cbb7528187d7673f3e2e62a",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/narodila-se-mi-dcera/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 138,
+      "linebreak": true,
+      "sha256_utf8": "c3fb50bc355857349b0e169b4f3913ae3784b4ebd60b072dd907bf348194e6f8",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/deti-do-hrobky/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 253,
+      "linebreak": true,
+      "sha256_utf8": "fd471f9da1b6690ea26c722c1f84f64acc6c1885489592a548bae2299cb0ae93",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/pepicek/vytvorte-opak-vety/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 131,
+      "linebreak": true,
+      "sha256_utf8": "560e7932665f389a1e92adf5bc199d2e9bbc3415796e9a2c4123e443e2c18dd6",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/vzdy-kdyz-neco-ztratis-neco-noveho-ziskas/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 140,
+      "linebreak": true,
+      "sha256_utf8": "2b40af4b3b73e2cc44b4fb9a54c4d9d005ddd90044263a87f5c8de932e798aac",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/tehotna-v-minisukni/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 113,
+      "linebreak": true,
+      "sha256_utf8": "dbcef71cfa6cfcb094d62ef23d7b1ab1dd620f6721f5dd98911e05004bc6c2ab",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/cerny-humor/roztrhane-plakaty/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 109,
+      "linebreak": true,
+      "sha256_utf8": "e43f2337c1fa0a9a78c3b9e07d039554d8cae7f3e63677298db7dcf6c813a9fd",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/skola/pozar-na-zakladni-skole/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/4/",
+      "codepoints": 94,
+      "linebreak": true,
+      "sha256_utf8": "9148dadbb84387ab108a99a988067f82d8b42028d3916594633957e601aa973b",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/alkohol/dite-ve-vybehu-s-tygrem/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 537,
+      "linebreak": true,
+      "sha256_utf8": "7c4935a0de0341fa326e3463d3b8f8e7786cb655c88858c00b0d34f6686bd403",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/auta/dechova-zkouska-ridice/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 405,
+      "linebreak": true,
+      "sha256_utf8": "519c695430d4cb0ead62647fa1b8a5c924192e1c7c79d7f9524fd70f411e6939",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/cerny-humor/kazdy-desaty-ma-za-souseda-pedofila/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "0297de1b2cfc677ad525f11929aa216cc5d20260913c601e5ea56347a3b4eb6b",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/prace/videl-jsem-placici-dite/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 142,
+      "linebreak": true,
+      "sha256_utf8": "8f87fb37447038486e931f74ead56fbc0a750d41a5d18192e7fe61b3168e9a67",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/dcera-a-robertek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 98,
+      "linebreak": false,
+      "sha256_utf8": "10b3eaeb53edbc65367ac32520d66682264308c094d4d6b50e31f07345af7d01",
+      "provisional_fit": true
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/polednice/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 109,
+      "linebreak": true,
+      "sha256_utf8": "b1987383469bb48d4d1240de2675c906cff4c90707bdd6e6c54e3bc998d5141c",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/penis-jako-bursky-orisek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 97,
+      "linebreak": true,
+      "sha256_utf8": "36176ad8e415f092108cc3d494dcab6b1ed8161c80f8c3a545b13892bd8996b9",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/zeny/tati-co-je-to-ozvena/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 81,
+      "linebreak": true,
+      "sha256_utf8": "759acb8d32984ce41d0bae8a532cb05117f5de57dedc9aafd27bbf64e4379a3a",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/divoky-muz-a-divoka-zena/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 210,
+      "linebreak": true,
+      "sha256_utf8": "45270f1228004832517a11623d52e01249afb782ea977d9e2e4da1b6a6b51dde",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/hotel/veris-na-duchy-2/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 182,
+      "linebreak": true,
+      "sha256_utf8": "ccc320d6921e2eb73e7c640fe8f8121fb082a718fd193aed0e0d8f6e4e8f31a0",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vlak/pousteni-draka/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 140,
+      "linebreak": true,
+      "sha256_utf8": "cbb7b959dc6823baf0a6da69639b61f82aef28c2de9cb7382cbc6fb0b5017db0",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/zeny/mama-s-dcerou-pece-cukrovi/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/5/",
+      "codepoints": 148,
+      "linebreak": true,
+      "sha256_utf8": "07d47afe9a34c12aa271616b33cc1fda8c0a6543e47fbfb069a28e5680a1414a",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/cerny-humor/kardio-simulator/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 109,
+      "linebreak": true,
+      "sha256_utf8": "0f7e3e21eccdd4f5865cc61e88364515c68f864d1a63fab4ca5136a0cf6fad95",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/zeny/problemy-s-akne/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 146,
+      "linebreak": true,
+      "sha256_utf8": "476962fabd9a91641ca7a4545b73b50541429a50f0bbf8909a8bf84e0026d1f0",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/s-deckem-na-zmrzline/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 136,
+      "linebreak": true,
+      "sha256_utf8": "915502b5176d9965a428744dd2f638ecd056bda884405a90b99b8b5a3096a240",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/kdyz-umre-dite-stane-se-z-nej-andel/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 121,
+      "linebreak": true,
+      "sha256_utf8": "b10427c69abfff595a2e1d459474259d38c0eec7c5c9ca3c235ee2e014b3a9b6",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/ze-zvirete-cast-lidskeho-tela/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 305,
+      "linebreak": true,
+      "sha256_utf8": "91ea2d6dee8ebf7a3b0b27b8902a74b921806899316af89b99dd6fe06684af64",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/zeny/maminky-pletou-pro-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 174,
+      "linebreak": true,
+      "sha256_utf8": "0c54f6c41022d1c3d218eecdbaa553644aa1b5da1cc01aa3948a6f3d0eb0ebdb",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/mit-deti-je-jako-vecirek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 56,
+      "linebreak": false,
+      "sha256_utf8": "b64d6a5596722f125424aced0dec688f9a69832ca9e49c0f4b5dc804cbe5a22b",
+      "provisional_fit": true
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/deti-nosi-cap/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 136,
+      "linebreak": true,
+      "sha256_utf8": "4ae2089da5e41917f770419171d9d8bc6f1beae2a1630a8bfc8ad015fccc337b",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/komu-ma-byt-podobne-dite/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 54,
+      "linebreak": true,
+      "sha256_utf8": "d6e9a5dfb01c567e163e094e41d14a64eb3d72f54db769daba87fe6151dc453d",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/deti-jsou-uprimne/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 319,
+      "linebreak": true,
+      "sha256_utf8": "ac8cb1b02191650ce98c8e04b8c0d0daa77be9fcd197c527bb665fe236ca7ed1",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/samo-test-na-covid/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 212,
+      "linebreak": true,
+      "sha256_utf8": "8498a1a94c43f7dcd5cccbaf4fa84d2661a15f42ae1fb920c2967fe1da484f80",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/obchod/deda-vypravi-vnukovy-vzpominky-na-jeho-dobu/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/6/",
+      "codepoints": 157,
+      "linebreak": true,
+      "sha256_utf8": "5f1f22141545510633dd22fee0487291d4447730157cf5db843f492190b74b8a",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vztahy/cely-tatinek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 111,
+      "linebreak": true,
+      "sha256_utf8": "38f44fb131ddb1d56b3de597cb5eeb25db019e667bb87dcdfd1d103dc7e23fff",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/zvirata/boticky-v-zoo/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 110,
+      "linebreak": true,
+      "sha256_utf8": "6cd05f29d1a9850c82d7b352224230059461449eae05701ffbc2cd1a10e052a4",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/sex/muzu-si-u-vas-odskocit/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 105,
+      "linebreak": false,
+      "sha256_utf8": "c215d3847788a5e4e9b967509ce557093eac802dc048d3726ec21d9d84aa051d",
+      "provisional_fit": true
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/vyzvedl-jsme-dite-ve-skolce/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 90,
+      "linebreak": true,
+      "sha256_utf8": "716457bc9767b4939749e61cfc27ced0f9944423646dbea9330ab3bd1006530c",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/deti/mame-vaseho-syna/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 159,
+      "linebreak": true,
+      "sha256_utf8": "838fd8351b27a0fcfa57018b34b9f8303a7daa2a77b1988bd70665a7ca33008a",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/ze-zivota/detstvi/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 99,
+      "linebreak": true,
+      "sha256_utf8": "cff0b8d5884d3ad2780a91d20c793fd27a6fb8ef062e862485aa3ad70bab23d7",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/doma/proc-je-tata-plesaty/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 113,
+      "linebreak": true,
+      "sha256_utf8": "070d6f756d592f1b459361d15dce8d878c490c53516e59d5c8d78680aa75f666",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/doma/uklizet-v-dome-kde-jsou-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 86,
+      "linebreak": true,
+      "sha256_utf8": "f6d4441cc8e39dac6e3cad8b64e646c92a69c6ba6df71bb0e462e440884070df",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/prace/pracovni-pohovor-6/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 70,
+      "linebreak": true,
+      "sha256_utf8": "7f50a10adfb6c5f580d978dcc52b36b18870cd3c5466fca777686e03818cb3cc",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/navsteva-u-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 137,
+      "linebreak": true,
+      "sha256_utf8": "8151c9df2ffab9ae742354f5f4d19c9ced25532d09c1bbfe0b2df1c80cb8a59b",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/tapu-ve-tme/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 114,
+      "linebreak": true,
+      "sha256_utf8": "48209cd70dc22a952ae90e7aacf703b202d4fce28e234e585bdb601ef710c5e0",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/uklizet-barak-kde-ziji-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/7/",
+      "codepoints": 75,
+      "linebreak": true,
+      "sha256_utf8": "dc6f616b867172bc8554203ecf20159a0c61dfa73770ed752b93fd8346ede5c0",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/nelhal/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 86,
+      "linebreak": false,
+      "sha256_utf8": "94e456abb42e8f28c2ead239ddcdb5bc3c3f3bbe8f9eb02ec7df6dcfd435bbe5",
+      "provisional_fit": true
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/mami-kudy-se-rodi-dite/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 209,
+      "linebreak": true,
+      "sha256_utf8": "a7820d95a8ebef936ae3bafd4950d2cb0af81b88ef0d11a16da6f89ed6069bac",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/u-doktora-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 91,
+      "linebreak": true,
+      "sha256_utf8": "438c9e5aa5871217cb138941fde6e0e76a9834028839ea3e69ebdd9d18b6a1c4",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/podezirave-rodice/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 123,
+      "linebreak": true,
+      "sha256_utf8": "90468db62f4019201fc60baeb9ead3409230d6d87afec449d190a561e6863fe8",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/sestileta-holcicka-v-devatem-mesici/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 75,
+      "linebreak": true,
+      "sha256_utf8": "823d4452e40983a10e29320f7dc815bcdb401c8ff726671c588b8476b318e5e5",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/jsem-pripravena-na-deti/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 184,
+      "linebreak": true,
+      "sha256_utf8": "c253356220a2274313186fb3ee96ec4694dd30132c7eea4ed5b44ee10d6a05e6",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/podoba-miminka/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 143,
+      "linebreak": true,
+      "sha256_utf8": "38138cadbba1e13e50d19c91fe078507a779755f2898a9076335063c0fa48e3d",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/sahni-si-na-dite/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 138,
+      "linebreak": true,
+      "sha256_utf8": "12b01e405aaebf43e0aae92a31f24ddff7f969e1d9df9193650110504c49d28c",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/zamilovany-pepicek/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 183,
+      "linebreak": true,
+      "sha256_utf8": "130f7867913aed8c7cf177f829a3add5051ad133befe4a3c9be8d23da013518a",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/vtipy/mama-v-kuchyni/",
+      "listing_url": "https://csvd.cz/kategorie/deti/page/8/",
+      "codepoints": 84,
+      "linebreak": true,
+      "sha256_utf8": "afbbf11c0c7c9f30127545e45c9bff18fdc9711366e39cc52e899ae50ba7e1e0",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/skola/proc-netopyr-v-noci-nenaboura/",
+      "listing_url": "https://csvd.cz/kategorie/skola/",
+      "codepoints": 375,
+      "linebreak": true,
+      "sha256_utf8": "12b1ba9073049cb2e98240422be8f09f466d5951ce8f3051f9f0fad8bbd9279b",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/skola/jak-se-rekne-lidove/",
+      "listing_url": "https://csvd.cz/kategorie/skola/",
+      "codepoints": 256,
+      "linebreak": true,
+      "sha256_utf8": "8ec5008030553ba41469d59cba794d317012191bbfe20a88619b8b1ba83461ea",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/skola/opakovat-rocnik/",
+      "listing_url": "https://csvd.cz/kategorie/skola/",
+      "codepoints": 293,
+      "linebreak": true,
+      "sha256_utf8": "cfc610a70edc13d8da05c06206e93488245ef564a53481aa9898ec3f8ca9fa31",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/skola/stali-jsme-na-jedne-noze/",
+      "listing_url": "https://csvd.cz/kategorie/skola/",
+      "codepoints": 165,
+      "linebreak": true,
+      "sha256_utf8": "732f9ec1ceb1fc8fac0da9c11e9bc4b96e6ca1e77df6b7938e60bd958527bd82",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/pepicek/zvoneni-vlastni-medicina/",
+      "listing_url": "https://csvd.cz/kategorie/skola/",
+      "codepoints": 292,
+      "linebreak": true,
+      "sha256_utf8": "8f3cf4344d08d1e49c89d66b966c10f750d9fc4ced94c0b2a38b3952cf125cac",
+      "provisional_fit": false
+    },
+    {
+      "source": "csvd",
+      "id": "https://csvd.cz/pepicek/proc-je-vejce-kulate-a-sisate/",
+      "listing_url": "https://csvd.cz/kategorie/skola/",
+      "codepoints": 157,
+      "linebreak": true,
+      "sha256_utf8": "2243d0a312f7a75384bc207570aa726eace1af2c6b05d3b5b18661552599b707",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/8/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/8/",
+      "codepoints": 262,
+      "linebreak": true,
+      "sha256_utf8": "83b05dfa9c43038147ce2dbe4fef6e06f98882e8695e3ea352fd4bf28bd29b52",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/8/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/8/",
+      "codepoints": 129,
+      "linebreak": true,
+      "sha256_utf8": "5748850de9e374b8904bd9236b1a615d1b9248d52059d30b1eb29f9fec5a39ae",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/8/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/8/",
+      "codepoints": 44,
+      "linebreak": false,
+      "sha256_utf8": "4db1d19bece94b04d6150f371ae350fb6288c700ea2b8d775047ddfe42dfc67b",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/9/#item-1",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/9/",
+      "codepoints": 114,
+      "linebreak": false,
+      "sha256_utf8": "0a0b42bca72f1e9af5abc3be27563e296c5931d1ce173714947bd3c6ff1770ef",
+      "provisional_fit": true
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/9/#item-2",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/9/",
+      "codepoints": 244,
+      "linebreak": true,
+      "sha256_utf8": "672d79e3460d480b8c5bbf54fdf4a07c0998c83b37bdf15d86fe3ed652414fcf",
+      "provisional_fit": false
+    },
+    {
+      "source": "yin",
+      "id": "https://vtipy.yin.cz/o-zviratkach/9/#item-4",
+      "listing_url": "https://vtipy.yin.cz/o-zviratkach/9/",
+      "codepoints": 67,
+      "linebreak": false,
+      "sha256_utf8": "7e146a1d5d4865f9c1096930b6db16fa1fac424b5bab682a9414764557e5c57a",
+      "provisional_fit": true
+    }
+  ]
+}
