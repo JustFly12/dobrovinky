@@ -1,7 +1,8 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { ImageCandidate, createImageIndex } from "../../lib/images/candidates";
 import { publicProvenanceUrl, publisherCandidates } from "../../lib/images/candidates";
-import { illustrativeImageCaption } from "../../lib/db/types";
+import { ImageCandidateConflict } from "../../lib/db/publication";
+import { illustrativeImageCaption, renditionRoles } from "../../lib/db/types";
 import type { ExtractionInput, Fence, ImageInput, RenditionInput, RenditionRole, SourceItemState } from "../../lib/db/types";
 import type { PublicationWriter } from "../../lib/db/writer";
 import { normalizeImageUrl } from "../../lib/images/reuse";
@@ -29,7 +30,7 @@ export interface ImageReviewRequest {
   crops: ReadonlyArray<{ role: RenditionRole; digest: string; width: number; height: number; bytes: Buffer }>;
 }
 
-export type ImageVerifier = (request: ImageReviewRequest, signal: AbortSignal) => Promise<{
+type ImageApproval = {
   binding: string;
   version: string;
   safety: "safe";
@@ -39,7 +40,22 @@ export type ImageVerifier = (request: ImageReviewRequest, signal: AbortSignal) =
   crops: Readonly<Record<RenditionRole, "suitable">>;
   alt: string;
   creator?: string;
-} | { binding: string; decision: "hold" | "reject" } | null>;
+};
+
+export type ImageVerifier = (request: ImageReviewRequest, signal: AbortSignal) =>
+  Promise<ImageApproval | { binding: string; decision: "hold" | "reject" } | null>;
+
+function parseApproval(value: unknown, binding: string, indexed: boolean) {
+  if (!value || typeof value !== "object" || Array.isArray(value) || "decision" in value) return null;
+  const { binding: received, version, safety, relevance, attribution, depicts, crops, alt, creator } =
+    value as Record<string, unknown>;
+  if (received !== binding || !label(version, 128) || safety !== "safe" || relevance !== "relevant" ||
+      attribution !== "verified" || (depicts !== "contextual-illustration" && (indexed || depicts !== "actual-subject")) ||
+      !label(alt, 1024) || (creator !== undefined && !label(creator, 1024)) || !crops || typeof crops !== "object" ||
+      Array.isArray(crops) || !renditionRoles.every(role =>
+        Object.hasOwn(crops, role) && (crops as Record<string, unknown>)[role] === "suitable")) return null;
+  return { version, depicts, alt: alt.trim(), creator: creator?.trim() };
+}
 
 async function boundedReview(verify: ImageVerifier, request: ImageReviewRequest) {
   const controller = new AbortController();
@@ -175,31 +191,28 @@ export function createImageWorker(options: {
         item.id, item.inputDigest, categoryId, requestedUrl, provenance, fingerprint, recipeVersion,
         crops.map(r => [r.role, r.digest, r.width, r.height]),
       ]));
-      let approval: Awaited<ReturnType<ImageVerifier>>;
+      let approval: ReturnType<typeof parseApproval>;
       try {
-        approval = await boundedReview(verify, {
+        const received: unknown = await boundedReview(verify, {
           binding, story: structuredClone(original), storyId: item.id, provenance: structuredClone(provenance),
           original: Buffer.from(body), recipeVersion, crops,
         });
+        approval = parseApproval(received, binding, indexed);
       } catch {
         continue;
       }
-      if (!approval || "decision" in approval || approval.binding !== binding || !label(approval.version, 128) ||
-          approval.safety !== "safe" || approval.relevance !== "relevant" || approval.attribution !== "verified" ||
-          (indexed ? approval.depicts !== "contextual-illustration"
-            : approval.depicts !== "actual-subject" && approval.depicts !== "contextual-illustration") ||
-          !label(approval.alt, 1024) || (approval.creator !== undefined && !label(approval.creator, 1024)) ||
-          !rendered.renditions.every(r => approval?.crops?.[r.role] === "suitable")) continue;
+      if (!approval) continue;
 
-      image.alt = approval.alt.trim();
-      image.creator ??= approval.creator?.trim();
+      image.alt = approval.alt;
+      image.creator ??= approval.creator;
       image.illustration = approval.depicts === "contextual-illustration";
+      if (await writer.checkImageAssignment(fence, image)) continue;
       const proofId = imageDigest(JSON.stringify([binding, approval.version, image.alt, image.creator ?? null, image.illustration]));
       const flags = ["image-binding=" + binding, "image-proof=" + proofId];
       try {
         const renditions = await storeRenditions(writer, fence, storage, rendered, authorize);
         const result = await writer.commitImage(fence, {
-          item, image, renditions, selection: { categoryId, sourceRevision: source.revision },
+          item, image, renditions, selection: { categoryId, sourceRevision: source.revision, storyAlt: approval.alt },
           review: {
             id: "image-review-" + proofId, rubricVersion: approval.version, promptVersion: recipeVersion, model: "offline-image-verifier",
             schemaVersion: 1, attempt: 0, stress: 0, credibility: 0, novelty: 0, interest: 0, confidence: 1,
@@ -209,7 +222,8 @@ export function createImageWorker(options: {
         });
         return { status: "verified", image, renditions, imageId: result.imageId, imageReviewId: result.imageReviewId,
           ...(image.illustration ? { illustrationCaption: illustrativeImageCaption } : {}) };
-      } catch {
+      } catch (error) {
+        if (error instanceof ImageCandidateConflict) continue;
         return hold("image-storage-or-commit-held");
       }
     }

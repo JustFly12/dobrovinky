@@ -39,6 +39,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     getImageSubject: (fence: Fence, item: SourceItemState) => fenced(fence, tx => discovery.getImageSubject(tx, item)),
     checkImageCandidate: (fence: Fence, image: ImageCommitInput["image"], categoryId: string) =>
       fenced(fence, (tx, now) => publication.inspectImageCandidate(tx, now, image, categoryId)),
+    checkImageAssignment: (fence: Fence, image: ImageCommitInput["image"]) =>
+      fenced(fence, tx => publication.checkImageAssignment(tx, image)),
     getIngestionOrigin: (origin: string) => db.read(tx => discovery.ingestionOrigin(tx, origin)),
     getIngestionRobots: (origin: string, at: number) => db.read(tx => discovery.ingestionRobots(tx, origin, at)),
     getLatestIngestionRobots: (origin: string) => db.read(tx => discovery.ingestionRobots(tx, origin)),
@@ -126,8 +128,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     reserveObject: (fence: Fence, input: ObjectOperation) => fenced(fence, (tx, now) => accounting.reserveObject(tx, now, input)),
     reserveRecoveryObject: (fence: Fence, input: ObjectOperation) =>
       fenced(fence, (tx, now) => accounting.reserveObject(tx, now, input, true)),
-    authorizeObjectDispatch: (fence: Fence, id: string, timeoutMs: number) =>
-      fenced(fence, (tx, now) => accounting.authorizeObjectDispatch(tx, now, id, timeoutMs)),
+    authorizeObjectDispatch: (fence: Fence, id: string, timeoutMs: number, observationAt: number) =>
+      fenced(fence, (tx, now) => accounting.authorizeObjectDispatch(tx, now, id, timeoutMs, observationAt)),
     settleObject: (fence: Fence, id: string, receipt: ObjectSettlement) =>
       fenced(fence, (tx, now) => accounting.settleObject(tx, now, id, receipt)),
     withdraw: (fence: Fence, input: WithdrawalIntent) => fenced(fence, (tx, now) => publication.withdraw(tx, now, input)),

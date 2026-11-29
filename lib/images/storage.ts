@@ -72,11 +72,11 @@ export async function storeRenditions(
       if (reservation.status === "reusable") return false;
       throw new Error("Object operation was already reserved");
     }
-    if (reservation.at === undefined) throw new Error("Missing object reservation timestamp");
+    if (reservation.at === undefined || reservation.observationAt === undefined) throw new Error("Missing object reservation timestamp");
     try {
       appendAttemptJournal(config.journalPath, { kind: "object", at: reservation.at, attempt });
       await authorize();
-      await writer.authorizeObjectDispatch(fence, attempt.id, operationTimeoutMs);
+      await writer.authorizeObjectDispatch(fence, attempt.id, operationTimeoutMs, reservation.observationAt);
     } catch {
       await writer.settleObject(fence, attempt.id, { kind: "unknown" });
       throw new Error("Object dispatch could not be authorized");

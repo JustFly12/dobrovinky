@@ -199,7 +199,7 @@ export interface RenditionInput {
   recipeVersion: string;
 }
 export interface ImageCommitInput {
-  selection?: { categoryId: string; sourceRevision: number };
+  selection?: { categoryId: string; sourceRevision: number; storyAlt: string };
   image: ImageInput;
   renditions: RenditionInput[];
   review: ReviewInput;

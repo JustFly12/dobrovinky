@@ -64,28 +64,28 @@ async function makeFixture() {
   }
   const fence = (await writer.claim({ job: "worker", owner: "fixture", dueAt: now, ttlMs: 3_600_000 }))!;
   await writer.putCategory(fence, { id: "garden", slug: "zahrada", label: "Zahrada", active: true });
-  const observe = (allocatedBytes = 2_000_000) => writer.observeQuota(fence, {
-    period, startsAt: initial, endsAt: initial + 31 * 86_400_000, measuredAt: clock.now(), validUntil: initial + 3600_000,
-    allocatedBytes, measuredPhysicalBytes: 0, historicalPeakBytes: 0, classALimit: 100,
-    classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0, recoveryA: 2, recoveryB: 2,
+  const observe = (allocatedBytes = 2_000_000, lease = fence) => writer.observeQuota(lease, {
+    period, startsAt: initial, endsAt: initial + 31 * 86_400_000, measuredAt: clock.now(), validUntil: clock.now() >= initial + 86_400_000 ? clock.now() + 60_000 : initial + 3600_000,
+    allocatedBytes, measuredPhysicalBytes: 0, historicalPeakBytes: 0, classALimit: allocatedBytes ? 100 : 0,
+    classBLimit: allocatedBytes ? 100 : 0, usedAUpperBound: 0, usedBUpperBound: 0, recoveryA: allocatedBytes ? 2 : 0, recoveryB: allocatedBytes ? 2 : 0,
   });
-  async function item(id: string, options: { credited?: boolean } = {}) {
+  async function item(id: string, options: { credited?: boolean } = {}, lease = fence) {
     const url = "https://sciencemag.cz/" + id + "/";
-    let state = await writer.upsertItem(fence, pilot.source.id, {
+    let state = await writer.upsertItem(lease, pilot.source.id, {
       id, publisherId: pilot.publisher.id, canonicalUrl: url,
       headline: "Nová komunitní zahrada", language: "cs", observedAt: clock.now(), contentDigest: imageDigest("item-" + id),
       cluster: { id: "cluster-" + id, fingerprint: imageDigest("cluster-" + id), headlineTokens: id },
     });
     const commit = async (result: StageCommitInput["result"]) => {
-      state = await writer.commitStage(fence, {
+      state = await writer.commitStage(lease, {
         itemId: id, expectedStage: state.stage, expectedRevision: state.revision, inputDigest: state.inputDigest, result,
       });
     };
     await commit({ kind: "prefilter", decision: "pass" });
     await commit({ kind: "summary", review: review(id + "-summary") });
-    const fetch = await writer.reserveArticleFetch(fence, state);
+    const fetch = await writer.reserveArticleFetch(lease, state);
     const bodyDigest = imageDigest("body-" + id);
-    await writer.finishArticleFetch(fence, fetch.id, { kind: "received", bodyDigest });
+    await writer.finishArticleFetch(lease, fetch.id, { kind: "received", bodyDigest });
     const extraction = {
       id: id + "-original", fetchAttemptId: fetch.id, adapterVersion: pilot.source.adapterVersion, bodyDigest,
       outcome: "clean" as const, sourceUrl: url, language: "cs", headline: "Nová komunitní zahrada",
@@ -111,12 +111,12 @@ async function makeFixture() {
     const data = url.origin === commons ? fixtures.pool : fixtures.publisher;
     return { status: 200, headers: { "content-type": "image/png" }, body: chunk(data) };
   };
-  const index = createImageIndex([
+  const entries: Parameters<typeof createImageIndex>[0] = [
     { origin: "stock", sourceId: "stock", sourcePageUrl: stock + "/record", assetUrl: stock + "/assets/photo.png",
       creator: "Stock fixture", credit: "Stock fixture", tags: ["komunitní zahrada"] },
     { origin: "commons", sourceId: "commons", sourcePageUrl: commons + "/record", assetUrl: commons + "/assets/photo.png",
       creator: "Commons fixture", credit: "Commons credit", license: "CC BY 4.0", tags: ["zahrada"] },
-  ]);
+  ];
   const journalPath = join(dir, "attempts.ndjson");
   const network = { dispatch, resolve: async () => ["93.184.216.34"] };
   const memory = new Map<string, Buffer>();
@@ -131,11 +131,11 @@ async function makeFixture() {
     return memory.get(key) ?? null;
   });
   const store = { create, read };
-  const worker = (verify?: ImageVerifier, path = journalPath) => createImageWorker({
+  const worker = (verify?: ImageVerifier, path = journalPath, pool = entries) => createImageWorker({
     writer, storage: { bucket: "fixture", deliveryOrigin: origin, period, journalPath: path, store },
-    network, index, verify, clock,
+    network, index: createImageIndex(pool), verify, clock,
   });
-  return { writer, reader, fence, item, worker, calls, memory, store, journalPath, filename, observe, clock };
+  return { writer, reader, fence, item, worker, calls, memory, store, journalPath, filename, observe, clock, entries };
 }
 
 test("selects and publishes an approved publisher lead with five immutable attributed renditions", { timeout: 15_000 }, async () => {
@@ -294,7 +294,33 @@ test("published stock usage remains in cooldown after withdrawal through the exa
     const when = usedAt + day * 86_400_000;
     await f.clock.sleep(when - f.clock.now());
     const fence = (await f.writer.claim({ job: "worker", owner: "later-fixture", dueAt: when, ttlMs: 60_000 }))!;
-    expect(await f.writer.checkImageCandidate(fence, result.image, "garden")).toBe(day < 30 ? "Pool image cooldown cannot clear" : null);
+    expect(await f.writer.checkImageCandidate(fence, result.image, "garden")).toBe(day === 31 ? "Image repeats in the latest 39 releases" : day < 30 ? "Pool image cooldown cannot clear" : null);
+    if (day === 30) {
+      await f.observe(2_000_000, fence);
+      const next = await f.item("stock-reused", { credited: false }, fence);
+      const changedAlt = "Jiný ověřený alternativní text";
+      const fresh = await f.worker(async (request, signal) => {
+        if (request.provenance.origin !== "stock") return { binding: request.binding, decision: "reject" };
+        return { ...await suitable(request, signal), alt: changedAlt } as Awaited<ReturnType<ImageVerifier>>;
+      }).prepareImages(fence, next, "garden");
+      expect(fresh).toMatchObject({ status: "verified", imageId: result.imageId, image: { alt: changedAlt } });
+      if (fresh.status !== "verified") throw new Error(fresh.reason);
+      expect(fresh.imageReviewId).not.toBe(result.imageReviewId);
+      expect(fresh.renditions).toEqual(result.renditions);
+      expect(f.store.create).toHaveBeenCalledTimes(5);
+      const reusing = await f.writer.prepareArticle(fence, {
+        id: next.id, slug: next.id, item: next, categoryId: "garden", imageId: fresh.imageId, imageReviewId: fresh.imageReviewId,
+        summaryReviewId: next.id + "-summary", fullReviewId: next.id + "-full", policyVersion: "fixture", tags: [], originalId: next.id + "-v1",
+      });
+      const staged = await f.writer.schedule(fence, {
+        articleId: reusing.id, expectedRevision: reusing.revision, dueAt: f.clock.now(), policyVersion: "fixture",
+      });
+      await f.writer.publishReady(fence, { articleId: reusing.id, expectedRevision: staged.revision, policyVersion: "fixture" });
+      expect(await f.reader.getArticle(next.id)).toMatchObject({ image: { alt: changedAlt } });
+      const db = new DatabaseSync(f.filename, { readOnly: true });
+      try { expect(db.prepare("SELECT alt FROM image WHERE id=?").get(result.imageId)?.alt).toBe(result.image.alt); }
+      finally { db.close(); }
+    }
     await f.writer.finishClaim(fence, "success", 0);
   }
 });
@@ -308,4 +334,75 @@ test("the quota expiry margin is checked again after reservation and journal bef
   expect(f.store.create).not.toHaveBeenCalled();
   expect(readAttemptJournal(f.journalPath)).toHaveLength(1);
   expect((await f.writer.getQuotaBalance(period))!.reservedPutBytes).toBeGreaterThan(0);
+});
+
+test.each(["put", "get"] as const)("revoked quota after a %s reservation blocks the provider call", { timeout: 15_000 }, async kind => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("revoked-quota");
+  if (kind === "get") f.store.create.mockResolvedValueOnce({ kind: "exists" });
+  const reserve = f.writer.reserveObject;
+  f.writer.reserveObject = async (...args) => {
+    const result = await reserve(...args);
+    if (result.created && args[1].kind === kind) {
+      await f.clock.sleep(1);
+      await f.observe(0);
+    }
+    return result;
+  };
+  expect(await f.worker(suitable).prepareImages(f.fence, item, "garden")).toMatchObject({ status: "held" });
+  expect(f.store.create).toHaveBeenCalledTimes(kind === "get" ? 1 : 0);
+  expect(f.store.read).not.toHaveBeenCalled();
+  expect(readAttemptJournal(f.journalPath)).toHaveLength(kind === "get" ? 2 : 1);
+  expect(await f.writer.getQuotaBalance(period)).toMatchObject({
+    knownPhysicalBytes: 0, allocatedBytes: 0, usedA: 1, usedB: kind === "get" ? 1 : 0,
+  });
+  expect((await f.writer.getQuotaBalance(period))!.reservedPutBytes).toBeGreaterThan(0);
+});
+
+test("non-object verifier outputs durably hold with zero storage writes", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  const item = await f.item("malformed-review");
+  const verify = vi.fn(async () => "malformed") as unknown as ImageVerifier;
+  expect(await f.worker(verify).prepareImages(f.fence, item, "garden")).toEqual({ status: "held", reason: "no-suitable-image" });
+  expect(await f.writer.getItemState(item.id)).toMatchObject({ stage: "held" });
+  expect(f.store.create).not.toHaveBeenCalled();
+});
+
+test("a full, rejected Commons tier still reaches the eligible stock candidate", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const item = await f.item("shortlist", { credited: false });
+  const [stockEntry, commonsEntry] = f.entries;
+  const pool = [...Array.from({ length: 8 }, (_, n) => ({ ...commonsEntry, assetUrl: commonsEntry.assetUrl + "-" + n })), stockEntry];
+  const verify = vi.fn<ImageVerifier>(async (request, signal) => request.provenance.origin === "stock"
+    ? suitable(request, signal) : { binding: request.binding, decision: "reject" });
+  expect(await f.worker(verify, f.journalPath, pool).prepareImages(f.fence, item, "garden")).toMatchObject({
+    status: "verified", image: { origin: "stock" },
+  });
+  const tiers = verify.mock.calls.map(([request]) => request.provenance.origin);
+  expect(tiers.at(-1)).toBe("stock");
+  expect(tiers.slice(0, -1).every(tier => tier === "commons")).toBe(true);
+  expect(tiers.length).toBeGreaterThan(1);
+  expect(tiers.length).toBeLessThanOrEqual(8);
+});
+
+test("incompatible asset metadata skips that candidate before writing and reaches stock", { timeout: 15_000 }, async () => {
+  const f = await makeFixture();
+  await f.observe();
+  const first = await f.item("original-commons", { credited: false });
+  const original = await f.worker(suitable).prepareImages(f.fence, first, "garden");
+  expect(original).toMatchObject({ status: "verified", image: { origin: "commons", credit: "Commons credit" } });
+  const second = await f.item("conflicting-commons", { credited: false });
+  const [stockEntry, commonsEntry] = f.entries;
+  const providerCalls = f.store.create.mock.calls.length;
+  const candidate = { ...commonsEntry, credit: "Different approved credit", focalPoint: { x: 0.3, y: 0.4 } };
+  expect(await f.worker(suitable, f.journalPath, [candidate, stockEntry]).prepareImages(f.fence, second, "garden"))
+    .toMatchObject({ status: "verified", image: { origin: "stock", credit: "Stock fixture" } });
+  expect(f.store.create).toHaveBeenCalledTimes(providerCalls + 5);
+  const db = new DatabaseSync(f.filename, { readOnly: true });
+  try {
+    expect(db.prepare("SELECT credit,focal_x AS x,focal_y AS y FROM image WHERE origin='commons'").get())
+      .toMatchObject({ credit: "Commons credit", x: 0.5, y: 0.5 });
+  } finally { db.close(); }
 });

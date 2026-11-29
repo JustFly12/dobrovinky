@@ -322,17 +322,17 @@ export async function reserveObject(tx: Session, now: number, input: ObjectOpera
   await tx.run(`INSERT INTO object_operation
     (id,payload_digest,period,kind,class,key,digest,bytes,recovery,status,created_at)
     VALUES (?,?,?,?,?,?,?,?,?,'reserved',?)`, [id, hash, input.period, input.kind, cls, key, fingerprint, bytes, Number(recovery), now]);
-  return { id, created: true, status: "reserved", at: now };
+  return { id, created: true, status: "reserved", at: now, observationAt: limits.measuredAt };
 }
 
-export async function authorizeObjectDispatch(tx: Session, now: number, id: string, timeoutMs: number) {
+export async function authorizeObjectDispatch(tx: Session, now: number, id: string, timeoutMs: number, observationAt: number) {
   const operation = required(await first(tx, "SELECT period,status,recovery FROM object_operation WHERE id=?", [id]),
     "Missing object operation");
   const deadline = integer(now + integer(timeoutMs, "dispatch timeout", 1, 12_000), "dispatch deadline");
   const window = await activeQuota(tx, now, str(operation, "period"));
   const control = await first(tx, "SELECT frozen FROM quota_control WHERE singleton=1");
   if (operation.status !== "reserved" || operation.recovery !== 0 || control?.frozen === 1 ||
-      deadline >= num(window, "valid_until")) throw new DbError("Object dispatch is no longer authorized");
+      window.measured_at !== observationAt || deadline >= num(window, "valid_until")) throw new DbError("Object dispatch is no longer authorized");
 }
 
 export type ObjectSettlement = { kind: "unknown" | "confirmed" | "absent" | "failed" };

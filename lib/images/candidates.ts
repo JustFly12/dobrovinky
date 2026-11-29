@@ -39,10 +39,11 @@ export function createImageIndex(entries: readonly IndexedImage[]) {
       for (const word of new Set(tokens(story.headline + " " + story.perex))) {
         for (const record of tags.get(word) ?? []) scores.set(record, (scores.get(record) ?? 0) + 1);
       }
-      return [...scores].sort(([a, aScore], [b, bScore]) =>
-        Number(a.origin === "stock") - Number(b.origin === "stock") || bScore - aScore ||
-        (a.assetUrl < b.assetUrl ? -1 : Number(a.assetUrl > b.assetUrl)))
-        .slice(0, 8).map(([entry]) => structuredClone(entry));
+      const ranked = [...scores].sort(([a, aScore], [b, bScore]) =>
+        bScore - aScore || (a.assetUrl < b.assetUrl ? -1 : Number(a.assetUrl > b.assetUrl)));
+      const stock = ranked.filter(([entry]) => entry.origin === "stock").slice(0, 2);
+      const commons = ranked.filter(([entry]) => entry.origin === "commons").slice(0, 8 - stock.length);
+      return [...commons, ...stock].map(([entry]) => structuredClone(entry));
     },
   };
 }

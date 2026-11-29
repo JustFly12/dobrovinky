@@ -97,40 +97,68 @@ async function assertManifestDelivery(tx: Session, imageId: string, manifest: Ro
   }
 }
 
+export class ImageCandidateConflict extends DbError {}
+
+const storyAltPrefix = "image-story-alt=";
+const imageColumns = ["id","origin","source_id","item_id","source_page_url","asset_url","normalized_url","digest","dhash",
+    "width","height","focal_x","focal_y","credit","creator","license","license_url","illustration","alt","family"];
+
+function imageFields(image: ImageInput, alt: string) {
+  return [image.id, image.origin, image.sourceId, image.itemId ?? null, https(image.sourcePageUrl, "image source page"),
+    https(image.assetUrl, "image asset"), https(image.normalizedUrl, "normalized image URL"), checkDigest(image.digest),
+    image.dHash, integer(image.width, "image width", 1), integer(image.height, "image height", 1),
+    image.focalX, image.focalY, nonempty(image.credit, "image credit", 1024), image.creator ?? null, image.license ?? null,
+    image.licenseUrl ? https(image.licenseUrl, "image license") : null, Number(image.illustration),
+    nonempty(alt, "asset alt", 1024), nonempty(image.family, "image family")];
+}
+
+function assetAlt(image: ImageInput, existing: Row | undefined, storyReview: boolean) {
+  return existing && storyReview && image.origin !== "publisher" ? str(existing, "alt") : image.alt;
+}
+
+export async function checkImageAssignment(tx: Session, image: ImageInput) {
+  const existing = await first(tx, "SELECT * FROM image WHERE id=?", [image.id]);
+  if (!existing) return false;
+  const fields = imageFields(image, assetAlt(image, existing, true));
+  return imageColumns.some((column, index) => existing[column] !== fields[index]);
+}
+
 export async function commitImage(tx: Session, input: ImageCommitInput, origin: string | undefined, now: number) {
   if (!origin) throw new DbError("Configure a trusted media delivery origin");
-  const { image, item, review, renditions } = input;
+  const { image, item, renditions } = input;
+  const review = input.selection ? {
+    ...input.review,
+    flags: [
+      ...input.review.flags.filter(flag => !flag.startsWith(storyAltPrefix)),
+      storyAltPrefix + nonempty(input.selection.storyAlt, "reviewed story alt", 1024),
+    ],
+  } : input.review;
   const sourceItem = await itemRow(tx, item.id);
   assertCurrentItem(sourceItem, item);
   if (item.stage !== "full-passed") throw new DbError("Image review requires a full-text pass");
   if (image.origin === "publisher" && image.itemId !== item.id) throw new DbError("Publisher image does not own this item");
   const source = await first(tx, "SELECT kind,config_revision FROM source WHERE id=? AND enabled=1", [image.sourceId]);
-  if (!source) throw new DbError("Image source is disabled");
+  if (!source) throw new ImageCandidateConflict("Image source is disabled");
   if (input.selection) {
     const expectedKind = image.origin === "publisher"
       ? (source.kind === "news" || source.kind === "link") && image.sourceId === sourceItem.source_id
       : source.kind === "image";
-    if (!expectedKind || source.config_revision !== input.selection.sourceRevision) throw new DbError("Stale image source policy");
+    if (!expectedKind || source.config_revision !== input.selection.sourceRevision) throw new ImageCandidateConflict("Stale image source policy");
     const conflict = await inspectImageCandidate(tx, now, image, input.selection.categoryId);
-    if (conflict) throw new DbError(conflict);
+    if (conflict) throw new ImageCandidateConflict(conflict);
     await verifyProjectedRenditionCapacity(tx, now, renditions.map(r => ({ key: r.objectKey, bytes: r.bytes })));
   }
   if (renditions.length !== renditionRoles.length || renditionRoles.some(role => renditions.filter(r => r.role === role).length !== 1)) {
     throw new DbError("Exactly five logical rendition roles are required", 400);
   }
-  const fields = [image.id, image.origin, image.sourceId, image.itemId ?? null, https(image.sourcePageUrl, "image source page"),
-    https(image.assetUrl, "image asset"), https(image.normalizedUrl, "normalized image URL"), checkDigest(image.digest),
-    image.dHash, integer(image.width, "image width", 1), integer(image.height, "image height", 1),
-    image.focalX, image.focalY, nonempty(image.credit, "image credit"), image.creator ?? null, image.license ?? null,
-    image.licenseUrl ? https(image.licenseUrl, "image license") : null, Number(image.illustration),
-    nonempty(image.alt, "image alt"), nonempty(image.family, "image family")];
-  const columns = ["id","origin","source_id","item_id","source_page_url","asset_url","normalized_url","digest","dhash",
-    "width","height","focal_x","focal_y","credit","creator","license","license_url","illustration","alt","family"];
   const existing = await first(tx, "SELECT * FROM image WHERE id=?", [image.id]);
+  const fields = imageFields(image, assetAlt(image, existing, Boolean(input.selection)));
   if (existing) {
-    if (columns.some((column, index) => existing[column] !== fields[index])) throw new DbError("Image identity already binds different metadata");
+    if (imageColumns.some((column, index) => existing[column] !== fields[index])) {
+      throw new ImageCandidateConflict("Image identity already binds different metadata");
+    }
   } else {
-    await tx.run(`INSERT INTO image (${columns.join(",")}) VALUES (${fields.map(() => "?").join(",")})`, fields);
+    await tx.run(`INSERT INTO image (${imageColumns.join(",")}) VALUES (${fields.map(() => "?").join(",")})`, fields);
   }
   for (const rendition of renditions) {
     assertDeliveryUrl(origin, rendition.url, rendition.digest, rendition.role);
@@ -142,7 +170,7 @@ export async function commitImage(tx: Session, input: ImageCommitInput, origin: 
     const old = await first(tx, "SELECT * FROM rendition WHERE image_id=? AND role=?", [image.id, rendition.role]);
     if (old) {
       if (["object_key","url","digest","bytes","width","height","recipe_version","delivery_origin"].some((col, i) => old[col] !== values[i])) {
-        throw new DbError("Logical rendition role already has an immutable assignment");
+        throw new ImageCandidateConflict("Logical rendition role already has an immutable assignment");
       }
     } else {
       await tx.run(`INSERT INTO rendition (image_id,role,object_key,url,digest,bytes,width,height,recipe_version,delivery_origin,verified)
@@ -209,12 +237,17 @@ async function assertReviews(tx: Session, item: Row, image: Row, ids: { summary:
     ["full", str(item, "stage_digest"), ids.full],
     ["image", imageEvidence(str(item, "stage_digest"), str(image, "id"), str(image, "digest"), manifest), ids.image],
   ];
+  let alt = str(image, "alt");
   for (const [stage, target, id] of inputs) {
-    const row = await first(tx, `SELECT 1 AS approved FROM review
+    const row = await first(tx, `SELECT flags FROM review
       WHERE id=? AND item_id=? AND stage=? AND digest=? AND decision='pass'`, [id, str(item, "id"), stage, target]);
     if (!row) throw new DbError(`Missing passing ${stage} review of current inputs`);
+    if (stage === "image") {
+      const storyAlt = parse<string[]>(row, "flags").find(flag => flag.startsWith(storyAltPrefix));
+      if (storyAlt !== undefined) alt = nonempty(storyAlt.slice(storyAltPrefix.length), "reviewed story alt", 1024);
+    }
   }
-  return manifest;
+  return { manifest, alt };
 }
 
 async function imageRow(tx: Session, imageId: string) {
@@ -246,7 +279,7 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
     await assertFidelityReceipt(tx, translation.escalationUsageId, translation.fidelityDigest);
   }
   const image = await imageRow(tx, input.imageId);
-  const manifest = await assertReviews(tx, sourceItem, image,
+  const { manifest } = await assertReviews(tx, sourceItem, image,
     { summary: input.summaryReviewId, full: input.fullReviewId, image: input.imageReviewId });
   await assertManifestDelivery(tx, input.imageId, manifest);
   if (!await first(tx, "SELECT 1 FROM category WHERE id=? AND active=1", [input.categoryId])) throw new DbError("Article category is inactive");
@@ -309,7 +342,7 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
     [str(article, "id"), str(article, "publisher_id"), str(item, "source_id"), str(image, "source_id")])) {
     throw new DbError("Article or its provenance has a withdrawal tombstone");
   }
-  const manifest = await assertReviews(tx, item, image, {
+  const { manifest, alt } = await assertReviews(tx, item, image, {
     summary: str(article, "summary_review_id"), full: str(article, "full_review_id"), image: str(article, "image_review_id"),
   });
   await assertManifestDelivery(tx, str(image, "id"), manifest, mode === "history" ? legacyDeliveryOrigin : undefined);
@@ -351,7 +384,7 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
     await assertFidelityReceipt(tx, escalation, fidelityDigest);
   }
   const publisher = required(await first(tx, "SELECT name FROM publisher WHERE id=?", [str(article, "publisher_id")]), "Unknown publisher");
-  return { extraction, category, image, manifest, original: extracted, translation: translated, publisher };
+  return { extraction, category, image, manifest, alt, original: extracted, translation: translated, publisher };
 }
 
 async function articleRow(tx: Session, id: string) {
@@ -423,7 +456,7 @@ export async function inspectImageCandidate(tx: Session, now: number, image: Ima
 
 async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnType<typeof loadArticleEvidence>>) {
   const image: PublicImage = {
-    id: str(gate.image, "id"), alt: str(gate.image, "alt"), credit: str(gate.image, "credit"),
+    id: str(gate.image, "id"), alt: gate.alt, credit: str(gate.image, "credit"),
     sourcePageUrl: str(gate.image, "source_page_url"), creator: optionalStr(gate.image, "creator"),
     license: optionalStr(gate.image, "license"), licenseUrl: optionalStr(gate.image, "license_url"),
     illustration: gate.image.illustration === 1,
