@@ -1,0 +1,62 @@
+import { createHash, randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { connect } from "./connection";
+import type { DatabaseTarget } from "./types";
+
+const filenames = [
+  "0001_discovery.sql",
+  "0002_publication.sql",
+] as const;
+
+export const schemaVersion = filenames.length;
+
+export function createMigrator(target: DatabaseTarget, clock = Date.now) {
+  const db = connect(target, "migrator");
+  return {
+    async migrate(to: number = schemaVersion) {
+      if (!Number.isSafeInteger(to) || to < 0 || to > schemaVersion) {
+        throw new Error("Unknown migration target");
+      }
+      const migrations = filenames.map((filename, index) => {
+        const sql = readFileSync(new URL(`../../db/migrations/${filename}`, import.meta.url), "utf8");
+        return {
+          version: index + 1, filename, sql,
+          checksum: createHash("sha256").update(sql, "utf8").digest("hex"),
+        };
+      });
+      return db.write(async tx => {
+        await tx.script(`CREATE TABLE IF NOT EXISTS schema_migration (
+          version INTEGER PRIMARY KEY CHECK (version > 0),
+          filename TEXT NOT NULL UNIQUE,
+          checksum TEXT NOT NULL CHECK (length(checksum)=64 AND checksum NOT GLOB '*[^0-9a-f]*'),
+          applied_at INTEGER NOT NULL CHECK (applied_at >= 0)
+        ) STRICT`);
+        const history = await tx.query("SELECT version, filename, checksum FROM schema_migration ORDER BY version");
+        for (const [index, past] of history.entries()) {
+          const expected = migrations[index];
+          if (!expected || expected.version !== past.version || expected.filename !== past.filename ||
+              expected.checksum !== past.checksum) {
+            throw new Error("Inconsistent migration history or checksum");
+          }
+        }
+        const from = history.length;
+        if (from > to) throw new Error("Migrations cannot run backward");
+        const applied: number[] = [];
+        for (const migration of migrations.slice(from, to)) {
+          await tx.script(migration.sql);
+          if (migration.version === 2) {
+            const incarnation = randomBytes(16).toString("hex");
+            await tx.run("INSERT INTO site_state (singleton, incarnation) VALUES (1,?)", [incarnation]);
+            await tx.run("INSERT INTO public_state VALUES (1,?,0,0,0,NULL)", [incarnation]);
+          }
+          await tx.run("INSERT INTO schema_migration VALUES (?,?,?,?)",
+            [migration.version, migration.filename, migration.checksum, clock()]);
+          applied.push(migration.version);
+        }
+        if ((await tx.query("PRAGMA foreign_key_check")).length) throw new Error("Migration foreign key violation");
+        return { from, to, applied };
+      });
+    },
+    close: () => db.close(),
+  };
+}

@@ -1,0 +1,361 @@
+import { randomUUID } from "node:crypto";
+import type { Session, Row, Value } from "./connection";
+import {
+  array, checkDigest, completeText, DbError, digest, expectChange, first, https,
+  integer, nonempty, num, optionalNum, optionalStr, parse, placeholders, required, str,
+} from "./store";
+import type {
+  ArticleFetchReceipt, ExtractionInput, ItemStage, PublisherInput, PollCommitInput, PollState, ReviewInput,
+  SourceInput, SourceItemInput, SourceItemState, StageCommitInput,
+} from "./types";
+
+async function configuredEnabled(tx: Session, kind: "source" | "publisher", id: string,
+  existing: Row | undefined, next?: boolean) {
+  if (existing?.enabled === 1 && next === false) throw new DbError(`Use a trusted withdrawal to disable a ${kind}`);
+  if (existing?.enabled !== 1 && next === true &&
+      await first(tx, "SELECT 1 FROM admin_action WHERE target_kind=? AND target_id=? LIMIT 1", [kind, id])) {
+    throw new DbError(`Withdrawn ${kind} requires an explicit reinstatement decision`);
+  }
+  return next === undefined ? (existing ? num(existing, "enabled") : 0) : Number(next);
+}
+
+export async function putPublisher(tx: Session, input: PublisherInput) {
+  const { id, domain, language, enabled, revision } = input;
+  nonempty(id, "publisher ID");
+  if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(domain)) throw new DbError("Invalid publisher domain", 400);
+  const current = await first(tx, "SELECT domain,enabled FROM publisher WHERE id=?", [id]);
+  if (current && current.domain !== domain) throw new DbError("Publisher domain is immutable");
+  const active = await configuredEnabled(tx, "publisher", id, current, enabled);
+  return (await tx.run(`INSERT INTO publisher (id,domain,name,language,enabled,notes,config_revision)
+    VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,domain=excluded.domain,
+    language=excluded.language,notes=excluded.notes,enabled=excluded.enabled,config_revision=excluded.config_revision
+    WHERE excluded.config_revision>publisher.config_revision`,
+    [id, domain, nonempty(input.name, "publisher name"), language, active, input.notes ?? null,
+      integer(revision, "publisher revision")])) === 1;
+}
+
+export async function putSource(tx: Session, input: SourceInput) {
+  const current = await first(tx, "SELECT enabled,kind FROM source WHERE id=?", [input.id]);
+  if (current && current.kind !== input.kind) throw new DbError("Source kind is immutable");
+  const active = await configuredEnabled(tx, "source", input.id, current, input.enabled);
+  const exception = input.robotsException;
+  if (exception) {
+    if (new URL(https(exception.origin, "exception origin")).origin !== exception.origin ||
+        !exception.path.startsWith("/")) throw new DbError("Invalid robots exception scope", 400);
+    integer(exception.at, "exception time");
+    nonempty(exception.reason, "exception reason");
+  }
+  const changed = await tx.run(`INSERT INTO source
+    (id,kind,adapter_key,adapter_version,url,language,attribution,terms_url,rank,enabled,period_ms,
+      host_paths,categories,minimum_delay_ms,robots_policy,robots_exception,config_revision)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET adapter_key=excluded.adapter_key,
+    adapter_version=excluded.adapter_version,url=excluded.url,language=excluded.language,attribution=excluded.attribution,
+    terms_url=excluded.terms_url,rank=excluded.rank,period_ms=excluded.period_ms,host_paths=excluded.host_paths,
+    categories=excluded.categories,minimum_delay_ms=excluded.minimum_delay_ms,robots_policy=excluded.robots_policy,
+    robots_exception=excluded.robots_exception,enabled=excluded.enabled,config_revision=excluded.config_revision
+    WHERE excluded.config_revision>source.config_revision`,
+    [nonempty(input.id, "source ID"), input.kind, nonempty(input.adapterKey, "adapter key"),
+      nonempty(input.adapterVersion, "adapter version"), https(input.url, "source URL"), input.language,
+      nonempty(input.attribution, "attribution"), input.termsUrl ? https(input.termsUrl, "terms URL") : null,
+      integer(input.rank ?? 0, "source rank"), active,
+      integer(input.periodMs ?? 900000, "poll period", 900000), array(input.hostPaths ?? [], "source paths"),
+      array(input.categories ?? [], "source categories"), integer(input.minimumDelayMs ?? 3000, "poll delay", 3000),
+      exception ? "exception" : "respect", exception ? JSON.stringify(exception) : null, integer(input.revision, "source revision")]);
+  await tx.run("INSERT INTO poll_state (source_id) VALUES (?) ON CONFLICT DO NOTHING", [input.id]);
+  return changed === 1;
+}
+
+export function mapItem(row: Row): SourceItemState {
+  return { id: str(row, "id"), clusterId: str(row, "cluster_id"), stage: str(row, "stage") as SourceItemState["stage"],
+    revision: num(row, "revision"), inputDigest: str(row, "stage_digest") };
+}
+
+export async function itemRow(tx: Session, id: string) {
+  return required(await first(tx, `SELECT i.*,s.enabled AS source_enabled,s.adapter_version AS current_adapter,
+    p.enabled AS publisher_enabled FROM source_item i JOIN source s ON s.id=i.source_id
+    JOIN publisher p ON p.id=i.publisher_id WHERE i.id=?`, [id]), "Unknown source item");
+}
+
+export function assertCurrentItem(row: Row, expected: Pick<SourceItemState, "id" | "stage" | "revision" | "inputDigest">) {
+  const actual = mapItem(row);
+  if (row.source_enabled !== 1 || row.publisher_enabled !== 1 || actual.stage === "blocked") throw new DbError("Discovery source or publisher is disabled");
+  if (actual.id !== expected.id || actual.stage !== expected.stage || actual.revision !== expected.revision ||
+      actual.inputDigest !== expected.inputDigest) throw new DbError("Stale item revision, stage, or input digest");
+}
+
+export async function upsertItem(tx: Session, sourceId: string, input: SourceItemInput): Promise<SourceItemState> {
+  const source = await first(tx, "SELECT 1 FROM source WHERE id=? AND enabled=1 AND kind IN ('news','link')", [sourceId]);
+  if (!source || !await first(tx, "SELECT 1 FROM publisher WHERE id=? AND enabled=1", [input.publisherId])) {
+    throw new DbError("Discovery source or publisher is disabled");
+  }
+  const canonical = https(input.canonicalUrl, "canonical URL");
+  const external = input.externalId === undefined ? null : nonempty(input.externalId, "external ID", 2048);
+  array(input.aliases ?? [], "item aliases", 50, 2048);
+  const aliases = [...new Set([`url:${canonical}`, ...(external ? [`external:${external}`] : []),
+    ...(input.aliases ?? []).map(alias => `alias:${alias}`)])];
+  const matches = await tx.query(`SELECT item_id AS id FROM item_alias WHERE source_id=? AND alias IN (${placeholders(aliases.length)})
+    UNION SELECT id FROM source_item WHERE source_id=? AND (canonical_url=? OR external_id=?)`,
+    [sourceId, ...aliases, sourceId, canonical, external]);
+  if (matches.length > 1) throw new DbError("Conflicting discovery aliases");
+  const existing = matches[0] ? await itemRow(tx, str(matches[0], "id")) : undefined;
+  const observedAt = integer(input.observedAt, "observed time");
+  checkDigest(input.contentDigest);
+  const raw: Value[] = [input.discoveryUrl ? https(input.discoveryUrl, "discovery URL") : null,
+    input.score === undefined ? null : integer(input.score, "discovery score", -Number.MAX_SAFE_INTEGER),
+    nonempty(input.headline, "discovery headline", 4096), input.description ?? null,
+    input.leadUrl ? https(input.leadUrl, "lead URL") : null, input.language,
+    input.publishedAt ?? null, observedAt, input.contentDigest, input.contentDigest];
+  let id: string;
+  if (existing) {
+    id = str(existing, "id");
+    if (existing.publisher_id !== input.publisherId) throw new DbError("Discovery alias changed publisher");
+    if (observedAt > num(existing, "observed_at") && existing.content_digest !== input.contentDigest &&
+        !["blocked","ready","rejected"].includes(str(existing, "stage")) && !await first(tx, "SELECT 1 FROM article WHERE item_id=?", [id])) {
+      await tx.run(`UPDATE source_item SET discovery_url=?,score=?,headline=?,description=?,lead_url=?,language=?,
+        published_at=?,observed_at=?,content_digest=?,stage_digest=?,stage='discovered',reason=NULL,next_eligible_at=NULL,
+        revision=revision+1 WHERE id=?`, [...raw, id]);
+    }
+  } else {
+    id = nonempty(input.id, "source item ID");
+    const exact = input.cluster.digest ? checkDigest(input.cluster.digest, "cluster digest") : null;
+    const clusters = await tx.query("SELECT id FROM story_cluster WHERE canonical_url=? OR content_digest=?", [canonical, exact]);
+    if (clusters.length > 1) throw new DbError("Conflicting exact story clusters");
+    const explicit = nonempty(input.cluster.id, "cluster ID");
+    const explicitCluster = await first(tx, "SELECT id FROM story_cluster WHERE id=?", [explicit]);
+    if (clusters[0] && explicitCluster && clusters[0].id !== explicitCluster.id) throw new DbError("Conflicting cluster selection");
+    const clusterId = clusters[0] ? str(clusters[0], "id") : explicit;
+    if (!clusters.length && !explicitCluster) {
+      await tx.run(`INSERT INTO story_cluster (id,canonical_url,fingerprint,content_digest,headline_tokens,observed_at)
+        VALUES (?,?,?,?,?,?)`, [clusterId, canonical, checkDigest(input.cluster.fingerprint), exact, input.cluster.headlineTokens, observedAt]);
+    }
+    await tx.run(`INSERT INTO source_item
+      (id,source_id,publisher_id,canonical_url,external_id,discovery_url,score,headline,description,lead_url,
+        language,published_at,observed_at,content_digest,stage_digest,cluster_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      [id, sourceId, input.publisherId, canonical, external, ...raw, clusterId]);
+  }
+  for (const alias of aliases) {
+    await tx.run("INSERT INTO item_alias VALUES (?,?,?) ON CONFLICT DO NOTHING", [sourceId, alias, id]);
+  }
+  return mapItem(await itemRow(tx, id));
+}
+
+function mapPoll(row: Row): PollState {
+  return { watermark: num(row, "watermark"), nextDueAt: num(row, "next_due_at"), failures: num(row, "failures"),
+    etag: optionalStr(row, "etag"), lastModified: optionalStr(row, "last_modified") };
+}
+
+export async function pollState(tx: Session, sourceId: string) {
+  const result = await first(tx, "SELECT * FROM poll_state WHERE source_id=?", [sourceId]);
+  return result ? mapPoll(result) : null;
+}
+
+export async function commitPoll(tx: Session, now: number, input: PollCommitInput): Promise<PollState> {
+  const row = required(await first(tx, `SELECT p.* FROM poll_state p JOIN source s ON s.id=p.source_id
+    WHERE s.enabled=1 AND p.source_id=?`, [input.sourceId]), "Source is disabled or unknown");
+  if (num(row, "watermark") !== input.expectedWatermark) throw new DbError("Stale poll watermark");
+  const due = integer(input.nextDueAt, "next poll time");
+  const { result } = input;
+  if (result.kind === "failure") {
+    await tx.run(`UPDATE poll_state SET failures=failures+1,next_due_at=?,last_attempt_at=?,last_error=? WHERE source_id=?`,
+      [due, now, nonempty(result.reason, "poll reason"), input.sourceId]);
+  } else {
+    if (result.kind === "items") {
+      if (result.items.length > 1000) throw new DbError("Poll snapshot exceeds bound");
+      for (const item of result.items) {
+        const publisher = await first(tx, "SELECT enabled FROM publisher WHERE id=?", [item.publisherId]);
+        if (publisher?.enabled !== 0) await upsertItem(tx, input.sourceId, item);
+      }
+    }
+    await tx.run(`UPDATE poll_state SET watermark=watermark+1,failures=0,next_due_at=?,last_attempt_at=?,last_success_at=?,
+      last_error=NULL,etag=?,last_modified=? WHERE source_id=?`,
+      [due, now, now, result.etag ?? (result.kind === "not-modified" ? optionalStr(row, "etag") : null),
+        result.lastModified ?? (result.kind === "not-modified" ? optionalStr(row, "last_modified") : null), input.sourceId]);
+  }
+  return (await pollState(tx, input.sourceId))!;
+}
+
+export function computeExtractionDigest(input: Omit<ExtractionInput, "extractedDigest">) {
+  return digest([input.language, input.headline, input.perex, input.paragraphs, input.captions, input.byline ?? null,
+    input.publishedAt ?? null, input.sourceUrl, input.imageCreditUrl ?? null]);
+}
+
+export async function recordReview(tx: Session, subjectId: string, stage: "summary" | "full" | "image" | "joke",
+  targetDigest: string, review: ReviewInput) {
+  const subjectColumn = stage === "joke" ? "joke_id" : "item_id";
+  const prior = await tx.query(`SELECT id,attempt,decision FROM review WHERE ${subjectColumn}=? AND stage=? AND digest=? ORDER BY attempt`,
+    [subjectId, stage, targetDigest]);
+  if (prior.length && !(prior.length === 1 && prior[0].attempt === 0 && prior[0].decision === "hold" && review.attempt === 1) ||
+      !prior.length && review.attempt !== 0) throw new DbError("Review attempt already consumed or escalation unauthorized");
+  if (review.usageId && review.decision === "pass" &&
+      !await first(tx, "SELECT 1 FROM llm_usage WHERE request_id=? AND status='confirmed'", [review.usageId])) {
+    throw new DbError("Passing billable review requires a confirmed usage receipt");
+  }
+  return tx.run(`INSERT INTO review (id,item_id,joke_id,stage,digest,rubric_version,prompt_version,model,attempt,
+    schema_version,stress,interest,credibility,novelty,confidence,flags,tags,reasons,image_decision,raw_decision,decision,usage_id)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    [nonempty(review.id, "review ID"), stage === "joke" ? null : subjectId, stage === "joke" ? subjectId : null,
+      stage, checkDigest(targetDigest), nonempty(review.rubricVersion, "rubric version"), nonempty(review.promptVersion, "prompt version"),
+      nonempty(review.model, "model"), review.attempt, integer(review.schemaVersion, "review schema version", 1),
+      review.stress, review.interest, review.credibility, review.novelty, review.confidence,
+      array(review.flags, "flags"), array(review.tags, "tags"), array(review.reasons, "reasons"),
+      review.imageDecision ?? null, review.rawDecision, review.decision, review.usageId ?? null]);
+}
+
+export async function commitStage(tx: Session, now: number, input: StageCommitInput): Promise<SourceItemState> {
+  const row = await itemRow(tx, input.itemId);
+  assertCurrentItem(row, { id: input.itemId, stage: input.expectedStage, revision: input.expectedRevision, inputDigest: input.inputDigest });
+  const { result } = input;
+  let stage: SourceItemState["stage"];
+  let stageDigest = input.inputDigest;
+  let reason: string | null = null;
+  let fetchedAt = row.fetched_at ?? null;
+  let nextEligibleAt: number | null = null;
+  switch (result.kind) {
+    case "prefilter": {
+      if (input.expectedStage !== "discovered") throw new DbError("Prefilter requires a discovery");
+      stage = result.decision === "pass" ? "prefiltered" : result.decision === "reject" ? "rejected" : "held";
+      reason = result.decision === "pass" ? null : nonempty(result.reason ?? "prefilter", "prefilter reason");
+      break;
+    }
+    case "summary":
+    case "full": {
+      if (input.expectedStage !== (result.kind === "summary" ? "prefiltered" : "extracted")) {
+        throw new DbError("Review stage prerequisites missing");
+      }
+      await recordReview(tx, input.itemId, result.kind, stageDigest, result.review);
+      stage = result.review.decision === "pass" ? (result.kind === "summary" ? "summary-passed" : "full-passed")
+        : result.review.decision === "reject" ? "rejected" : result.review.attempt === 1 ? "held" : input.expectedStage;
+      reason = result.review.decision === "pass" ? null : `${result.kind}-${result.review.decision}`;
+      break;
+    }
+    case "extraction": {
+      if (input.expectedStage !== "summary-passed") throw new DbError("Extraction requires an accepted summary");
+      const e = result.extraction;
+      if (e.adapterVersion !== row.current_adapter ||
+          (e.outcome === "clean" && e.language.toLowerCase() !== str(row, "language").toLowerCase()) ||
+          computeExtractionDigest(e) !== e.extractedDigest) throw new DbError("Extraction inputs or output digest do not match");
+      const fetched = await first(tx, `SELECT 1 FROM article_fetch WHERE id=? AND item_id=? AND input_digest=?
+        AND item_revision=? AND adapter_version=? AND status='received' AND body_digest=?`,
+        [e.fetchAttemptId, input.itemId, input.inputDigest, input.expectedRevision, e.adapterVersion, checkDigest(e.bodyDigest)]);
+      if (!fetched) throw new DbError("Extraction has no matching fetch receipt");
+      if (e.outcome === "clean") completeText(e);
+      await tx.run(`INSERT INTO extraction (id,item_id,fetch_attempt_id,body_digest,adapter_version,language,headline,perex,
+        paragraphs,captions,byline,published_at,source_url,image_credit_url,digest,outcome) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        [e.id, input.itemId, e.fetchAttemptId, e.bodyDigest, e.adapterVersion, e.language, e.headline, e.perex,
+          array(e.paragraphs, "paragraphs", 1000, 20000), array(e.captions, "captions", 250, 8192),
+          e.byline ?? null, e.publishedAt ?? null, https(e.sourceUrl, "extraction source URL"),
+          e.imageCreditUrl ? https(e.imageCreditUrl, "image credit URL") : null, e.extractedDigest, e.outcome]);
+      stage = e.outcome === "clean" ? "extracted" : "held";
+      stageDigest = e.extractedDigest;
+      fetchedAt = now;
+      reason = e.outcome === "clean" ? null : e.outcome;
+      break;
+    }
+    case "hold":
+    case "reject":
+      if (["ready", "blocked", "rejected"].includes(input.expectedStage)) throw new DbError("Item stage is terminal");
+      stage = result.kind === "hold" ? "held" : "rejected";
+      reason = nonempty(result.reason, "stage reason");
+      nextEligibleAt = result.nextEligibleAt === undefined ? null : integer(result.nextEligibleAt, "retry time");
+      break;
+    default:
+      throw new DbError("Unknown stage result", 400);
+  }
+  await expectChange(tx, `UPDATE source_item SET stage=?,stage_digest=?,reason=?,fetched_at=?,next_eligible_at=?,
+    revision=revision+1 WHERE id=? AND revision=? AND stage_digest=?`,
+    [stage, stageDigest, reason, fetchedAt, nextEligibleAt, input.itemId, input.expectedRevision, input.inputDigest]);
+  return mapItem(await itemRow(tx, input.itemId));
+}
+
+
+export async function listDueSources(tx: Session, now: number, limit: number) {
+  const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at
+    FROM source s JOIN poll_state p ON p.source_id=s.id
+    WHERE s.enabled=1 AND s.kind IN ('news','link') AND p.next_due_at<=?
+    ORDER BY p.next_due_at,s.rank,s.id LIMIT ?`, [integer(now, "due time"), integer(limit, "source limit", 1, 500)]);
+  return rows.map(row => ({
+    id: str(row, "id"), kind: str(row, "kind") as "news" | "link", enabled: true,
+    adapterKey: str(row, "adapter_key"), adapterVersion: str(row, "adapter_version"), url: str(row, "url"),
+    language: str(row, "language"), attribution: str(row, "attribution"), termsUrl: optionalStr(row, "terms_url"),
+    revision: num(row, "config_revision"), periodMs: num(row, "period_ms"), rank: num(row, "rank"),
+    hostPaths: parse<string[]>(row, "host_paths"), categories: parse<string[]>(row, "categories"),
+    minimumDelayMs: num(row, "minimum_delay_ms"),
+    robotsException: row.robots_exception ? parse<NonNullable<SourceInput["robotsException"]>>(row, "robots_exception") : null,
+    poll: mapPoll(row),
+  }));
+}
+
+export async function findRecentClusters(tx: Session, now: number, limit: number) {
+  const rows = await tx.query(`SELECT id,canonical_url,fingerprint,headline_tokens,observed_at,selected_item_id,winner_revision
+    FROM story_cluster WHERE observed_at BETWEEN ? AND ? ORDER BY observed_at DESC,id LIMIT ?`,
+    [Math.max(0, integer(now, "lookup time") - 14 * 86_400_000), now, integer(limit, "cluster limit", 1, 1000)]);
+  return rows.map(row => ({
+    id: str(row, "id"), canonicalUrl: str(row, "canonical_url"), fingerprint: str(row, "fingerprint"),
+    headlineTokens: str(row, "headline_tokens"), observedAt: num(row, "observed_at"),
+    selectedItemId: optionalStr(row, "selected_item_id"), winnerRevision: num(row, "winner_revision"),
+  }));
+}
+
+export async function listStageItems(tx: Session, stage: ItemStage, now: number, limit: number) {
+  const rows = await tx.query(`SELECT i.* FROM source_item i JOIN source s ON s.id=i.source_id
+    JOIN publisher p ON p.id=i.publisher_id WHERE i.stage=? AND s.enabled=1 AND p.enabled=1
+    AND (i.next_eligible_at IS NULL OR i.next_eligible_at<=?)
+    ORDER BY i.observed_at,i.id LIMIT ?`, [stage, integer(now, "queue time"), integer(limit, "queue limit", 1, 500)]);
+  return rows.map(row => ({
+    ...mapItem(row), sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), canonicalUrl: str(row, "canonical_url"),
+    language: str(row, "language"), headline: str(row, "headline"), description: optionalStr(row, "description"),
+    leadUrl: optionalStr(row, "lead_url"), reason: optionalStr(row, "reason"),
+  }));
+}
+
+export async function getCurrentExtraction(tx: Session, itemId: string, extractionDigest: string) {
+  const row = await first(tx, `SELECT e.* FROM extraction e JOIN source_item i ON i.id=e.item_id
+    JOIN source s ON s.id=i.source_id JOIN publisher p ON p.id=i.publisher_id
+    WHERE e.item_id=? AND e.digest=? AND i.stage_digest=e.digest AND e.adapter_version=s.adapter_version
+    AND s.enabled=1 AND p.enabled=1 AND e.outcome='clean' ORDER BY e.id LIMIT 1`, [itemId, checkDigest(extractionDigest)]);
+  if (!row) return null;
+  return {
+    id: str(row, "id"), fetchAttemptId: str(row, "fetch_attempt_id"), adapterVersion: str(row, "adapter_version"),
+    bodyDigest: str(row, "body_digest"), extractedDigest: str(row, "digest"), outcome: "clean" as const,
+    language: str(row, "language"), headline: str(row, "headline"), perex: str(row, "perex"),
+    paragraphs: parse<string[]>(row, "paragraphs"), captions: parse<string[]>(row, "captions"),
+    sourceUrl: str(row, "source_url"), byline: optionalStr(row, "byline"),
+    imageCreditUrl: optionalStr(row, "image_credit_url"), publishedAt: optionalNum(row, "published_at"),
+  };
+}
+
+export async function reserveArticleFetch(tx: Session, now: number, item: SourceItemState) {
+  const row = await itemRow(tx, item.id);
+  assertCurrentItem(row, item);
+  if (item.stage !== "summary-passed") throw new DbError("Article fetch requires a passed summary");
+  const prior = await first(tx, "SELECT id,status FROM article_fetch WHERE item_id=?", [item.id]);
+  if (prior) return { id: str(prior, "id"), status: str(prior, "status"), created: false, url: str(row, "canonical_url") };
+  const id = randomUUID();
+  await tx.run(`INSERT INTO article_fetch (id,item_id,input_digest,item_revision,adapter_version,status,started_at)
+    VALUES (?,?,?,?,?,'reserved',?)`, [id, item.id, item.inputDigest, item.revision, str(row, "current_adapter"), now]);
+  return { id, status: "reserved", created: true, url: str(row, "canonical_url") };
+}
+
+export async function finishArticleFetch(tx: Session, now: number, id: string, receipt: ArticleFetchReceipt) {
+  if (!["received","failed","unknown"].includes(receipt.kind)) throw new DbError("Invalid fetch receipt", 400);
+  const fetch = required(await first(tx, "SELECT * FROM article_fetch WHERE id=?", [id]), "Unknown fetch attempt");
+  const bodyDigest = receipt.kind === "received" ? checkDigest(receipt.bodyDigest) : null;
+  const reason = receipt.kind === "received" ? null : nonempty(receipt.reason, "fetch reason");
+  const receiptDigest = digest([receipt.kind, bodyDigest, reason]);
+  if (fetch.status !== "reserved") {
+    if (fetch.receipt_digest !== receiptDigest) throw new DbError("Conflicting fetch receipt");
+    return { id, status: receipt.kind };
+  }
+  const itemId = str(fetch, "item_id");
+  const item = await itemRow(tx, itemId);
+  assertCurrentItem(item, { id: itemId, stage: "summary-passed", revision: num(fetch, "item_revision"),
+    inputDigest: str(fetch, "input_digest") });
+  if (item.current_adapter !== fetch.adapter_version) throw new DbError("Stale fetch adapter version");
+  await tx.run("UPDATE article_fetch SET status=?,finished_at=?,body_digest=?,receipt_digest=?,reason=? WHERE id=?",
+    [receipt.kind, now, bodyDigest, receiptDigest, reason, id]);
+  if (receipt.kind !== "received") {
+    await expectChange(tx, "UPDATE source_item SET stage='held',reason=?,revision=revision+1 WHERE id=? AND revision=?",
+      [reason, itemId, num(fetch, "item_revision")]);
+  }
+  return { id, status: receipt.kind };
+}

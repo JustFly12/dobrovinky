@@ -1,0 +1,448 @@
+import { createHash } from "node:crypto";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { afterEach, expect, it } from "vitest";
+import { createMigrator } from "../../lib/db/migrator";
+import { renditionRoles } from "../../lib/db/types";
+import type { ReviewInput, SourceItemInput } from "../../lib/db/types";
+
+const dirs: string[] = [];
+const closes: Array<() => void> = [];
+const sha = (value: string) => createHash("sha256").update(value).digest("hex");
+const day = Date.UTC(2026, 10, 29, 12);
+afterEach(() => {
+  for (const close of closes.splice(0)) close();
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+async function fixture(ttlMs = 3_600_000) {
+  const { createWriter } = await import("../../lib/db/writer");
+  const { createReader } = await import("../../lib/db/reader");
+  const dir = mkdtempSync(join(tmpdir(), "dobrovinky-store-"));
+  dirs.push(dir);
+  const filename = join(dir, "test.sqlite");
+  const target = { kind: "local" as const, filename };
+  let now = day;
+  const clock = () => now;
+  const migrator = createMigrator(target, clock);
+  try { await migrator.migrate(); } finally { migrator.close(); }
+  const writer = createWriter(target, { clock });
+  const reader = createReader(target);
+  closes.push(() => reader.close(), () => writer.close());
+  const fence = (await writer.claim({ job: "cycle", owner: "worker", dueAt: day, ttlMs }))!;
+  return { target, filename, clock, writer, reader, fence, advance: (ms: number) => { now += ms; } };
+}
+
+function item(id: string, publisherId = "p", language = "cs"): SourceItemInput {
+  return {
+    id, publisherId, language, canonicalUrl: `https://example.org/${id}`,
+    externalId: `external-${id}`, aliases: [`alias-${id}`],
+    headline: "Soukromý vstup", description: "Soukromý popis", observedAt: day,
+    contentDigest: sha(`discovery-${id}`),
+    cluster: { id: `cluster-${id}`, fingerprint: sha(`cluster-${id}`), headlineTokens: id },
+  };
+}
+
+const review = (id: string, decision: "pass" | "hold" = "pass"): ReviewInput => ({
+  id, rubricVersion: "v1", promptVersion: "v1", model: "recorded", schemaVersion: 1, attempt: 0,
+  stress: 0, novelty: 8, interest: 9, credibility: 9, confidence: 1,
+  flags: [], tags: [], reasons: [], rawDecision: decision, decision,
+});
+
+async function sources(f: Awaited<ReturnType<typeof fixture>>) {
+  for (const id of ["p", "q"]) {
+    await f.writer.putPublisher({ id, domain: `${id}.example.org`, name: `Vydavatel ${id}`, language: "cs", enabled: true, revision: 1 });
+  }
+  for (const id of ["link-one", "link-two", "images", "jokes"] as const) {
+    const kind = id === "images" ? "image" : id === "jokes" ? "joke" : "link";
+    await f.writer.putSource({ id, kind, adapterKey: id, adapterVersion: "v1",
+      url: `https://${id}.example.org/feed`, language: "cs", attribution: id, enabled: true, revision: 1 });
+  }
+  await f.writer.putCategory(f.fence, { id: "root", slug: "veda", label: "Věda", active: true });
+  await f.writer.putCategory(f.fence, { id: "sub", slug: "vesmir", label: "Vesmír", parentId: "root", active: true });
+}
+
+async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, options: {
+  sourceId?: string; publisherId?: string; language?: string; omitTranslation?: boolean;
+} = {}) {
+  const { writer, fence } = f;
+  const language = options.language ?? "cs";
+  const input = item(id, options.publisherId, language);
+  let state = await writer.upsertItem(fence, options.sourceId ?? "link-one", input);
+  const commit = async (result: Parameters<typeof writer.commitStage>[1]["result"]) => {
+    state = await writer.commitStage(fence, { itemId: state.id,
+      expectedStage: state.stage, expectedRevision: state.revision, inputDigest: state.inputDigest, result });
+  };
+  const original = { language, headline: "Complete original", perex: "Complete preview",
+    paragraphs: ["First paragraph", "Second paragraph"], captions: ["First caption"] };
+  await commit({ kind: "prefilter", decision: "pass" });
+  await commit({ kind: "summary", review: review(`summary-${id}`) });
+  const fetch = await f.writer.reserveArticleFetch(f.fence, state);
+  expect(fetch.created).toBe(true);
+  await f.writer.finishArticleFetch(f.fence, fetch.id, { kind: "received", bodyDigest: sha(id) });
+  const extractedDigest = sha(JSON.stringify([original.language, original.headline, original.perex,
+    original.paragraphs, original.captions, null, null, input.canonicalUrl, null]));
+  await commit({ kind: "extraction", extraction: { ...original, id: `extract-${id}`, fetchAttemptId: fetch.id, adapterVersion: "v1",
+    bodyDigest: sha(id), extractedDigest, outcome: "clean", sourceUrl: input.canonicalUrl } });
+  await commit({ kind: "full", review: review(`full-${id}`) });
+  expect(await f.writer.getCurrentExtraction(id, state.inputDigest)).toMatchObject({ id: `extract-${id}`, paragraphs: original.paragraphs });
+  const renditions = renditionRoles.map(role => ({ role, objectKey: "bucket/shared.webp",
+    url: "https://images.example.org/shared.webp", digest: sha("shared"), bytes: 20, width: 380, height: 220, recipeVersion: "v1" }));
+  await f.writer.observeQuota(f.fence, observation(f.clock()));
+  const upload = await f.writer.reserveObject(f.fence, { id: "upload-shared", period: "nov",
+    kind: "put", key: "bucket/shared.webp", digest: sha("shared"), bytes: 20 });
+  if (upload.created) await f.writer.settleObject(f.fence, "upload-shared", { kind: "confirmed" });
+  await writer.commitImage(fence, { item: state, review: review(`img-review-${id}`), renditions, image: {
+    id: `img-${id}`, origin: "commons", sourceId: "images", sourcePageUrl: `https://images.example.org/${id}`,
+    assetUrl: `https://images.example.org/${id}.jpg`, normalizedUrl: `https://images.example.org/${id}.jpg`,
+    digest: sha(id), dHash: sha(id).slice(0,16), width: 1000, height: 700, focalX: 0.5, focalY: 0.5,
+    credit: "Photo credit", illustration: true, alt: "Hvězdy", family: id,
+  } });
+  return writer.prepareArticle(fence, {
+    id, slug: id, item: state, categoryId: "sub", imageId: `img-${id}`, imageReviewId: `img-review-${id}`,
+    summaryReviewId: `summary-${id}`, fullReviewId: `full-${id}`, policyVersion: "v1", tags: [],
+    originalId: `original-${id}`, translation: language === "cs" || options.omitTranslation ? undefined : {
+      ...original, id: `cs-${id}`, language: "cs", headline: "Celý český titulek", perex: "Český perex",
+      paragraphs: ["První odstavec", "Druhý odstavec"], captions: ["Popisek"], model: "recorded",
+      modelVersion: "v1", deterministicFidelity: "pass", semanticFidelity: "pass",
+    },
+  });
+}
+
+async function schedule(f: Awaited<ReturnType<typeof fixture>>, id: string, revision: number) {
+  return f.writer.schedule(f.fence, { articleId: id, expectedRevision: revision, dueAt: f.clock(), policyVersion: "v1" });
+}
+
+async function publish(f: Awaited<ReturnType<typeof fixture>>, id: string, revision: number) {
+  return f.writer.publishReady(f.fence, { articleId: id, expectedRevision: revision, policyVersion: "v1" });
+}
+
+function observation(now: number, bytes = 8_000_000_000) {
+  return { period: "nov", startsAt: day - 300_000, endsAt: day + 86_400_000,
+    measuredAt: now, validUntil: now + 30_000, allocatedBytes: bytes, measuredPhysicalBytes: 0,
+    historicalPeakBytes: 0, classALimit: 100, classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0,
+    recoveryA: 2, recoveryB: 2 };
+}
+
+it("deduplicates discovery aliases and atomically advances only a successful poll watermark", async () => {
+  const f = await fixture();
+  await sources(f);
+  const a = item("a");
+  const first = await f.writer.upsertItem(f.fence, "link-one", a);
+  expect(await f.writer.upsertItem(f.fence, "link-one", { ...a, id: "different" })).toEqual(first);
+  const duplicate = { ...a, id: "by-alias", canonicalUrl: "https://example.org/alias-a", externalId: undefined };
+  expect(await f.writer.upsertItem(f.fence, "link-one", duplicate)).toEqual(first);
+  expect(await f.writer.commitPoll(f.fence, { sourceId: "link-one", expectedWatermark: 0,
+    nextDueAt: day, result: { kind: "items", items: [a], etag: "etag-1" } })).toMatchObject({ watermark: 1, etag: "etag-1" });
+  expect(await f.writer.commitPoll(f.fence, { sourceId: "link-one", expectedWatermark: 1,
+    nextDueAt: day, result: { kind: "failure", reason: "parse" } })).toMatchObject({ watermark: 1, failures: 1, etag: "etag-1" });
+  await expect(f.writer.commitPoll(f.fence, { sourceId: "link-one", expectedWatermark: 0,
+    nextDueAt: day, result: { kind: "not-modified" } })).rejects.toThrow(/watermark/);
+  const db = new DatabaseSync(f.filename);
+  try {
+    expect(db.prepare("SELECT COUNT(*) AS n FROM source_item").get()?.n).toBe(1);
+    expect(() => db.exec("INSERT INTO item_alias VALUES ('link-two','wrong-source','a')")).toThrow(/foreign key/i);
+    expect(() => db.exec("INSERT INTO story_cluster SELECT 'dup',canonical_url,fingerprint,content_digest,headline_tokens,observed_at,NULL,0 FROM story_cluster LIMIT 1")).toThrow(/unique/i);
+  } finally { db.close(); }
+});
+
+it("rejects stale stage inputs, expired fences, and a previous owner after reclaim", async () => {
+  const f = await fixture(60_000);
+  await sources(f);
+  await f.writer.upsertItem(f.fence, "link-one", item("a"));
+  const commit = { itemId: "a", expectedStage: "discovered" as const, expectedRevision: 0,
+    inputDigest: sha("wrong"), result: { kind: "prefilter" as const, decision: "pass" as const } };
+  await expect(f.writer.commitStage(f.fence, commit)).rejects.toThrow(/stale/i);
+  f.advance(60000);
+  await expect(f.writer.upsertItem(f.fence, "link-one", item("late"))).rejects.toThrow(/fence/i);
+  const reclaimed = (await f.writer.claim({ job: "cycle", owner: "new-owner", dueAt: day, ttlMs: 5000 }))!;
+  expect(reclaimed.token).toBeGreaterThan(f.fence.token);
+  await expect(f.writer.upsertItem(f.fence, "link-one", item("old"))).rejects.toThrow(/fence/i);
+  expect(await f.writer.upsertItem(reclaimed, "link-one", item("new"))).toMatchObject({ id: "new" });
+});
+
+it("publishes Czech originals or complete foreign pairs and omits held or private data", async () => {
+  const f = await fixture();
+  await sources(f);
+  const a = await prepare(f, "article-cs");
+  expect(await f.reader.getArticle("article-cs")).toBeNull();
+  const scheduled = await schedule(f, "article-cs", a.revision);
+  await publish(f, "article-cs", scheduled.revision);
+  f.advance(900_000);
+  const b = await prepare(f, "article-en", { language: "en" });
+  const paired = await schedule(f, "article-en", b.revision);
+  await publish(f, "article-en", paired.revision);
+  await expect(prepare(f, "held", { language: "en", omitTranslation: true })).rejects.toThrow(/Czech translation/i);
+  expect(await f.reader.getArticle("held")).toBeNull();
+  expect(await f.reader.getArticle("article-cs")).toMatchObject({ original: null, czech: { language: "cs" } });
+  expect(await f.reader.getArticle("article-en")).toMatchObject({
+    czech: { language: "cs", headline: "Celý český titulek" }, original: { language: "en", headline: "Complete original" },
+  });
+  const page = await f.reader.scanCards({ categoryId: "root", limit: 100 });
+  expect(page.cards.map(card => card.id)).toEqual(["article-en", "article-cs"]);
+  expect(JSON.stringify(page)).not.toMatch(/Soukromý|"objectKey"|"review"|"stage"/i);
+  const { openLocalFile } = await import("../../lib/db/connection");
+  const admin = new DatabaseSync(f.filename);
+  try {
+    expect(admin.prepare("SELECT COUNT(*) AS n FROM stored_object").get()?.n).toBe(1);
+    expect(admin.prepare("SELECT COUNT(*) AS n FROM rendition WHERE object_key='bucket/shared.webp'").get()?.n).toBe(15);
+    expect(() => admin.exec("INSERT INTO rendition SELECT * FROM rendition LIMIT 1")).toThrow(/unique/i);
+    expect(() => admin.exec("DELETE FROM stored_object")).toThrow(/foreign key/i);
+  } finally { admin.close(); }
+  const ro = openLocalFile(f.filename, true);
+  try {
+    expect(ro.prepare("PRAGMA query_only").get()?.query_only).toBe(1);
+    expect(() => ro.exec("DELETE FROM source_item")).toThrow(/readonly/i);
+    expect(() => ro.exec("CREATE TABLE forbidden (id INTEGER)")).toThrow(/readonly/i);
+  } finally { ro.close(); }
+});
+
+it("rolls back release, use record, outbox, and sequence when projection insertion fails", async () => {
+  const f = await fixture();
+  await sources(f);
+  const item = await prepare(f, "atomic");
+  const scheduled = await schedule(f, "atomic", item.revision);
+  const db = new DatabaseSync(f.filename);
+  try {
+    const before = await f.reader.getState();
+    db.exec("CREATE TRIGGER forced_projection_failure BEFORE INSERT ON public_article BEGIN SELECT RAISE(ABORT,'fixture projection failure'); END");
+    await expect(publish(f, "atomic", scheduled.revision)).rejects.toThrow(/fixture projection failure/);
+    expect(await f.reader.getState()).toEqual(before);
+    expect(await f.reader.getArticle("atomic")).toBeNull();
+    expect(db.prepare("SELECT state FROM article").get()?.state).toBe("scheduled");
+    expect(db.prepare("SELECT COUNT(*) AS n FROM image_use").get()?.n).toBe(0);
+    db.exec("DROP TRIGGER forced_projection_failure");
+    await expect(publish(f, "atomic", scheduled.revision)).resolves.toMatchObject({ releaseSeq: 1 });
+    expect(await publish(f, "atomic", scheduled.revision)).toMatchObject({ releaseSeq: 1 });
+  } finally { db.close(); }
+});
+
+it("withdraws one publisher across independent link sources and preserves the other publisher", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const [id, sourceId, publisherId] of [["one", "link-one", "p"], ["two", "link-two", "p"], ["three", "link-one", "q"]]) {
+    const a = await prepare(f, id, { sourceId, publisherId });
+    const scheduled = await schedule(f, id, a.revision);
+    await publish(f, id, scheduled.revision);
+    if (id !== "three") f.advance(900_000);
+  }
+  await f.writer.featureHour(f.fence, Math.floor(day / 3_600_000) * 3_600_000, ["one", "three"]);
+  const oldState = await f.reader.getState();
+  const intent = { requestId: "req-1", actor: "owner", targetKind: "publisher" as const, targetId: "p", reason: "fixture" };
+  const receipt = await f.writer.withdraw(f.fence, intent);
+  expect(receipt.affectedArticles).toBe(2);
+  expect(await f.writer.withdraw(f.fence, intent)).toEqual(receipt);
+  await expect(f.writer.withdraw(f.fence, { ...intent, targetId: "q" })).rejects.toThrow(/idempotency/i);
+  expect(await f.reader.getArticle("one")).toBeNull();
+  expect(await f.reader.getArticle("two")).toBeNull();
+  expect(await f.reader.getArticle("three")).not.toBeNull();
+  expect((await f.reader.getFeatures(Math.floor(day / 3_600_000) * 3_600_000)).map(card => card.id)).toEqual(["three"]);
+  expect(await f.reader.getChange(receipt.eventId)).toMatchObject({ kind: "publisher-off", slugs: [] });
+  await expect(f.reader.scanCards({ limit: 1, expectedVisibility: oldState })).rejects.toMatchObject({ status: 409 });
+  await expect(f.writer.upsertItem(f.fence, "link-two", item("rediscovered"))).rejects.toThrow(/disabled/i);
+});
+
+it("retains unknown PUT liabilities and refuses over-cap or stale reservations", async () => {
+  const f = await fixture();
+  await f.writer.observeQuota(f.fence, observation(day, 100));
+  const operation = { id: "upload", period: "nov", kind: "put" as const, key: "bucket/key.webp", bytes: 80, digest: sha("media") };
+  expect(await f.writer.reserveObject(f.fence, operation)).toMatchObject({ created: true });
+  expect(await f.writer.reserveObject(f.fence, operation)).toMatchObject({ created: false });
+  await f.writer.settleObject(f.fence, operation.id, { kind: "unknown" });
+  await expect(f.writer.reserveObject(f.fence, { ...operation, id: "retry", bytes: 21 })).rejects.toThrow(/capacity/i);
+  expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ reservedPutBytes: 80, usedA: 1 });
+  await f.writer.settleObject(f.fence, operation.id, { kind: "confirmed" });
+  expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ knownPhysicalBytes: 80, reservedPutBytes: 0 });
+  f.advance(31_000);
+  await expect(f.writer.reserveObject(f.fence, { ...operation, id: "late", bytes: 1 })).rejects.toThrow(/stale/i);
+});
+
+it("serializes near-cap usage reservations, carries unknowns, and settles charged windows once", async () => {
+  const f = await fixture();
+  const { createWriter } = await import("../../lib/db/writer");
+  const concurrent = createWriter(f.target, { clock: f.clock });
+  closes.push(() => concurrent.close());
+  const reservation = { requestId: "attempt-1", logicalWorkId: "work", purpose: "summary", model: "recorded",
+    priceVersion: "v1", maxInputTokens: 1000, maxOutputTokens: 100, otherBillableUnits: 0,
+    boundMicroUsd: 300_000, possibleChargedDays: ["2026-11-29", "2026-12-01"] };
+  const results = await Promise.allSettled([
+    f.writer.reserveUsage(f.fence, reservation),
+    concurrent.reserveUsage(f.fence, { ...reservation, requestId: "attempt-2" }),
+  ]);
+  expect(results.filter(result => result.status === "fulfilled")).toHaveLength(1);
+  const requestId = results[0].status === "fulfilled" ? "attempt-1" : "attempt-2";
+  expect(await f.writer.reserveUsage(f.fence, { ...reservation, requestId })).toMatchObject({ created: false });
+  await f.writer.settleUsage(f.fence, requestId, { kind: "unknown" });
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ reserved: 300000, unknown: 300000 });
+  const receipt = { kind: "confirmed" as const, chargedDay: "2026-12-01", inputTokens: 900,
+    cachedTokens: 30, outputTokens: 80, actualMicroUsd: 200000, evidence: "recorded-provider-receipt" };
+  const settled = await f.writer.settleUsage(f.fence, requestId, receipt);
+  expect(await f.writer.settleUsage(f.fence, requestId, receipt)).toEqual(settled);
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ reserved: 0, unknown: 0, confirmed: 0 });
+  expect(await f.writer.getCostBalance("2026-12")).toMatchObject({ reserved: 0, unknown: 0, confirmed: 200000 });
+});
+
+it("changes incarnation on a restore and invalidates cursors and mutation fences from old authority", async () => {
+  const f = await fixture();
+  const old = await f.reader.getState();
+  const next = await f.writer.beginRestoredIncarnation(f.fence);
+  expect(next.incarnation).not.toBe(old.incarnation);
+  expect(next).toEqual({ ...old, incarnation: next.incarnation });
+  await expect(f.writer.upsertItem(f.fence, "x", item("old"))).rejects.toThrow(/fence/i);
+  await expect(f.reader.scanCards({ limit: 1, expectedVisibility: old })).rejects.toMatchObject({ status: 409 });
+  expect(await f.reader.getState()).toEqual(next);
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ frozen: true });
+});
+
+it("persists a single article fetch reservation and holds an ambiguous receipt", async () => {
+  const f = await fixture();
+  await sources(f);
+  expect((await f.writer.listDueSources(day)).map(x => x.id)).toEqual(["link-one", "link-two"]);
+  const original = await f.writer.upsertItem(f.fence, "link-one", item("fetch-once"));
+  expect(await f.writer.findRecentClusters(day, 10)).toMatchObject([{ id: original.clusterId }]);
+  expect(await f.writer.listStageItems("discovered", day)).toMatchObject([{ id: original.id }]);
+  const screened = await f.writer.commitStage(f.fence, { itemId: original.id, expectedStage: original.stage,
+    expectedRevision: original.revision, inputDigest: original.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+  const approved = await f.writer.commitStage(f.fence, { itemId: screened.id, expectedStage: screened.stage,
+    expectedRevision: screened.revision, inputDigest: screened.inputDigest,
+    result: { kind: "summary", review: review("fetch-summary") } });
+  const reservation = await f.writer.reserveArticleFetch(f.fence, approved);
+  expect(await f.writer.reserveArticleFetch(f.fence, approved)).toEqual({ ...reservation, created: false });
+  expect(await f.writer.finishArticleFetch(f.fence, reservation.id, { kind: "unknown", reason: "timeout" })).toMatchObject({ status: "unknown" });
+  expect(await f.writer.getItemState(approved.id)).toMatchObject({ stage: "held" });
+  expect(await f.writer.getCurrentExtraction(approved.id, approved.inputDigest)).toBeNull();
+  await expect(f.writer.reserveArticleFetch(f.fence, approved)).rejects.toThrow(/stale/i);
+});
+
+it("publishes only approved fit jokes and withdraws a disabled joke source from pinned pools", async () => {
+  const f = await fixture();
+  await sources(f);
+  const text = "To je ale překvapení!";
+  const input = { id: "j", sourceId: "jokes", itemKey: "card", attributionUrl: "https://jokes.example.org/j",
+    label: "Zdroj", text, digest: sha(text), canonicalDigest: sha(text.toLowerCase()),
+    similaritySignature: "je ale překvapení", provenance: "fixture", fitRulesVersion: "1", fit: "pass" as const };
+  expect(await f.writer.putJoke(f.fence, input)).toEqual({ id: "j", created: true });
+  expect(await f.writer.putJoke(f.fence, { ...input, id: "duplicate", itemKey: "alias" })).toEqual({ id: "j", created: false });
+  const bucket = Math.floor(day / 600_000);
+  const pool = { activationBucket: bucket, algorithmVersion: "v1", checkpoint: [], jokeIds: ["j"] };
+  await expect(f.writer.createJokePool(f.fence, pool)).rejects.toThrow(/approved/);
+  expect(await f.writer.reviewJoke(f.fence, "j", input.digest, review("joke-r"))).toMatchObject({ state: "approved" });
+  expect(await f.writer.listApprovedJokes()).toMatchObject([{ id: "j", text }]);
+  expect(await f.writer.createJokePool(f.fence, pool)).toMatchObject({ revision: 1 });
+  expect(await f.reader.getJokePool(bucket)).toMatchObject({ revision: 1, members: [{ id: "j", text }] });
+  await f.writer.withdraw(f.fence, { requestId: "off-jokes", actor: "operator", targetKind: "source", targetId: "jokes", reason: "fixture" });
+  expect(await f.reader.getJokePool(bucket, 1)).toMatchObject({ revision: 1, members: [] });
+});
+
+it("leases renew, finish once, and refresh retries use compare-and-swap", async () => {
+  const f = await fixture();
+  expect(await f.writer.heartbeat(f.fence, 120_000)).toBe(day + 120_000);
+  await sources(f);
+  const event = (await f.writer.listRefresh(day))[0];
+  expect(await f.writer.finishRefresh(f.fence, event.id, 0, day + 5000)).toBe(true);
+  expect((await f.writer.listRefresh(day)).some(e => e.id === event.id)).toBe(false);
+  await expect(f.writer.finishRefresh(f.fence, event.id, 0)).rejects.toThrow(/stale/i);
+  await f.writer.finishRefresh(f.fence, event.id, 1);
+  await f.writer.finishClaim(f.fence, "success", 0);
+  expect(await f.writer.claim({ job: "cycle", owner: "worker", dueAt: day, ttlMs: 3000 })).toBeNull();
+});
+
+it("activates a staged source and skips a disabled publisher during a shared link poll", async () => {
+  const f = await fixture();
+  await sources(f);
+  const staged = { id: "staged", kind: "link" as const, adapterKey: "staged", adapterVersion: "v1",
+    url: "https://example.org/staged", language: "cs", attribution: "staged", revision: 1 };
+  await f.writer.putSource(staged);
+  expect((await f.writer.listDueSources(day)).some(s => s.id === "staged")).toBe(false);
+  await f.writer.putSource({ ...staged, enabled: true, revision: 2 });
+  expect((await f.writer.listDueSources(day)).some(s => s.id === "staged")).toBe(true);
+  await f.writer.withdraw(f.fence, { requestId: "p-off", actor: "owner", targetKind: "publisher", targetId: "p", reason: "editorial" });
+  expect(await f.writer.commitPoll(f.fence, { sourceId: "link-one", expectedWatermark: 0, nextDueAt: day,
+    result: { kind: "items", items: [item("blocked", "p"), item("accepted", "q")] } })).toMatchObject({ watermark: 1 });
+  expect(await f.writer.getPollState("link-one")).toMatchObject({ watermark: 1 });
+  expect((await f.writer.listStageItems("discovered", day)).map(i => i.id)).toEqual(["accepted"]);
+});
+
+it("charges every post-observation operation when provider counters remain stale", async () => {
+  const f = await fixture();
+  const quota = { ...observation(day), classALimit: 10, usedAUpperBound: 6, recoveryA: 1 };
+  await f.writer.observeQuota(f.fence, quota);
+  await f.writer.reserveObject(f.fence, { id: "list1", period: "nov", kind: "list", key: "bucket/pages" });
+  await f.writer.reserveObject(f.fence, { id: "list2", period: "nov", kind: "list", key: "bucket/pages" });
+  f.advance(1);
+  await f.writer.observeQuota(f.fence, { ...quota, measuredAt: f.clock() });
+  await f.writer.reserveObject(f.fence, { id: "list3", period: "nov", kind: "list", key: "bucket/pages" });
+  await expect(f.writer.reserveObject(f.fence, { id: "list4", period: "nov", kind: "list", key: "bucket/pages" }))
+    .rejects.toThrow(/allocation/);
+  await expect(f.writer.reserveRecoveryObject(f.fence, { id: "recovery", period: "nov", kind: "list", key: "bucket/pages" }))
+    .resolves.toMatchObject({ created: true });
+});
+
+it("checks the combined projected live manifest before reserving a PUT", async () => {
+  const f = await fixture();
+  await f.writer.observeQuota(f.fence, observation(day));
+  await expect(f.writer.reserveObject(f.fence, { id: "near-live", period: "nov", kind: "put",
+    key: "bucket/new", digest: sha("data"), bytes: 1, prospectiveLive: [{ key: "bucket/large", bytes: 7_000_000_000 }] }))
+    .rejects.toThrow(/live media capacity/i);
+  expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ reservedPutBytes: 0, usedA: 0 });
+});
+
+it("replays post-snapshot withdrawal and unknown liabilities before making a restored identity public", async () => {
+  const f = await fixture();
+  await sources(f);
+  const article = await prepare(f, "restore-story");
+  const scheduled = await schedule(f, "restore-story", article.revision);
+  await publish(f, "restore-story", scheduled.revision);
+  expect(await f.writer.listDue(day)).toEqual([]);
+  expect(await f.writer.recentImageUses(day)).toMatchObject([{ imageId: "img-restore-story" }]);
+  expect(await f.writer.projectedLiveBytes("img-restore-story")).toBe(20);
+  expect(await f.reader.getCategory("vesmir")).toMatchObject({ id: "sub", parentId: "root" });
+  expect((await f.reader.listCategories()).map(c => c.id)).toEqual(["root","sub"]);
+  const old = await f.reader.getState();
+  const usage = { requestId: "after-snapshot", logicalWorkId: "work", purpose: "summary", model: "recorded",
+    priceVersion: "v1", maxInputTokens: 100, maxOutputTokens: 100, otherBillableUnits: 0,
+    boundMicroUsd: 999, possibleChargedDays: ["2026-11-29"] };
+  const next = await f.writer.beginRestoredIncarnation(f.fence, {
+    withdrawals: [
+      { requestId: "restore-p-off", actor: "operator", targetKind: "publisher", targetId: "p", reason: "fixture" },
+      { requestId: "late-p-off", actor: "operator", targetKind: "publisher", targetId: "later", reason: "post-snapshot source" },
+    ],
+    unknownUsage: [{ at: day, attempt: usage }],
+    unknownObjects: [{ at: day, attempt: { id: "lost-put", period: "nov", kind: "put", key: "bucket/lost", digest: sha("lost"), bytes: 70 } }],
+  });
+  expect(next.incarnation).not.toBe(old.incarnation);
+  expect(await f.reader.getArticle("restore-story")).toBeNull();
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ frozen: true, unknown: 999 });
+  expect(await f.writer.getQuotaBalance("nov")).toMatchObject({ frozen: true, reservedPutBytes: 70, knownPhysicalBytes: 20 });
+  await expect(f.writer.putPublisher({ id: "later", name: "Later", domain: "later.example.org", language: "cs", enabled: true, revision: 1 }))
+    .rejects.toThrow(/reinstatement/);
+});
+
+it("cannot release the next prepared article within the persisted 15 minute interval", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const id of ["first-gap", "second-gap"]) {
+    const a = await prepare(f, id);
+    await schedule(f, id, a.revision);
+  }
+  await publish(f, "first-gap", 1);
+  await expect(publish(f, "second-gap", 1)).rejects.toThrow(/interval/i);
+  expect(await f.reader.getArticle("second-gap")).toBeNull();
+  expect(await f.writer.holdArticle(f.fence, { articleId: "second-gap", expectedRevision: 1, reason: "defer for review" }))
+    .toMatchObject({ state: "held", revision: 2 });
+  expect(await f.writer.listDue(day)).toEqual([]);
+});
+
+it("retains a confirmed cost above its bound and freezes future billing admission", async () => {
+  const f = await fixture();
+  const reservation = { requestId: "large-actual", logicalWorkId: "work", purpose: "full", model: "recorded",
+    priceVersion: "v1", maxInputTokens: 10, maxOutputTokens: 10, otherBillableUnits: 0,
+    boundMicroUsd: 900, possibleChargedDays: ["2026-11-29"] };
+  await f.writer.reserveUsage(f.fence, reservation);
+  await f.writer.settleUsage(f.fence, reservation.requestId, { kind: "confirmed", chargedDay: "2026-11-29",
+    inputTokens: 10, cachedTokens: 0, outputTokens: 10, actualMicroUsd: 901, evidence: "provider-recorded" });
+  expect(await f.writer.getCostBalance("2026-11")).toMatchObject({ confirmed: 901, reserved: 0, frozen: true });
+  await expect(f.writer.reserveUsage(f.fence, { ...reservation, requestId: "must-not-dispatch" })).rejects.toThrow(/budget/i);
+});

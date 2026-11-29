@@ -1,0 +1,154 @@
+import { randomBytes } from "node:crypto";
+import { connect } from "./connection";
+import type { Session } from "./connection";
+import * as accounting from "./accounting";
+import type { ObjectSettlement } from "./accounting";
+import * as discovery from "./discovery";
+import * as publication from "./publication";
+import * as jokes from "./jokes";
+import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, parse, siteState, str } from "./store";
+import type {
+  ArticleFetchReceipt, ArticlePreparation, CategoryInput, ClaimInput, DatabaseTarget, Fence, HoldArticleInput, ImageCommitInput, ItemStage, JokeInput, JokePoolInput,
+  ObjectOperation, PollCommitInput, PublicChange, PublisherInput, QuotaObservation, ReleaseInput, RestoreInputs, ReviewInput,
+  ScheduleInput, SourceInput, SourceItemInput, SourceItemState, StageCommitInput, UsageReservation, UsageSettlement, WithdrawalIntent,
+} from "./types";
+
+export { computeExtractionDigest } from "./discovery";
+
+export function createWriter(target: DatabaseTarget, options: { clock?: () => number } = {}) {
+  const db = connect(target, "writer");
+  const clock = () => integer((options.clock ?? Date.now)(), "current time");
+  const fenced = <T>(fence: Fence, operation: (tx: Session, now: number) => Promise<T>) =>
+    db.write(async tx => {
+      const now = clock();
+      await assertFence(tx, fence, now);
+      const result = await operation(tx, now);
+      await assertFence(tx, fence, clock());
+      return result;
+    });
+
+  return {
+    putPublisher: (input: PublisherInput) => db.write(tx => discovery.putPublisher(tx, input)),
+    putSource: (input: SourceInput) => db.write(tx => discovery.putSource(tx, input)),
+    getPollState: (sourceId: string) => db.read(tx => discovery.pollState(tx, sourceId)),
+    claim: (input: ClaimInput) => db.write(async tx => {
+      const job = nonempty(input.job, "job name");
+      const owner = nonempty(input.owner, "lease owner");
+      const now = clock();
+      const dueAt = integer(input.dueAt, "due slot", 0, now);
+      const expires = integer(now + integer(input.ttlMs, "lease duration", 1, 86_400_000), "lease expiry");
+      const active = await first(tx, "SELECT * FROM job_lease WHERE name=?", [job]);
+      if (active && num(active, "expires_at") > now) return null;
+      const run = await first(tx, "SELECT finished_at FROM job_run WHERE job=? AND due_at=?", [job, dueAt]);
+      if (run && run.finished_at !== null) return null;
+      const token = integer((active ? num(active, "token") : 0) + 1, "lease fence", 1);
+      await tx.run(`INSERT INTO job_lease VALUES (?,?,?,?) ON CONFLICT(name) DO UPDATE SET
+        owner=excluded.owner,expires_at=excluded.expires_at,token=excluded.token`, [job, owner, expires, token]);
+      await tx.run(`INSERT INTO job_run (job,due_at,owner,token,started_at) VALUES (?,?,?,?,?)
+        ON CONFLICT(job,due_at) DO UPDATE SET owner=excluded.owner,token=excluded.token,started_at=excluded.started_at`,
+        [job, dueAt, owner, token, now]);
+      const fence: Fence = { job, owner, token, incarnation: (await siteState(tx)).incarnation };
+      return fence;
+    }),
+    heartbeat: (fence: Fence, ttlMs: number) => fenced(fence, async (tx, now) => {
+      const expiresAt = integer(now + integer(ttlMs, "lease duration", 1, 86_400_000), "lease expiry");
+      await expectChange(tx, "UPDATE job_lease SET expires_at=? WHERE name=? AND token=?", [expiresAt, fence.job, fence.token]);
+      return expiresAt;
+    }),
+    finishClaim: (fence: Fence, outcome: "success" | "failure" | "hold", itemCount: number, reason?: string) =>
+      db.write(async tx => {
+        const now = clock();
+        await assertFence(tx, fence, now);
+        await expectChange(tx, "UPDATE job_run SET finished_at=?,outcome=?,item_count=?,reason=? WHERE job=? AND token=? AND finished_at IS NULL",
+          [now, outcome, integer(itemCount, "run count"), reason ? nonempty(reason, "run reason") : null, fence.job, fence.token]);
+        await expectChange(tx, "UPDATE job_lease SET expires_at=? WHERE name=? AND token=?", [now, fence.job, fence.token]);
+      }),
+    upsertItem: (fence: Fence, sourceId: string, input: SourceItemInput) => fenced(fence, tx => discovery.upsertItem(tx, sourceId, input)),
+    commitPoll: (fence: Fence, input: PollCommitInput) => fenced(fence, (tx, now) => discovery.commitPoll(tx, now, input)),
+    getItemState: (id: string) => db.read(async tx => discovery.mapItem(await discovery.itemRow(tx, id))),
+    listDueSources: (at: number, limit = 100) => db.read(tx => discovery.listDueSources(tx, at, limit)),
+    findRecentClusters: (at: number, limit = 500) => db.read(tx => discovery.findRecentClusters(tx, at, limit)),
+    listStageItems: (stage: ItemStage, at: number, limit = 100) => db.read(tx => discovery.listStageItems(tx, stage, at, limit)),
+    getCurrentExtraction: (id: string, inputDigest: string) => db.read(tx => discovery.getCurrentExtraction(tx, id, inputDigest)),
+    reserveArticleFetch: (fence: Fence, item: SourceItemState) => fenced(fence, (tx, now) => discovery.reserveArticleFetch(tx, now, item)),
+    finishArticleFetch: (fence: Fence, id: string, receipt: ArticleFetchReceipt) =>
+      fenced(fence, (tx, now) => discovery.finishArticleFetch(tx, now, id, receipt)),
+    commitStage: (fence: Fence, input: StageCommitInput) => fenced(fence, (tx, now) => discovery.commitStage(tx, now, input)),
+    putCategory: (fence: Fence, input: CategoryInput) => fenced(fence, (tx, now) => publication.putCategory(tx, now, input)),
+    commitImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, tx => publication.commitImage(tx, input)),
+    recentImageUses: (since: number, limit = 3000) => db.read(tx => publication.recentImageUses(tx, since, limit)),
+    projectedLiveBytes: (id: string) => db.read(tx => publication.projectedLiveBytes(tx, id)),
+    prepareArticle: (fence: Fence, input: ArticlePreparation) => fenced(fence, tx => publication.prepareArticle(tx, input)),
+    holdArticle: (fence: Fence, input: HoldArticleInput) => fenced(fence, tx => publication.holdArticle(tx, input)),
+    schedule: (fence: Fence, input: ScheduleInput) => fenced(fence, tx => publication.schedule(tx, input)),
+    listDue: (at: number, limit = 50) => db.read(async tx =>
+      (await tx.query(`SELECT id,revision,policy_version,due_at FROM article WHERE state='scheduled' AND due_at<=?
+        ORDER BY due_at,id LIMIT ?`, [integer(at, "due time"), integer(limit, "due limit", 1, 500)]))
+        .map(row => ({ id: str(row, "id"), revision: num(row, "revision"), policyVersion: str(row, "policy_version"), dueAt: num(row, "due_at") }))),
+    publishReady: (fence: Fence, input: ReleaseInput) => fenced(fence, (tx, now) => publication.publishReady(tx, now, input)),
+    featureHour: (fence: Fence, hour: number, articleIds: string[]) =>
+      fenced(fence, (tx, now) => publication.featureHour(tx, now, hour, articleIds)),
+    putJoke: (fence: Fence, input: JokeInput) => fenced(fence, tx => jokes.putJoke(tx, input)),
+    reviewJoke: (fence: Fence, id: string, inputDigest: string, review: ReviewInput) =>
+      fenced(fence, tx => jokes.reviewJoke(tx, id, inputDigest, review)),
+    listApprovedJokes: (limit = 500) => db.read(tx => jokes.listApprovedJokes(tx, limit)),
+    createJokePool: (fence: Fence, input: JokePoolInput) => fenced(fence, (tx, now) => jokes.createJokePool(tx, now, input)),
+    getCostBalance: (period: string) => db.read(tx => accounting.getCostBalance(tx, period)),
+    reserveUsage: (fence: Fence, input: UsageReservation) => fenced(fence, (tx, now) => accounting.reserveUsage(tx, now, input)),
+    settleUsage: (fence: Fence, id: string, receipt: UsageSettlement) =>
+      fenced(fence, (tx, now) => accounting.settleUsage(tx, now, id, receipt)),
+    getQuotaBalance: (period: string) => db.read(tx => accounting.getQuotaBalance(tx, period)),
+    observeQuota: (fence: Fence, input: QuotaObservation) => fenced(fence, (tx, now) => accounting.observeQuota(tx, now, input)),
+    reserveObject: (fence: Fence, input: ObjectOperation) => fenced(fence, (tx, now) => accounting.reserveObject(tx, now, input)),
+    reserveRecoveryObject: (fence: Fence, input: ObjectOperation) =>
+      fenced(fence, (tx, now) => accounting.reserveObject(tx, now, input, true)),
+    settleObject: (fence: Fence, id: string, receipt: ObjectSettlement) =>
+      fenced(fence, (tx, now) => accounting.settleObject(tx, now, id, receipt)),
+    withdraw: (fence: Fence, input: WithdrawalIntent) => fenced(fence, (tx, now) => publication.withdraw(tx, now, input)),
+    listRefresh: (at: number, limit = 50) => db.read(async tx => {
+      const state = await siteState(tx);
+      return (await tx.query(`SELECT * FROM refresh_event WHERE incarnation=? AND acknowledged_at IS NULL AND next_retry_at<=?
+        ORDER BY revision LIMIT ?`, [state.incarnation, integer(at, "refresh time"), integer(limit, "refresh limit", 1, 100)]))
+        .map(row => ({ id: str(row, "id"), incarnation: state.incarnation, revision: num(row, "revision"),
+          kind: str(row, "kind") as PublicChange["kind"], slugs: parse<string[]>(row, "slugs"),
+          categoryIds: parse<string[]>(row, "categories"), attempts: num(row, "attempts") }));
+    }),
+    finishRefresh: (fence: Fence, id: string, expectedAttempts: number, nextRetryAt?: number) => fenced(fence, async (tx, now) => {
+      const row = await first(tx, "SELECT * FROM refresh_event WHERE id=? AND incarnation=?", [id, fence.incarnation]);
+      if (!row || row.attempts !== expectedAttempts) throw new DbError("Stale refresh receipt");
+      if (row.acknowledged_at !== null) return false;
+      await expectChange(tx, "UPDATE refresh_event SET attempts=attempts+1,acknowledged_at=?,next_retry_at=? WHERE id=?",
+        [nextRetryAt === undefined ? now : null, nextRetryAt === undefined ? now : integer(nextRetryAt, "refresh retry time", now + 1), id]);
+      return true;
+    }),
+    beginRestoredIncarnation: (fence: Fence, replay: RestoreInputs = {}) => db.write(async tx => {
+      const now = clock();
+      await assertFence(tx, fence, now);
+      const { withdrawals = [], unknownUsage = [], unknownObjects = [] } = replay;
+      if (withdrawals.length + unknownUsage.length + unknownObjects.length > 1000) {
+        throw new DbError("Restore replay exceeds transaction bound");
+      }
+      await tx.run("UPDATE cost_control SET frozen=1 WHERE singleton=1");
+      await tx.run("UPDATE quota_control SET frozen=1 WHERE singleton=1");
+      for (const intent of withdrawals) await publication.withdraw(tx, now, intent, true);
+      for (const { at, attempt } of unknownUsage) {
+        await accounting.reserveUsage(tx, integer(at, "usage journal time", 0, now), attempt, true);
+        await accounting.settleUsage(tx, now, attempt.requestId, { kind: "unknown" });
+      }
+      for (const { at, attempt, recovery } of unknownObjects) {
+        await accounting.reserveObject(tx, integer(at, "object journal time", 0, now), attempt, Boolean(recovery), true);
+        await accounting.settleObject(tx, now, attempt.id, { kind: "unknown" });
+      }
+      await publication.rebuildArticleProjections(tx);
+      await assertFence(tx, fence, clock());
+      await tx.run("UPDATE job_lease SET expires_at=0");
+      await tx.run("DELETE FROM public_change");
+      await expectChange(tx, "UPDATE site_state SET incarnation=? WHERE singleton=1", [randomBytes(16).toString("hex")]);
+      await emitChange(tx, now, "restore");
+      return siteState(tx);
+    }),
+    close: () => db.close(),
+  };
+}
+
+export type PublicationWriter = ReturnType<typeof createWriter>;
