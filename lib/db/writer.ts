@@ -47,8 +47,12 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     getLatestIngestionRobots: (origin: string) => db.read(tx => discovery.ingestionRobots(tx, origin)),
     cacheIngestionRobots: (fence: Fence, origin: string, text: string) =>
       fenced(fence, (tx, now) => discovery.cacheIngestionRobots(tx, now, origin, text)),
+    acquireJokeFetch: (fence: Fence, origin: string, requestId: string) =>
+      fenced(fence, (tx, now) => discovery.acquireJokeFetch(tx, now, origin, requestId)),
+    releaseJokeFetch: (fence: Fence, origin: string, requestId: string) =>
+      fenced(fence, tx => discovery.releaseJokeFetch(tx, origin, requestId)),
     beginIngestionRequest: (fence: Fence, origin: string, delayMs: number,
-      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true; jokeSource?: true }) =>
+      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true; jokeAdmissionId?: string }) =>
       fenced(fence, (tx, now) => discovery.beginIngestionRequest(tx, now, origin, delayMs, authority)),
     finishIngestionRequest: (fence: Fence, origin: string, retryAt?: number) =>
       fenced(fence, (tx, now) => discovery.finishIngestionRequest(tx, now, origin, retryAt)),

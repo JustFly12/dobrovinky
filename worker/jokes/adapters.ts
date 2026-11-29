@@ -1,4 +1,4 @@
-import { elements, hasClass, hidden, isElement, parseHtml, type Element } from "../../lib/ingestion/html";
+import { elements, hasClass, hidden, isElement, parseHtml, visuallyHidden, type Element } from "../../lib/ingestion/html";
 import { httpsUrl } from "../../lib/ingestion/network-policy";
 
 export const adapters = {
@@ -8,7 +8,7 @@ export const adapters = {
   csvd: { origin: "https://csvd.cz", route: /^\/[a-z0-9-]+\/[a-z0-9-]+\/$/, entry: "/kategorie/deti/", encoding: "utf-8", label: "ČSVD Vtipy" },
 } as const;
 export type JokeAdapter = keyof typeof adapters;
-export const JOKE_ADAPTER_VERSION = "joke-html-v1";
+export const JOKE_ADAPTER_VERSION = "joke-html-v2";
 export interface ExtractedJoke {
   ordinal: number;
   externalId: string | null;
@@ -44,18 +44,67 @@ function ancestor(element: Element, match: (parent: Element) => boolean) {
   return undefined;
 }
 
-function displayText(root: Element) {
+const inlineTags = new Set(["a", "b", "big", "cite", "code", "del", "em", "i", "ins", "kbd", "mark", "s", "small",
+  "span", "strong", "sub", "sup", "time", "u"]);
+const unsupportedStyle = (node: Element) => /(?:^|;)\s*(?:display|white-space|opacity|content-visibility)\s*:/i.test(node.attribs.style ?? "");
+const htmlSpace = /[\t\n\f\r ]+/g;
+const visibleText = (text: string) => /[^\t\n\f\r ]/.test(text);
+
+function displayText(root: Element): string | null {
+  if (unsupportedStyle(root)) return null;
   const pieces: string[] = [];
-  const pending = [...root.children].reverse();
-  let blocks = 0;
+  const pending: { node?: Element["children"][number] }[] = [...root.children].reverse().map(node => ({ node }));
+  let boundary = false;
+  let lineHasText = false;
   while (pending.length) {
-    const node = pending.pop()!;
-    if (node.type === "text") pieces.push(node.data.replace(/\s+/gu, " "));
-    if (!isElement(node) || hidden(node)) continue;
-    if (node.name === "br" || (node.name === "p" || node.name === "li") && blocks++ > 0) pieces.push("\n");
-    for (let index = node.children.length - 1; index >= 0; index--) pending.push(node.children[index]);
+    const { node } = pending.pop()!;
+    if (!node) { boundary = true; continue; }
+    if (node.type === "text") {
+      const hasText = visibleText(node.data);
+      if (boundary && !hasText) continue;
+      if (boundary && lineHasText) pieces.push("\n");
+      pieces.push(node.data.replace(htmlSpace, " "));
+      lineHasText ||= hasText;
+      boundary = false;
+      continue;
+    }
+    if (!isElement(node)) continue;
+    if (node.name === "script" || node.name === "style") return null;
+    if (visuallyHidden(node)) continue;
+    if (unsupportedStyle(node)) return null;
+    if (node.name === "br") {
+      pieces.push("\n");
+      boundary = false;
+      lineHasText = false;
+      continue;
+    }
+    if (node.name === "p") {
+      boundary = true;
+      pending.push({ node: undefined });
+    } else if (!inlineTags.has(node.name)) {
+      return null;
+    }
+    for (let index = node.children.length - 1; index >= 0; index--) pending.push({ node: node.children[index] });
   }
-  return pieces.join("").split("\n").map(line => line.replace(/\s+/gu, " ").trim()).join("\n");
+  return pieces.join("").split("\n").map(line => line.replace(/ +/g, " ").replace(/^ | $/g, "")).join("\n");
+}
+
+function csvdText(wrapper: Element): string | null {
+  if (hidden(wrapper) || ancestor(wrapper, hidden) || unsupportedStyle(wrapper)) return null;
+  const paragraphs: string[] = [];
+  for (const node of wrapper.children) {
+    if (node.type === "text" && visibleText(node.data)) return null;
+    if (!isElement(node)) continue;
+    if (node.name === "script" || node.name === "style") return null;
+    if (visuallyHidden(node)) continue;
+    if (node.name !== "p") return null;
+    const text = displayText(node);
+    if (text === null) return null;
+    paragraphs.push(text);
+  }
+  while (paragraphs[0] === "") paragraphs.shift();
+  while (paragraphs.at(-1) === "") paragraphs.pop();
+  return paragraphs.join("\n");
 }
 
 export function extractJokePage(source: JokeAdapter, pageUrl: string, body: Uint8Array): ExtractedJoke[] {
@@ -66,12 +115,8 @@ export function extractJokePage(source: JokeAdapter, pageUrl: string, body: Uint
   if (source === "csvd") {
     const wrappers = elements(doc, node => hasClass(node, "tts_content_wrapper_1"));
     if (wrappers.length !== 1) return [];
-    const paragraphs = elements(wrappers[0], node => node.name === "p" && !hidden(node) &&
-      !ancestor(node, parent => parent !== wrappers[0] && hidden(parent))).map(displayText);
-    while (paragraphs[0] === "") paragraphs.shift();
-    while (paragraphs.at(-1) === "") paragraphs.pop();
-    const text = paragraphs.join("\n");
-    return text.trim() ? [{ ordinal: 1, externalId: page.href, attributionUrl: page.href, text }] : [];
+    const text = csvdText(wrappers[0]);
+    return text && visibleText(text) ? [{ ordinal: 1, externalId: page.href, attributionUrl: page.href, text }] : [];
   }
 
   const selector = source === "alik" ? "vtip-text" : source === "yin" ? "vt" : "prose-joke";
@@ -97,7 +142,7 @@ export function extractJokePage(source: JokeAdapter, pageUrl: string, body: Uint
       attributionUrl = externalId;
     }
     const text = displayText(card);
-    if (!text.trim()) return [];
+    if (!text || !visibleText(text)) return [];
     return [{ ordinal: index + 1, externalId, attributionUrl, text }];
   });
 }

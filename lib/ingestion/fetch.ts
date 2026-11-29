@@ -139,8 +139,10 @@ export function createSafeFetch(options: {
   clock?: FetchClock;
   timeoutMs?: number;
   journal?: OriginJournal;
+  backoffHttpFailures?: boolean;
 } = {}) {
-  const { dispatch = dispatchHttps, resolve = resolveAll, clock = realClock, timeoutMs = 12_000, journal } = options;
+  const { dispatch = dispatchHttps, resolve = resolveAll, clock = realClock, timeoutMs = 12_000,
+    journal, backoffHttpFailures = false } = options;
   if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 12_000) throw new Error("Invalid fetch timeout");
   const global = new Slots(2);
   const origins = new Map<string, {
@@ -199,7 +201,8 @@ export function createSafeFetch(options: {
             body = await readBody(response.body, normalized, caps[kind], controller.signal);
           }
           controller.signal.throwIfAborted();
-          if (status === 429 || status === 503) {
+          const absentRobots = kind === "robots" && (status === 404 || status === 410);
+          if (status === 429 || status === 503 || (backoffHttpFailures && status >= 400 && !absentRobots)) {
             const failures = Math.max(state.failures, persisted?.failures ?? 0);
             state.failures = failures + 1;
             state.retryAt = Math.max(clock.now() + backoffMs(failures), retryAfter(normalized["retry-after"], clock.now()));

@@ -1,12 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { sha256 } from "../../lib/jokes/identity";
-import { createSafeFetch, type FetchClock } from "../../lib/ingestion/fetch";
-import { httpsUrl } from "../../lib/ingestion/network-policy";
+import { createSafeFetch, type Dispatch, type FetchClock } from "../../lib/ingestion/fetch";
+import { FetchError, httpsUrl, permitted } from "../../lib/ingestion/network-policy";
 import type { Fence, ObservedJokeInput, SourceInput } from "../../lib/db/types";
 import type { PublicationWriter } from "../../lib/db/writer";
 import { acceptsJokePage, adapters, extractJokePage, isJokeAdapter, JOKE_ADAPTER_VERSION, type JokeAdapter } from "./adapters";
 
 const sourceId = (adapter: string) => "jokes-" + adapter;
-const configRevision = 1;
+const configRevision = 2;
 const unavailable = [
   { key: "dikobraz", url: "https://dikobraz.cz/vtipy", label: "Dikobraz.cz", minimumDelayMs: 10_000 },
   { key: "pitevna", url: "https://pitevna.cz/vtipy/", label: "Pitevna.cz", minimumDelayMs: 3000 },
@@ -63,24 +64,35 @@ export async function importCachedJokePage(writer: Pick<PublicationWriter, "getJ
 }
 
 /** Explicit one-page top-up, reserved for future operator use. The scheduler never calls it. */
-export async function collectJokePage(writer: PublicationWriter, fence: Fence, adapter: JokeAdapter, url: string, clock?: FetchClock) {
+export async function collectJokePage(writer: PublicationWriter, fence: Fence, adapter: JokeAdapter, url: string, clock?: FetchClock,
+  transport?: { dispatch: Dispatch; resolve: (hostname: string) => Promise<string[]> }) {
   const route = await writer.getJokeSource(sourceId(adapter));
   if (!route || route.adapterKey !== adapter || route.adapterVersion !== JOKE_ADAPTER_VERSION) throw new Error("Joke route is disabled or unavailable");
-  const safeFetch = createSafeFetch({
-    clock,
-    journal: {
-      read: origin => writer.getIngestionOrigin(origin),
-      start: (origin, delay) => writer.beginIngestionRequest(fence, origin, delay,
-        { sourceId: route.id, revision: route.revision, jokeSource: true }),
-      finish: (origin, retryAt) => writer.finishIngestionRequest(fence, origin, retryAt),
-      readRobots: origin => writer.getIngestionRobots(origin, clock?.now() ?? Date.now()),
-      cacheRobots: (origin, text) => writer.cacheIngestionRobots(fence, origin, text),
-    },
-  });
-  const capture = await safeFetch(url, "article", {
-    paths: route.hostPaths, minimumDelayMs: route.minimumDelayMs, robotsException: route.robotsException,
-    allows: candidate => acceptsJokePage(adapter, candidate),
-  });
-  const inputs = pageObservations({ adapter, url: capture.url.href, body: capture.body }, "live", route.revision);
-  return writer.ingestJokePage(fence, inputs, "live");
+  const page = httpsUrl(url);
+  const scope = { paths: route.hostPaths, minimumDelayMs: route.minimumDelayMs, robotsException: route.robotsException,
+    allows: (candidate: URL) => acceptsJokePage(adapter, candidate) };
+  if (!permitted(page, scope) || !scope.allows(page)) throw new FetchError("route-denied");
+  const requestId = randomUUID();
+  const busy = await writer.acquireJokeFetch(fence, page.origin, requestId);
+  if (busy) throw new FetchError(busy.reason, busy.retryAt);
+
+  try {
+    const safeFetch = createSafeFetch({
+      ...transport, clock, backoffHttpFailures: true,
+      journal: {
+        read: origin => writer.getIngestionOrigin(origin),
+        start: (origin, delay) => writer.beginIngestionRequest(fence, origin, delay,
+          { sourceId: route.id, revision: route.revision, jokeAdmissionId: requestId }),
+        finish: (origin, retryAt) => writer.finishIngestionRequest(fence, origin, retryAt),
+        readRobots: writer.getLatestIngestionRobots,
+        cacheRobots: (origin, text) => writer.cacheIngestionRobots(fence, origin, text),
+      },
+    });
+    const capture = await safeFetch(page.href, "article", scope);
+    const inputs = pageObservations({ adapter, url: capture.url.href, body: capture.body }, "live", route.revision);
+    return await writer.ingestJokePage(fence, inputs, "live");
+  } finally {
+    // If the worker lost its fence, expiry leaves a bounded recovery path.
+    await writer.releaseJokeFetch(fence, page.origin, requestId).catch(() => undefined);
+  }
 }

@@ -82,7 +82,9 @@ export function createReader(target: DatabaseTarget) {
         integer(bucket, "bucket");
         const row = revision === undefined
           ? await first(tx, "SELECT * FROM public_joke_pool_state WHERE activation_bucket<=? ORDER BY activation_bucket DESC LIMIT 1", [bucket])
-          : await first(tx, "SELECT * FROM public_joke_pool_state WHERE activation_bucket<=? AND revision=?", [bucket, integer(revision, "pool revision", 1)]);
+          : await first(tx, `SELECT * FROM public_joke_pool_state WHERE activation_bucket<=? AND revision=?
+            AND activation_bucket=(SELECT MAX(activation_bucket) FROM public_joke_pool_state WHERE activation_bucket<=?)`,
+          [bucket, integer(revision, "pool revision", 1), bucket]);
         if (!row) return null;
         const activeRevision = num(row, "revision");
         const members = await tx.query(`SELECT joke_id,text,label,attribution_url FROM public_joke_pool
@@ -107,7 +109,9 @@ export function createReader(target: DatabaseTarget) {
           WHERE p.activation_bucket<=? ORDER BY p.activation_bucket DESC LIMIT 1`, [bucket])
         : await first(tx, `SELECT p.revision,p.activation_bucket,s.prefix_length,s.cycle_length
           FROM public_joke_pool_state p JOIN public_joke_sequence s USING(revision)
-          WHERE p.revision=? AND p.activation_bucket<=?`, [integer(revision, "joke pool revision", 1), bucket]);
+          WHERE p.revision=? AND p.activation_bucket<=?
+          AND p.activation_bucket=(SELECT MAX(activation_bucket) FROM public_joke_pool_state WHERE activation_bucket<=?)`,
+          [integer(revision, "joke pool revision", 1), bucket, bucket]);
       if (!pool) {
         if (revision !== undefined) throw new DbError("Pinned joke revision is unavailable", 409);
         return empty();

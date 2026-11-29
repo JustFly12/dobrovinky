@@ -21,8 +21,8 @@ describe("database migrations", () => {
     const filename = tempDatabase();
     const migrator = createMigrator({ kind: "local", filename });
     try {
-      expect(await migrator.migrate()).toEqual({ from: 0, to: 5, applied: [1, 2, 3, 4, 5] });
-      expect(await migrator.migrate()).toEqual({ from: 5, to: 5, applied: [] });
+      expect(await migrator.migrate()).toEqual({ from: 0, to: 6, applied: [1, 2, 3, 4, 5, 6] });
+      expect(await migrator.migrate()).toEqual({ from: 6, to: 6, applied: [] });
     } finally {
       migrator.close();
     }
@@ -49,7 +49,7 @@ describe("database migrations", () => {
       } finally {
         db.close();
       }
-      expect(await migrator.migrate()).toEqual({ from: 1, to: 5, applied: [2, 3, 4, 5] });
+      expect(await migrator.migrate()).toEqual({ from: 1, to: 6, applied: [2, 3, 4, 5, 6] });
       const upgraded = new DatabaseSync(filename);
       try {
         expect(upgraded.prepare("SELECT name FROM publisher").get()?.name).toBe("Public name");
@@ -82,7 +82,7 @@ describe("database migrations", () => {
         );
         old.exec("UPDATE public_state SET last_release_seq=1; UPDATE site_state SET last_release_seq=1");
       } finally { old.close(); }
-      expect(await migrator.migrate()).toEqual({ from: 2, to: 5, applied: [3, 4, 5] });
+      expect(await migrator.migrate()).toEqual({ from: 2, to: 6, applied: [3, 4, 5, 6] });
       const reader = createReader(target);
       const db = new DatabaseSync(target.filename, { readOnly: true });
       try {

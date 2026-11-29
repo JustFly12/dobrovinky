@@ -390,12 +390,36 @@ export async function cacheIngestionRobots(tx: Session, now: number, origin: str
     [text, now + 86_400_000, validateOrigin(origin)]);
 }
 
+// One admission covers the bounded robots and redirect chain of a single top-up.
+export const JOKE_FETCH_ADMISSION_MS = 300_000;
+
+export async function acquireJokeFetch(tx: Session, now: number, origin: string, requestId: string) {
+  validateOrigin(origin);
+  nonempty(requestId, "joke fetch request ID");
+  const active = await tx.query("SELECT origin,expires_at FROM joke_fetch_admission WHERE expires_at>? ORDER BY expires_at", [now]);
+  const existing = active.find(row => row.origin === origin);
+  if (existing) return { reason: "origin-busy", retryAt: num(existing, "expires_at") };
+  if (active.length >= 2) return { reason: "gateway-busy", retryAt: num(active[0], "expires_at") };
+  await tx.run("DELETE FROM joke_fetch_admission WHERE expires_at<=?", [now]);
+  await tx.run("INSERT INTO joke_fetch_admission VALUES (?,?,?)",
+    [origin, requestId, integer(now + JOKE_FETCH_ADMISSION_MS, "joke fetch expiry")]);
+  return null;
+}
+
+export async function releaseJokeFetch(tx: Session, origin: string, requestId: string) {
+  await tx.run("DELETE FROM joke_fetch_admission WHERE origin=? AND request_id=?", [validateOrigin(origin), requestId]);
+}
+
 export async function beginIngestionRequest(tx: Session, now: number, origin: string, delayMs: number,
-  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true; jokeSource?: true }) {
+  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; indexedMedia?: true; jokeAdmissionId?: string }) {
   if (authority) {
-    const source = authority.jokeSource ? await getJokeSource(tx, authority.sourceId, true) :
+    const source = authority.jokeAdmissionId ? await getJokeSource(tx, authority.sourceId, true) :
       await (authority.indexedMedia ? getEnabledMediaSource : getEnabledDiscoverySource)(tx, authority.sourceId);
     if (!source || source.revision !== authority.revision) throw new DbError("Stale request source policy");
+    if (authority.jokeAdmissionId && !await first(tx, `SELECT 1 FROM joke_fetch_admission
+      WHERE origin=? AND request_id=? AND expires_at>=?`, [origin, authority.jokeAdmissionId, now + 12_000])) {
+      throw new DbError("Joke fetch admission expired or replaced");
+    }
     if (authority.publisherId && !await isEnabledPublisher(tx, authority.publisherId)) throw new DbError("Request publisher is disabled");
     if (authority.item) {
       const row = await itemRow(tx, authority.item.id);

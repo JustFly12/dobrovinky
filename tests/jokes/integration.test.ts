@@ -16,7 +16,7 @@ describe("source HTML collection", () => {
       Buffer.from('</div><div class="vt">Ukazka <a href="/detail">vice</a></div>'),
     ]);
     expect(extractJokePage("yin", "https://vtipy.yin.cz/pro-deti/", bytes)).toMatchObject([
-      { text: "Přišel tady.\nDalší", externalId: null, ordinal: 1, attributionUrl: "https://vtipy.yin.cz/pro-deti/" },
+      { text: "Přišel tady.\nDalší", externalId: null, ordinal: 1, attributionUrl: "https://vtipy.yin.cz/pro-deti/" },
     ]);
   });
 
@@ -30,6 +30,22 @@ describe("source HTML collection", () => {
   it("omits Alík cards that depend on nested script or style", () => {
     const html = '<div class="vtip" data-link="/v/1"><div class="vtip-text">Incomplete <script>requireReplacement()</script></div></div>';
     expect(extractJokePage("alik", "https://www.alik.cz/v/kratke", Buffer.from(html))).toEqual([]);
+  });
+
+  it("retains non-breaking spaces and holds unfamiliar nested block layouts", () => {
+    const page = "https://www.alik.cz/v/kratke";
+    const card = (body: string) => Buffer.from(`<div class="vtip" data-link="/v/8"><div class="vtip-text">${body}</div></div>`);
+    expect(extractJokePage("alik", page, card("A&nbsp;B"))).toMatchObject([{ text: "A B" }]);
+    expect(extractJokePage("alik", page, card("První<div>Druhý</div><div>Třetí</div>"))).toEqual([]);
+  });
+
+  it("holds ČSVD wrappers when text is outside the supported body or hidden", () => {
+    const url = "https://csvd.cz/vtip/fixture/";
+    for (const html of [
+      '<div class="tts_content_wrapper_1"><div>První</div><p>Druhý!</p></div>',
+      '<div class="tts_content_wrapper_1" hidden><p>A B.</p></div>',
+      '<div hidden><div class="tts_content_wrapper_1"><p>A B.</p></div></div>',
+    ]) expect(extractJokePage("csvd", url, Buffer.from(html))).toEqual([]);
   });
 
   it("extracts the ČSVD body only, retaining paragraphs and explicit breaks", () => {

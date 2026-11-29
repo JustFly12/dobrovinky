@@ -3,10 +3,10 @@ import { areNearJokes, FIT_RULES_VERSION, identifyJoke, sha256 } from "../jokes/
 import { compileRotation, createChangedRotation, createRotation, JOKE_BUCKET_MS, JOKE_ROTATION_VERSION, sequenceIndex } from "../jokes/rotation";
 import type { Session } from "./connection";
 import { recordReview } from "./discovery";
-import { array, checkDigest, DbError, emitChange, first, https, integer, nonempty, num, optionalStr, required, str } from "./store";
+import { array, checkDigest, DbError, emitChange, expectChange, first, https, integer, nonempty, num, optionalStr, required, str } from "./store";
 import type { BuildJokePoolInput, JokeInput, JokePoolInput, ObservedJokeInput, ReviewInput } from "./types";
 
-export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached = false) {
+export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached = false, explicitFitFailure = false) {
   const source = await first(tx, "SELECT enabled,config_revision FROM source WHERE id=? AND kind='joke'", [input.sourceId]);
   const allowed = cached
     ? !await first(tx, "SELECT 1 FROM admin_action WHERE target_kind='source' AND target_id=? LIMIT 1", [input.sourceId])
@@ -21,7 +21,8 @@ export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached =
   const provenance = nonempty(input.provenance, "joke provenance", 4096);
   const provenanceDigest = sha256(provenance);
   const identity = identifyJoke(raw);
-  const { digest, canonicalDigest, signature, fit } = identity;
+  const { digest, canonicalDigest, signature } = identity;
+  const fit = explicitFitFailure && identity.fit.fits ? { fits: false, reason: "legacy-fit-fail" } : identity.fit;
   const seen = await first(tx, "SELECT joke_id,disposition,fit_reason FROM joke_observation WHERE source_id=? AND item_key=? AND digest=? AND provenance_digest=?",
     [input.sourceId, key, digest, provenanceDigest]);
   if (seen) return { id: str(seen, "joke_id"), created: false, disposition: str(seen, "disposition"), fitReason: str(seen, "fit_reason") };
@@ -63,7 +64,7 @@ export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached =
 export async function putJoke(tx: Session, input: JokeInput) {
   if (input.fit === "pass" && !validateJokeFit(input.text).fits) throw new DbError("Joke failed deterministic fit");
   if (sha256(input.text) !== checkDigest(input.digest)) throw new DbError("Joke digest mismatch");
-  const { id, created } = await ingestJoke(tx, input);
+  const { id, created } = await ingestJoke(tx, input, false, input.fit === "fail");
   return { id, created };
 }
 
@@ -195,7 +196,9 @@ async function buildPool(tx: Session, now: number, input: BuildJokePoolInput, le
     throw new DbError("Pool activation must advance");
   }
   integer(bucket, "joke activation bucket", nextBoundary);
-  const revision = integer((previous ? num(previous, "revision") : 0) + 1, "joke pool revision", 1);
+  const archived = await first(tx, "SELECT revision FROM joke_plan_archive ORDER BY revision DESC LIMIT 1");
+  const revision = integer(Math.max(previous ? num(previous, "revision") : 0, archived ? num(archived, "revision") : 0) + 1,
+    "joke pool revision", 1);
   const rows = await tx.query(`SELECT j.text
     FROM json_each(?) requested JOIN joke j ON j.id=requested.value JOIN source s ON s.id=j.source_id
     WHERE j.state='approved' AND j.fit='pass' AND s.enabled=1 ORDER BY CAST(requested.key AS INTEGER)`, [JSON.stringify(ids)]);
@@ -234,18 +237,50 @@ export async function createJokePool(tx: Session, now: number, input: JokePoolIn
   return { revision: result.revision, activationBucket: result.activationBucket };
 }
 
+async function archiveFuturePool(tx: Session, revision: number, now: number) {
+  await expectChange(tx, `INSERT INTO joke_plan_archive
+    SELECT p.revision,p.activation_bucket,p.algorithm_version,p.checkpoint,s.seed,s.checkpoint,
+      (SELECT json_group_array(json_object('id',joke_id,'ordinal',ordinal)) FROM (
+        SELECT joke_id,ordinal FROM joke_member WHERE revision=p.revision ORDER BY ordinal
+      )), ?
+    FROM joke_pool p JOIN joke_sequence s USING(revision) WHERE p.revision=?`, [now, revision]);
+  await tx.run("DELETE FROM public_joke_bucket WHERE revision=?", [revision]);
+  await tx.run("DELETE FROM public_joke_sequence WHERE revision=?", [revision]);
+  await tx.run("DELETE FROM public_joke_pool WHERE revision=?", [revision]);
+  await tx.run("DELETE FROM public_joke_pool_state WHERE revision=?", [revision]);
+  await tx.run("DELETE FROM joke_sequence WHERE revision=?", [revision]);
+  await tx.run("DELETE FROM joke_member WHERE revision=?", [revision]);
+  await tx.run("DELETE FROM joke_pool WHERE revision=?", [revision]);
+}
+
 export async function sourceOffJokes(tx: Session, now: number, sourceId: string) {
-  const removed = await tx.run("DELETE FROM public_joke_pool WHERE joke_id IN (SELECT id FROM joke WHERE source_id=?)", [sourceId]);
+  const currentBucket = Math.floor(now / JOKE_BUCKET_MS);
+  const affected = await first(tx, `SELECT 1 FROM public_joke_pool m JOIN public_joke_pool_state p USING(revision)
+    JOIN joke j ON j.id=m.joke_id WHERE j.source_id=? AND (p.activation_bucket>? OR p.activation_bucket=(
+      SELECT MAX(activation_bucket) FROM public_joke_pool_state WHERE activation_bucket<=?
+    )) LIMIT 1`, [sourceId, currentBucket, currentBucket]);
+  await tx.run("DELETE FROM public_joke_pool WHERE joke_id IN (SELECT id FROM joke WHERE source_id=?)", [sourceId]);
   await tx.run("UPDATE joke SET state='withdrawn',reason='source-off' WHERE source_id=? AND state<>'withdrawn'", [sourceId]);
-  if (!removed) return;
-  const previous = required(await first(tx, `SELECT p.revision,p.activation_bucket,s.seed FROM joke_pool p
-    JOIN joke_sequence s USING(revision) ORDER BY p.revision DESC LIMIT 1`), "Missing prior joke revision");
-  const members = await tx.query("SELECT joke_id FROM public_joke_pool WHERE revision=? ORDER BY ordinal", [num(previous, "revision")]);
-  if (members.length === (await tx.query("SELECT joke_id FROM joke_member WHERE revision=?", [num(previous, "revision")])).length) return;
-  const activationBucket = Math.max(Math.floor(now / JOKE_BUCKET_MS), num(previous, "activation_bucket")) + 1;
-  // Visibility still changes even if there is no representable boundary left.
-  if (activationBucket > Math.floor(Number.MAX_SAFE_INTEGER / JOKE_BUCKET_MS)) return;
-  await buildPool(tx, now, {
-    seed: str(previous, "seed"), jokeIds: members.map(row => str(row, "joke_id")), activationBucket,
-  });
+  if (!affected) return;
+
+  const boundary = currentBucket + 1;
+  if (boundary > Math.floor(Number.MAX_SAFE_INTEGER / JOKE_BUCKET_MS)) return;
+  const scheduled = await tx.query(`SELECT p.revision,p.activation_bucket,s.seed FROM joke_pool p
+    JOIN joke_sequence s USING(revision) WHERE p.activation_bucket>=? ORDER BY p.activation_bucket`, [boundary]);
+  const immediate = await first(tx, `SELECT p.revision,p.activation_bucket,s.seed FROM joke_pool p
+    JOIN joke_sequence s USING(revision) WHERE p.activation_bucket=? OR p.activation_bucket=(
+      SELECT MAX(activation_bucket) FROM joke_pool WHERE activation_bucket<=?
+    ) ORDER BY p.activation_bucket DESC LIMIT 1`, [boundary, currentBucket]);
+  const plans = immediate && num(immediate, "activation_bucket") < boundary ? [immediate, ...scheduled] : scheduled;
+  const replacements = [];
+  for (const plan of plans) {
+    const revision = num(plan, "revision");
+    const members = await tx.query("SELECT joke_id FROM public_joke_pool WHERE revision=? ORDER BY ordinal", [revision]);
+    replacements.push({ seed: str(plan, "seed"), jokeIds: members.map(row => str(row, "joke_id")),
+      activationBucket: Math.max(boundary, num(plan, "activation_bucket")) });
+  }
+  // No future revision has been active. Archive its exact plan before rebuilding
+  // against the corrected timeline so historical checkpoints remain immutable.
+  for (const plan of scheduled) await archiveFuturePool(tx, num(plan, "revision"), now);
+  for (const plan of replacements) await buildPool(tx, now, plan);
 }

@@ -48,7 +48,7 @@ async function fixture() {
   const reader = createReader(db);
   const fence = (await writer.claim({ job: "synthetic-jokes", owner: "offline-test", dueAt: now, ttlMs: 86_400_000 }))!;
   const approve = (input: ObservedJokeInput) => writer.reviewJoke(fence, input.id, sha256(input.text), review(input.id));
-  return { db, writer, reader, fence, approve, at: (value: number) => { now = value * JOKE_BUCKET_MS; },
+  return { db, writer, reader, fence, approve, at: (value: number) => { now = Math.round(value * JOKE_BUCKET_MS); }, clock,
     close: () => { reader.close(); writer.close(); } };
 }
 
@@ -71,7 +71,7 @@ it("imports cached observations while routes stay disabled and editorial approva
       const record = offline.prepare("SELECT text,provenance FROM joke_observation").get();
       expect(record?.text).toBe("Zaznam jedna.");
       expect(JSON.parse(String(record?.provenance))).toEqual({
-        adapter: "joke-html-v1", mode: "cached", pageUrl: page.url, listingUrl: null, externalId: null,
+        adapter: "joke-html-v2", mode: "cached", pageUrl: page.url, listingUrl: null, externalId: null,
         ordinal: 1, captureDigest: sha256(page.body),
       });
     } finally { offline.close(); }
@@ -85,7 +85,7 @@ it("keeps an enabled joke route out of the news ingestion tick and preserves its
   try {
     await seedJokeSources(f.writer);
     const route = jokeSources.find(config => config.id === "jokes-yin")!;
-    await f.writer.putSource({ ...route, revision: 2, enabled: true });
+    await f.writer.putSource({ ...route, revision: route.revision + 1, enabled: true });
     expect(await f.writer.getJokeSource(route.id)).toMatchObject({ enabled: true, kind: "joke" });
     const before = await f.writer.getPollState(route.id);
     let dispatches = 0;
@@ -96,6 +96,96 @@ it("keeps an enabled joke route out of the news ingestion tick and preserves its
     expect(dispatches).toBe(0);
     expect(await f.writer.getPollState(route.id)).toEqual(before);
   } finally { f.close(); }
+});
+
+const yinUrl = "https://vtipy.yin.cz/pro-deti/";
+const yinOrigin = new URL(yinUrl).origin;
+async function enableYin(f: Awaited<ReturnType<typeof fixture>>) {
+  await seedJokeSources(f.writer);
+  const route = jokeSources.find(config => config.id === "jokes-yin")!;
+  await f.writer.putSource({ ...route, enabled: true, revision: route.revision + 1 });
+  await f.writer.beginIngestionRequest(f.fence, yinOrigin, 3000);
+  await f.writer.cacheIngestionRobots(f.fence, yinOrigin, "User-agent: *\nAllow: /");
+}
+const mockDns = async () => ["8.8.8.8"];
+async function* emptyBody() { /* HTTP failures and terminal fixture responses have no body. */ }
+
+it("admits at most one concurrent joke top-up per origin across writer handles", async () => {
+  const f = await fixture();
+  let unlock!: () => void;
+  const blocked = new Promise<void>(resolve => { unlock = resolve; });
+  let notifyStarted!: () => void;
+  const started = new Promise<void>(resolve => { notifyStarted = resolve; });
+  const other = createWriter(f.db, { clock: f.clock });
+  let first: Promise<unknown> | undefined;
+  try {
+    await enableYin(f);
+    f.at(bucket + 0.01);
+    let dispatches = 0;
+    const transport = {
+      resolve: mockDns,
+      dispatch: async () => {
+        if (++dispatches === 1) { notifyStarted(); await blocked; }
+        return { status: 200, headers: { "content-type": "text/html" }, body: emptyBody() };
+      },
+    };
+    const clock = { now: f.clock, sleep: async () => { throw new Error("Unexpected pacing wait"); } };
+    first = collectJokePage(f.writer, f.fence, "yin", yinUrl, clock, transport);
+    await started;
+    f.at(bucket + 0.02);
+    const overlap = collectJokePage(other, f.fence, "yin", yinUrl, clock, transport);
+    await expect(overlap).rejects.toMatchObject({ reason: "origin-busy" });
+    expect(dispatches).toBe(1);
+  } finally { unlock(); await first; other.close(); f.close(); }
+});
+
+it("caps concurrent top-up admissions globally and replaces expired admissions without stale authority", async () => {
+  const f = await fixture();
+  try {
+    await enableYin(f);
+    const other = createWriter(f.db, { clock: f.clock });
+    try {
+      const short = (await f.writer.claim({ job: "short-top-up", owner: "fixture", dueAt: f.clock(), ttlMs: 1000 }))!;
+      expect(await f.writer.acquireJokeFetch(short, yinOrigin, "abandoned-yin")).toBeNull();
+      expect(await other.acquireJokeFetch(f.fence, "https://www.alik.cz", "other-origin")).toBeNull();
+      expect(await other.acquireJokeFetch(f.fence, "https://csvd.cz", "third-origin")).toMatchObject({ reason: "gateway-busy" });
+      f.at(bucket + 0.02);
+      await expect(f.writer.acquireJokeFetch(short, "https://bestvtip.cz", "stale")).rejects.toThrow(/fence/i);
+      f.at(bucket + 0.5);
+      expect(await other.acquireJokeFetch(f.fence, yinOrigin, "replacement-yin")).toBeNull();
+      await f.writer.releaseJokeFetch(f.fence, yinOrigin, "abandoned-yin");
+      const request = { sourceId: "jokes-yin", revision: 3, jokeAdmissionId: "abandoned-yin" };
+      await expect(f.writer.beginIngestionRequest(f.fence, yinOrigin, 3000, request)).rejects.toThrow(/admission/);
+      expect(await other.beginIngestionRequest(f.fence, yinOrigin, 3000,
+        { ...request, jokeAdmissionId: "replacement-yin" })).toBeNull();
+      await other.releaseJokeFetch(f.fence, yinOrigin, "replacement-yin");
+    } finally { other.close(); }
+  } finally { f.close(); }
+});
+
+it("persists backoff for ordinary HTTP failure across top-up writer restart", async () => {
+  const f = await fixture();
+  const restarted = createWriter(f.db, { clock: f.clock });
+  try {
+    await enableYin(f);
+    f.at(bucket + 0.01);
+    let dispatches = 0;
+    const transport = {
+      resolve: mockDns,
+      dispatch: async () => {
+        dispatches++;
+        return { status: 500, headers: { "retry-after": "1200" }, body: emptyBody() };
+      },
+    };
+    const clock = { now: f.clock, sleep: async () => { throw new Error("Unexpected pacing wait"); } };
+    await expect(collectJokePage(f.writer, f.fence, "yin", yinUrl, clock, transport)).rejects.toMatchObject({ reason: "http-500" });
+    const retryAt = f.clock() + 1_200_000;
+    expect(await restarted.getIngestionOrigin(yinOrigin)).toMatchObject({ retryAt, failures: 1 });
+    f.at(bucket + 0.02);
+    await expect(collectJokePage(restarted, f.fence, "yin", yinUrl, clock, transport))
+      .rejects.toMatchObject({ reason: "origin-backoff", retryAt });
+    expect(dispatches).toBe(1);
+  } finally { restarted.close(); f.close(); }
 });
 
 it("deduplicates exact, canonical and very near observations while retaining evidence and fit/approval separation", async () => {
@@ -147,7 +237,7 @@ it("serves a week of 300 synthetic opaque IDs without repeats before a full trav
     const ids = inputs.map(input => input.id);
     await f.writer.buildJokePool(f.fence, { activationBucket: bucket, seed: "week", jokeIds: ids });
     // Alter order and seed at the next boundary, forcing queue materialization while preserving all 300 IDs.
-    await f.writer.buildJokePool(f.fence, { activationBucket: bucket + 1, seed: "week-queue", jokeIds: [...ids].reverse() });
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket + 1008, seed: "week-queue", jokeIds: [...ids].reverse() });
     const monitor = new DatabaseSync(f.db.filename, { readOnly: true });
     try {
       const initialDataVersion = monitor.prepare("PRAGMA data_version").get();
@@ -155,9 +245,8 @@ it("serves a week of 300 synthetic opaque IDs without repeats before a full trav
       let previous: string[] = [];
       for (const revision of [1, 2]) {
         const first = new Map<string, number>();
-        previous = [];
         for (let delta = 0; delta < 1008; delta++) {
-          const { jokes } = await f.reader.jokesForPage(bucket + revision - 1 + delta, revision, [0, 1], state);
+          const { jokes } = await f.reader.jokesForPage(bucket + (revision - 1) * 1008 + delta, revision, [0, 1], state);
           const current = jokes.map(joke => joke!.id);
           expect(new Set(current).size).toBe(2);
           expect(current.some(id => previous.includes(id))).toBe(false);
@@ -212,7 +301,84 @@ it("pins absence and old buckets, carries earlier membership history, and suppre
   } finally { f.close(); }
 });
 
-it("upgrades real v4 legacy joke rows, retaining private membership and failing closed on withdrawn rows", async () => {
+it("rejects a revision pin outside its active interval but honors the same revision at its original bucket", async () => {
+  const f = await fixture();
+  try {
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket, seed: "first", jokeIds: [] });
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket + 10, seed: "second", jokeIds: [] });
+    expect(await f.reader.jokesForPage(bucket + 9, 1, [0])).toMatchObject({ revision: 1, jokes: [null] });
+    expect(await f.reader.jokesForPage(bucket + 10, undefined, [0])).toMatchObject({ revision: 2, jokes: [null] });
+    await expect(f.reader.jokesForPage(bucket + 10, 1, [0])).rejects.toMatchObject({ status: 409 });
+    await expect(f.reader.jokesForPage(bucket + 9, 2, [0])).rejects.toMatchObject({ status: 409 });
+  } finally { f.close(); }
+});
+
+it("rebuilds at the immediate boundary after source-off and rechecks later planned membership transitions", async () => {
+  const f = await fixture();
+  try {
+    await f.writer.putSource(source("synthetic"));
+    await f.writer.putSource(source("removed"));
+    const inputs = [observation("a", undefined, "removed"), ...["b", "c", "d", "e"].map(id => observation(id))];
+    for (const item of inputs) { await f.writer.ingestJoke(f.fence, item); await f.approve(item); }
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket, seed: "current", jokeIds: ["a", "b", "c", "d"] });
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket + 10, seed: "future", jokeIds: ["d", "a", "e", "c"] });
+    const state = await f.reader.getState();
+    await f.writer.withdraw(f.fence, { requestId: "off-before-plan", actor: "offline", targetKind: "source", targetId: "removed", reason: "test" });
+    await expect(f.reader.jokesForPage(bucket, 1, [0], state)).rejects.toMatchObject({ status: 409 });
+    expect(await f.reader.getJokePool(bucket + 1)).toMatchObject({ activationBucket: bucket + 1, members: [{ id: "b" }, { id: "c" }, { id: "d" }] });
+    expect(await f.reader.getJokePool(bucket + 10)).toMatchObject({ activationBucket: bucket + 10, members: [{ id: "d" }, { id: "e" }, { id: "c" }] });
+    await expect(f.reader.jokesForPage(bucket + 10, 2, [0, 1])).rejects.toMatchObject({ status: 409 });
+    let prev: string[] = [];
+    for (let at = bucket; at < bucket + 20; at++) {
+      const page = await f.reader.jokesForPage(at, undefined, [0, 1]);
+      const current = page.jokes.flatMap(joke => joke ? [joke.id] : []);
+      expect(current).not.toContain("a");
+      expect(current.some(id => prev.includes(id))).toBe(false);
+      prev = current;
+    }
+  } finally { f.close(); }
+});
+
+it("preserves a next-boundary plan's surviving membership and archives its original checkpoint", async () => {
+  const f = await fixture();
+  try {
+    await f.writer.putSource(source("synthetic"));
+    await f.writer.putSource(source("removed"));
+    const inputs = [observation("a", undefined, "removed"), ...["b", "c", "d"].map(id => observation(id))];
+    for (const item of inputs) { await f.writer.ingestJoke(f.fence, item); await f.approve(item); }
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket, seed: "active-seed", jokeIds: ["a", "b", "c"] });
+    await f.writer.buildJokePool(f.fence, { activationBucket: bucket + 1, seed: "future-seed", jokeIds: ["a", "d"] });
+    const inspect = new DatabaseSync(f.db.filename, { readOnly: true });
+    try {
+      const privatePlan = inspect.prepare("SELECT * FROM joke_sequence WHERE revision=?");
+      const active = privatePlan.get(1);
+      const pending = privatePlan.get(2);
+      await f.writer.withdraw(f.fence, { requestId: "off-at-plan", actor: "offline", targetKind: "source", targetId: "removed", reason: "test" });
+      expect(await f.reader.getJokePool(bucket)).toMatchObject({ revision: 1, members: [{ id: "b" }, { id: "c" }] });
+      expect(await f.reader.getJokePool(bucket + 1)).toMatchObject({ revision: 3, members: [{ id: "d" }] });
+      expect(privatePlan.get(1)).toEqual(active);
+      expect(inspect.prepare("SELECT revision,seed,checkpoint,membership FROM joke_plan_archive").get()).toMatchObject({
+        ...pending, membership: JSON.stringify([{ id: "a", ordinal: 0 }, { id: "d", ordinal: 1 }]),
+      });
+      expect(privatePlan.get(3)?.seed).toBe("future-seed");
+      expect(inspect.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+    } finally { inspect.close(); }
+  } finally { f.close(); }
+});
+
+it("keeps an explicit legacy fit failure private even when the current validator accepts the text", async () => {
+  const f = await fixture();
+  try {
+    await f.writer.putSource(source("synthetic"));
+    const input = observation("legacy", "Záznam z rozhraní.");
+    await f.writer.putJoke(f.fence, { ...input, digest: sha256(input.text), canonicalDigest: sha256("legacy"),
+      similaritySignature: "legacy", fitRulesVersion: "1", fit: "fail" });
+    await expect(f.approve(input)).rejects.toThrow(/incomplete/);
+    expect(await f.writer.listApprovedJokes()).toEqual([]);
+  } finally { f.close(); }
+});
+
+it("upgrades real v4 rows through a reopened v5 file and preserves private membership", async () => {
   const db = target();
   const clock = () => bucket * JOKE_BUCKET_MS;
   const migrator = createMigrator(db, clock);
@@ -237,7 +403,13 @@ it("upgrades real v4 legacy joke rows, retaining private membership and failing 
         INSERT INTO joke_member VALUES (1,'kept',4),(1,'gone',7);
         INSERT INTO public_joke_pool SELECT 1,m.ordinal,j.id,j.text,j.label,j.attribution_url FROM joke j JOIN joke_member m ON m.joke_id=j.id;
         UPDATE source SET enabled=0 WHERE id='removed';`);
-      expect(await migrator.migrate()).toEqual({ from: 4, to: 5, applied: [5] });
+      expect(await migrator.migrate(5)).toEqual({ from: 4, to: 5, applied: [5] });
+      const prepared = legacy.prepare("SELECT * FROM joke_sequence").all();
+      const reopened = createMigrator(db, clock);
+      try {
+        expect(await reopened.migrate()).toEqual({ from: 5, to: 6, applied: [6] });
+      } finally { reopened.close(); }
+      expect(legacy.prepare("SELECT * FROM joke_sequence").all()).toEqual(prepared);
       expect(legacy.prepare("SELECT joke_id FROM joke_member ORDER BY ordinal").all()).toEqual([{ joke_id: "kept" }, { joke_id: "gone" }]);
       expect(legacy.prepare("SELECT checkpoint FROM joke_pool").get()).toEqual({ checkpoint: '["legacy-private-checkpoint"]' });
       expect(legacy.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
