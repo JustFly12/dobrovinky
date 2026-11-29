@@ -1,5 +1,11 @@
 # Dobrovinky hub handoff
 
+## Active hub checkpoint · 2026-11-30
+
+The new hub resumed the original checkout at 9dcfb93. T-305 is independently accepted at 98f73eb, review ba35e29. The hub verified 197 unit tests and typecheck. Schema v8 and the feed/refresh interfaces are documented in [the T-305 report](docs/tasks/T-305-report.md). T-306 is underway on the five approved mobile widths. See [the ledger](LEDGER.md) before dispatching work. T-103 remains incomplete and G3/G4 remain pending.
+
+## Original hub transfer · 2026-11-29
+
 Checkpoint verified 2026-11-29 at 23:43 Europe/Prague. The owner authorized a fresh hub chat at this independently accepted checkpoint. All code workers completed and the shared index is free. The new hub takes over after creation; the previous hub stops repository changes and task dispatch. Verify current Git and process state before acting.
 
 ## Read first
