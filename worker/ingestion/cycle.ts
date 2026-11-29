@@ -1,0 +1,192 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import type { Fence, SourceItemState, StageCommitInput } from "../../lib/db/types";
+import { computeExtractionDigest, type PublicationWriter } from "../../lib/db/writer";
+import { extractArticle } from "../../lib/ingestion/article";
+import { classifyFailure, pollSource, scopeFor, sha256 } from "../../lib/ingestion/discovery";
+import { createSafeFetch, pollIntervalMs } from "../../lib/ingestion/fetch";
+import type { Dispatch, FetchClock } from "../../lib/ingestion/fetch";
+import { FetchError, permitted } from "../../lib/ingestion/network-policy";
+import { imageFetchScope, normalizeArticleUrl, pilots, sourcePilot, unavailableReddit } from "../../lib/ingestion/sources";
+
+const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
+const leaseMs = 60_000;
+type Source = NonNullable<Awaited<ReturnType<PublicationWriter["getEnabledDiscoverySource"]>>>;
+type Queued = Awaited<ReturnType<PublicationWriter["listStageItems"]>>[number];
+
+export async function seedSources(writer: PublicationWriter) {
+  for (const { source, publisher } of pilots) {
+    await writer.putPublisher(publisher);
+    await writer.putSource(source);
+  }
+  await writer.putSource(unavailableReddit);
+}
+
+export function createIngestion(options: {
+  writer: PublicationWriter;
+  clock?: FetchClock;
+  dispatch?: Dispatch;
+  resolve?: (hostname: string) => Promise<string[]>;
+  timeoutMs?: number;
+  owner?: string;
+}) {
+  const { writer, clock = clockDefault, owner = randomUUID(), dispatch, resolve, timeoutMs } = options;
+
+  async function article(
+    fence: Fence, item: Queued, source: Source, fetch: ReturnType<typeof createSafeFetch>,
+  ): Promise<"extracted" | "held" | "skipped"> {
+    const commit = (result: StageCommitInput["result"]) => writer.commitStage(fence, {
+      itemId: item.id, expectedStage: item.stage, expectedRevision: item.revision, inputDigest: item.inputDigest, result,
+    });
+    const pilot = sourcePilot(source);
+    const url = pilot && normalizeArticleUrl(item.canonicalUrl, pilot);
+    if (!pilot || !url || item.publisherId !== pilot.publisher.id || item.language !== source.language) {
+      await commit({ kind: "hold", reason: "article-route" });
+      return "held";
+    }
+    const preferred = await writer.preferredExtraction(item.clusterId);
+    if (preferred?.stage === "ready" && preferred.id !== item.id) {
+      await commit({ kind: "hold", reason: "cluster-already-selected" });
+      return "held";
+    }
+    if (preferred?.id !== item.id) return "skipped";
+    if ((await writer.getIngestionOrigin(url.origin)).retryAt > clock.now()) return "skipped";
+
+    const recover = async (prior: { id: string; status: string }) => {
+      if (prior.status === "reserved") {
+        try {
+          await writer.finishArticleFetch(fence, prior.id, { kind: "unknown", reason: "article-fetch-interrupted" });
+        } catch {
+          // The reservation belonged to an older item revision or adapter. Hold this input as well.
+          await commit({ kind: "hold", reason: "article-fetch-interrupted" });
+        }
+      } else {
+        await commit({ kind: "hold", reason: "article-fetch-consumed" });
+      }
+      return "held" as const;
+    };
+    const previous = await writer.getArticleFetchAttempt(item.id);
+    if (previous) return recover(previous);
+
+    let attemptId: string | undefined;
+    let response;
+    try {
+      response = await fetch(url.href, "article", { ...scopeFor(source), allows: candidate =>
+        normalizeArticleUrl(candidate.href, pilot)?.href === url.href,
+      }, undefined, async () => {
+        const reservation = await writer.reserveArticleFetch(fence, item, source.revision);
+        if (!reservation.created) throw new FetchError("article-fetch-consumed");
+        attemptId = reservation.id;
+      });
+    } catch (error) {
+      const reason = error instanceof FetchError ? error.reason : "article-fetch-error";
+      if (!attemptId) {
+        if (reason === "origin-backoff" || reason === "origin-delay") return "skipped";
+        if (reason === "article-fetch-consumed") {
+          const concurrent = await writer.getArticleFetchAttempt(item.id);
+          if (concurrent) return recover(concurrent);
+        }
+        await commit({ kind: "hold", reason });
+      } else {
+        await writer.finishArticleFetch(fence, attemptId, { kind: reason === "timeout" || reason === "transport" ? "unknown" : "failed", reason });
+      }
+      return "held";
+    }
+    if (!attemptId) throw new Error("Article dispatch missing a durable attempt");
+
+    const bodyDigest = sha256(response.body);
+    await writer.finishArticleFetch(fence, attemptId, { kind: "received", bodyDigest });
+    let result: ReturnType<typeof extractArticle>;
+    try { result = extractArticle(response.body, response.url, pilot, { publishedAt: item.publishedAt ?? undefined }); }
+    catch { result = { kind: "hold", reason: "article-extractor-error" }; }
+    if (result.kind === "hold") {
+      await commit({ kind: "hold", reason: result.reason });
+      return "held";
+    }
+    const imageScope = imageFetchScope(pilot, scopeFor(source));
+    const figures = result.original.figures.map(figure => {
+      if (!figure.url || permitted(new URL(figure.url), imageScope)) return figure;
+      return { ...figure, url: undefined };
+    }).filter(figure => figure.url || figure.caption);
+    const extraction = { ...result.original, figures, id: "extraction-" + attemptId, fetchAttemptId: attemptId,
+      adapterVersion: source.adapterVersion, bodyDigest, outcome: "clean" as const };
+    await commit({ kind: "extraction", extraction: { ...extraction, extractedDigest: computeExtractionDigest(extraction) } });
+    return "extracted";
+  }
+
+  return {
+    async tick() {
+      const now = clock.now();
+      const fence = await writer.claim({ job: "ingestion", owner, ttlMs: leaseMs,
+        dueAt: Math.floor(now / pollIntervalMs) * pollIntervalMs });
+      if (!fence) return { status: "coalesced" as const };
+
+      // The durable lease spans the complete tick. Operations are sequenced so every dispatch
+      // has the current source revision and, for articles, an accepted item revision.
+      let authority: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState } | undefined;
+      const fetch = createSafeFetch({
+        clock, dispatch, resolve, timeoutMs, journal: {
+          read: writer.getIngestionOrigin,
+          readRobots: writer.getIngestionRobots,
+          cacheRobots: (origin, text) => writer.cacheIngestionRobots(fence, origin, text),
+          start: async (origin, delay) => {
+            const current = authority;
+            if (!current) throw new Error("No ingestion request authority");
+            await writer.heartbeat(fence, leaseMs);
+            return writer.beginIngestionRequest(fence, origin, delay, current);
+          },
+          finish: (origin, retryAt) => writer.finishIngestionRequest(fence, origin, retryAt),
+        },
+      });
+
+      const counts = { polled: 0, pollFailures: 0, extracted: 0, held: 0, itemErrors: 0 };
+      try {
+        for (const source of await writer.listDueSources(now)) {
+          await writer.heartbeat(fence, leaseMs);
+          const publisherId = sourcePilot(source)?.publisher.id;
+          if (publisherId && !await writer.isEnabledPublisher(publisherId)) continue;
+          authority = { sourceId: source.id, revision: source.revision, publisherId };
+          const check = { sourceId: source.id, expectedWatermark: source.poll.watermark, expectedSourceRevision: source.revision };
+          try {
+            const at = clock.now();
+            const result = await pollSource(source, fetch, await writer.findRecentClusters(at, 1000), at);
+            await writer.commitPoll(fence, { ...check, nextDueAt: clock.now() + source.periodMs, result });
+            counts.polled++;
+          } catch (error) {
+            const failure = classifyFailure(error, clock.now(), source.poll.failures);
+            try {
+              await writer.commitPoll(fence, { ...check, nextDueAt: failure.nextDueAt, result: { kind: "failure", reason: failure.reason } });
+            } catch {
+              // A config/withdrawal race cannot persist an old poll result. Expired authority
+              // must terminate the cycle rather than attempting more sources.
+              await writer.heartbeat(fence, leaseMs);
+            }
+            counts.pollFailures++;
+          }
+        }
+        for (const item of await writer.listStageItems("summary-passed", clock.now(), 500)) {
+          if (counts.extracted + counts.held + counts.itemErrors >= 40) break;
+          await writer.heartbeat(fence, leaseMs);
+          const source = await writer.getEnabledDiscoverySource(item.sourceId);
+          if (!source) continue;
+          authority = { sourceId: source.id, revision: source.revision, item };
+          try {
+            const outcome = await article(fence, item, source, fetch);
+            if (outcome !== "skipped") counts[outcome]++;
+          } catch {
+            await writer.heartbeat(fence, leaseMs);
+            counts.itemErrors++;
+          }
+        }
+        const failure = counts.pollFailures + counts.itemErrors;
+        await writer.finishClaim(fence, failure ? "failure" : "success", counts.polled + counts.extracted + counts.held,
+          failure ? "ingestion-work-failed" : undefined);
+        return { status: "ran" as const, ...counts };
+      } catch (error) {
+        try { await writer.finishClaim(fence, "failure", 0, "ingestion-cycle-failed"); }
+        catch { /* Expiry or a replacement fence invalidates completion authority. */ }
+        throw error;
+      }
+    },
+  };
+}

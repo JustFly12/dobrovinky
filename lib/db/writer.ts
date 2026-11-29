@@ -33,6 +33,17 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
   return {
     putPublisher: (input: PublisherInput) => db.write(tx => discovery.putPublisher(tx, input)),
     putSource: (input: SourceInput) => db.write(tx => discovery.putSource(tx, input)),
+    isEnabledPublisher: (publisherId: string) => db.read(tx => discovery.isEnabledPublisher(tx, publisherId)),
+    getEnabledDiscoverySource: (sourceId: string) => db.read(tx => discovery.getEnabledDiscoverySource(tx, sourceId)),
+    getIngestionOrigin: (origin: string) => db.read(tx => discovery.ingestionOrigin(tx, origin)),
+    getIngestionRobots: (origin: string, at: number) => db.read(tx => discovery.ingestionRobots(tx, origin, at)),
+    cacheIngestionRobots: (fence: Fence, origin: string, text: string) =>
+      fenced(fence, (tx, now) => discovery.cacheIngestionRobots(tx, now, origin, text)),
+    beginIngestionRequest: (fence: Fence, origin: string, delayMs: number,
+      authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState }) =>
+      fenced(fence, (tx, now) => discovery.beginIngestionRequest(tx, now, origin, delayMs, authority)),
+    finishIngestionRequest: (fence: Fence, origin: string, retryAt?: number) =>
+      fenced(fence, (tx, now) => discovery.finishIngestionRequest(tx, now, origin, retryAt)),
     getPollState: (sourceId: string) => db.read(tx => discovery.pollState(tx, sourceId)),
     claim: (input: ClaimInput) => db.write(async tx => {
       const job = nonempty(input.job, "job name");
@@ -71,9 +82,12 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     getItemState: (id: string) => db.read(async tx => discovery.mapItem(await discovery.itemRow(tx, id))),
     listDueSources: (at: number, limit = 100) => db.read(tx => discovery.listDueSources(tx, at, limit)),
     findRecentClusters: (at: number, limit = 500) => db.read(tx => discovery.findRecentClusters(tx, at, limit)),
+    preferredExtraction: (clusterId: string) => db.read(tx => discovery.preferredExtraction(tx, clusterId)),
     listStageItems: (stage: ItemStage, at: number, limit = 100) => db.read(tx => discovery.listStageItems(tx, stage, at, limit)),
     getCurrentExtraction: (id: string, inputDigest: string) => db.read(tx => discovery.getCurrentExtraction(tx, id, inputDigest)),
-    reserveArticleFetch: (fence: Fence, item: SourceItemState) => fenced(fence, (tx, now) => discovery.reserveArticleFetch(tx, now, item)),
+    getArticleFetchAttempt: (itemId: string) => db.read(tx => discovery.getArticleFetchAttempt(tx, itemId)),
+    reserveArticleFetch: (fence: Fence, item: SourceItemState, sourceRevision?: number) =>
+      fenced(fence, (tx, now) => discovery.reserveArticleFetch(tx, now, item, sourceRevision)),
     finishArticleFetch: (fence: Fence, id: string, receipt: ArticleFetchReceipt) =>
       fenced(fence, (tx, now) => discovery.finishArticleFetch(tx, now, id, receipt)),
     commitStage: (fence: Fence, input: StageCommitInput) => fenced(fence, (tx, now) => discovery.commitStage(tx, now, input)),

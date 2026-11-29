@@ -60,6 +60,7 @@ export interface SourceItemInput {
   observedAt: number;
   contentDigest: string;
   cluster: { id: string; fingerprint: string; headlineTokens: string; digest?: string };
+  prefilter?: { decision: Decision; reason?: string };
 }
 export interface SourceItemState {
   id: string;
@@ -71,10 +72,16 @@ export interface SourceItemState {
 export interface PollCommitInput {
   sourceId: string;
   expectedWatermark: number;
+  expectedSourceRevision?: number;
   nextDueAt: number;
   result: ({ kind: "items"; items: SourceItemInput[] } | { kind: "not-modified" }) &
     { etag?: string; lastModified?: string } |
     { kind: "failure"; reason: string };
+}
+export interface IngestionOrigin {
+  lastStartedAt: number | null;
+  retryAt: number;
+  failures: number;
 }
 export interface PollState {
   watermark: number;
@@ -93,6 +100,15 @@ export interface TextVersion {
 export type ArticleFetchReceipt =
   | { kind: "received"; bodyDigest: string }
   | { kind: "failed" | "unknown"; reason: string };
+export interface ExtractionMedia {
+  url?: string;
+  caption?: string;
+  credit?: string;
+  creditUrl?: string;
+  creditUrls?: string[];
+  alt?: string;
+  lead: boolean;
+}
 export interface ExtractionInput extends TextVersion {
   id: string;
   fetchAttemptId: string;
@@ -102,6 +118,7 @@ export interface ExtractionInput extends TextVersion {
   outcome: "clean" | "incomplete" | "contaminated";
   sourceUrl: string;
   imageCreditUrl?: string;
+  figures?: ExtractionMedia[];
   byline?: string;
   publishedAt?: number;
 }

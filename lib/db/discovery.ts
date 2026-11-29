@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
+import { httpsUrl } from "../ingestion/network-policy";
 import type { Session, Row, Value } from "./connection";
 import {
   array, checkDigest, completeText, DbError, digest, expectChange, first, https,
   integer, nonempty, num, optionalNum, optionalStr, parse, placeholders, required, str,
 } from "./store";
 import type {
-  ArticleFetchReceipt, ExtractionInput, ItemStage, PublisherInput, PollCommitInput, PollState, ReviewInput,
+  ArticleFetchReceipt, ExtractionInput, ExtractionMedia, IngestionOrigin, ItemStage, PublisherInput, PollCommitInput, PollState, ReviewInput,
   SourceInput, SourceItemInput, SourceItemState, StageCommitInput,
 } from "./types";
 
@@ -71,7 +72,7 @@ export function mapItem(row: Row): SourceItemState {
 }
 
 export async function itemRow(tx: Session, id: string) {
-  return required(await first(tx, `SELECT i.*,s.enabled AS source_enabled,s.adapter_version AS current_adapter,
+  return required(await first(tx, `SELECT i.*,s.enabled AS source_enabled,s.adapter_version AS current_adapter,s.config_revision AS source_revision,
     p.enabled AS publisher_enabled FROM source_item i JOIN source s ON s.id=i.source_id
     JOIN publisher p ON p.id=i.publisher_id WHERE i.id=?`, [id]), "Unknown source item");
 }
@@ -150,9 +151,12 @@ export async function pollState(tx: Session, sourceId: string) {
 }
 
 export async function commitPoll(tx: Session, now: number, input: PollCommitInput): Promise<PollState> {
-  const row = required(await first(tx, `SELECT p.* FROM poll_state p JOIN source s ON s.id=p.source_id
+  const row = required(await first(tx, `SELECT p.*,s.config_revision FROM poll_state p JOIN source s ON s.id=p.source_id
     WHERE s.enabled=1 AND p.source_id=?`, [input.sourceId]), "Source is disabled or unknown");
   if (num(row, "watermark") !== input.expectedWatermark) throw new DbError("Stale poll watermark");
+  if (input.expectedSourceRevision !== undefined && input.expectedSourceRevision !== num(row, "config_revision")) {
+    throw new DbError("Stale poll source revision");
+  }
   const due = integer(input.nextDueAt, "next poll time");
   const { result } = input;
   if (result.kind === "failure") {
@@ -163,7 +167,12 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
       if (result.items.length > 1000) throw new DbError("Poll snapshot exceeds bound");
       for (const item of result.items) {
         const publisher = await first(tx, "SELECT enabled FROM publisher WHERE id=?", [item.publisherId]);
-        if (publisher?.enabled !== 0) await upsertItem(tx, input.sourceId, item);
+        if (publisher?.enabled === 0) continue;
+        const current = await upsertItem(tx, input.sourceId, item);
+        if (current.stage === "discovered" && item.prefilter) {
+          await commitStage(tx, now, { itemId: current.id, expectedStage: current.stage, expectedRevision: current.revision,
+            inputDigest: current.inputDigest, result: { kind: "prefilter", ...item.prefilter } });
+        }
       }
     }
     await tx.run(`UPDATE poll_state SET watermark=watermark+1,failures=0,next_due_at=?,last_attempt_at=?,last_success_at=?,
@@ -174,9 +183,40 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
   return (await pollState(tx, input.sourceId))!;
 }
 
+function mediaUrl(value: string) {
+  try {
+    if (httpsUrl(value).href === value) return value;
+  } catch {
+    // Report a stable reason without echoing the input.
+  }
+  throw new DbError("Invalid extraction media URL", 400);
+}
+
+function extractionFigures(value: ExtractionMedia[]) {
+  if (!Array.isArray(value) || value.length > 40) throw new DbError("Invalid extraction figures", 400);
+  return value.map(item => {
+    if (!item || typeof item.lead !== "boolean" || (!item.url && !item.caption)) {
+      throw new DbError("Invalid extraction figure", 400);
+    }
+    if (item.creditUrls !== undefined && (!Array.isArray(item.creditUrls) || item.creditUrls.length > 10)) {
+      throw new DbError("Invalid extraction figure credit URLs", 400);
+    }
+    return {
+      url: item.url === undefined ? undefined : mediaUrl(item.url),
+      caption: item.caption === undefined ? undefined : nonempty(item.caption, "figure caption", 8192),
+      credit: item.credit === undefined ? undefined : nonempty(item.credit, "figure credit", 8192),
+      creditUrl: item.creditUrl === undefined ? undefined : mediaUrl(item.creditUrl),
+      creditUrls: item.creditUrls?.map(mediaUrl),
+      alt: item.alt === undefined ? undefined : nonempty(item.alt, "figure alt text", 8192),
+      lead: item.lead,
+    };
+  });
+}
+
 export function computeExtractionDigest(input: Omit<ExtractionInput, "extractedDigest">) {
-  return digest([input.language, input.headline, input.perex, input.paragraphs, input.captions, input.byline ?? null,
-    input.publishedAt ?? null, input.sourceUrl, input.imageCreditUrl ?? null]);
+  const fields = [input.language, input.headline, input.perex, input.paragraphs, input.captions, input.byline ?? null,
+    input.publishedAt ?? null, input.sourceUrl, input.imageCreditUrl ?? null];
+  return digest(input.figures === undefined ? fields : [...fields, extractionFigures(input.figures)]);
 }
 
 export async function recordReview(tx: Session, subjectId: string, stage: "summary" | "full" | "image" | "joke",
@@ -240,11 +280,11 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
       if (!fetched) throw new DbError("Extraction has no matching fetch receipt");
       if (e.outcome === "clean") completeText(e);
       await tx.run(`INSERT INTO extraction (id,item_id,fetch_attempt_id,body_digest,adapter_version,language,headline,perex,
-        paragraphs,captions,byline,published_at,source_url,image_credit_url,digest,outcome) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        paragraphs,captions,byline,published_at,source_url,image_credit_url,digest,outcome,figures) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [e.id, input.itemId, e.fetchAttemptId, e.bodyDigest, e.adapterVersion, e.language, e.headline, e.perex,
           array(e.paragraphs, "paragraphs", 1000, 20000), array(e.captions, "captions", 250, 8192),
           e.byline ?? null, e.publishedAt ?? null, https(e.sourceUrl, "extraction source URL"),
-          e.imageCreditUrl ? https(e.imageCreditUrl, "image credit URL") : null, e.extractedDigest, e.outcome]);
+          e.imageCreditUrl ? https(e.imageCreditUrl, "image credit URL") : null, e.extractedDigest, e.outcome, e.figures === undefined ? null : JSON.stringify(extractionFigures(e.figures))]);
       stage = e.outcome === "clean" ? "extracted" : "held";
       stageDigest = e.extractedDigest;
       fetchedAt = now;
@@ -268,12 +308,8 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
 }
 
 
-export async function listDueSources(tx: Session, now: number, limit: number) {
-  const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at
-    FROM source s JOIN poll_state p ON p.source_id=s.id
-    WHERE s.enabled=1 AND s.kind IN ('news','link') AND p.next_due_at<=?
-    ORDER BY p.next_due_at,s.rank,s.id LIMIT ?`, [integer(now, "due time"), integer(limit, "source limit", 1, 500)]);
-  return rows.map(row => ({
+function mapSource(row: Row) {
+  return {
     id: str(row, "id"), kind: str(row, "kind") as "news" | "link", enabled: true,
     adapterKey: str(row, "adapter_key"), adapterVersion: str(row, "adapter_version"), url: str(row, "url"),
     language: str(row, "language"), attribution: str(row, "attribution"), termsUrl: optionalStr(row, "terms_url"),
@@ -281,19 +317,99 @@ export async function listDueSources(tx: Session, now: number, limit: number) {
     hostPaths: parse<string[]>(row, "host_paths"), categories: parse<string[]>(row, "categories"),
     minimumDelayMs: num(row, "minimum_delay_ms"),
     robotsException: row.robots_exception ? parse<NonNullable<SourceInput["robotsException"]>>(row, "robots_exception") : null,
-    poll: mapPoll(row),
-  }));
+  };
+}
+
+export async function isEnabledPublisher(tx: Session, publisherId: string) {
+  return Boolean(await first(tx, "SELECT 1 FROM publisher WHERE id=? AND enabled=1", [nonempty(publisherId, "publisher ID")]));
+}
+
+export async function getEnabledDiscoverySource(tx: Session, sourceId: string) {
+  const row = await first(tx, "SELECT * FROM source WHERE id=? AND enabled=1 AND kind IN ('news','link')", [sourceId]);
+  return row ? mapSource(row) : null;
+}
+
+export async function listDueSources(tx: Session, now: number, limit: number) {
+  const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at
+    FROM source s JOIN poll_state p ON p.source_id=s.id
+    WHERE s.enabled=1 AND s.kind IN ('news','link') AND p.next_due_at<=?
+    ORDER BY p.next_due_at,s.rank,s.id LIMIT ?`, [integer(now, "due time"), integer(limit, "source limit", 1, 500)]);
+  return rows.map(row => ({ ...mapSource(row), poll: mapPoll(row) }));
+}
+
+function validateOrigin(origin: string) {
+  if (mediaUrl(origin + "/") !== origin + "/" || new URL(origin).origin !== origin) throw new DbError("Invalid ingestion origin", 400);
+  return origin;
+}
+
+export async function ingestionOrigin(tx: Session, origin: string): Promise<IngestionOrigin> {
+  const row = await first(tx, "SELECT last_started_at,retry_at,failures FROM ingestion_origin WHERE origin=?", [validateOrigin(origin)]);
+  return row ? { lastStartedAt: optionalNum(row, "last_started_at"), retryAt: num(row, "retry_at"), failures: num(row, "failures") }
+    : { lastStartedAt: null, retryAt: 0, failures: 0 };
+}
+
+export async function ingestionRobots(tx: Session, origin: string, at: number) {
+  const row = await first(tx, "SELECT robots_text,robots_expires_at FROM ingestion_origin WHERE origin=? AND robots_expires_at>?",
+    [validateOrigin(origin), integer(at, "robots lookup time")]);
+  return row ? { text: str(row, "robots_text"), expiry: num(row, "robots_expires_at") } : null;
+}
+
+export async function cacheIngestionRobots(tx: Session, now: number, origin: string, text: string) {
+  if (typeof text !== "string" || Buffer.byteLength(text, "utf8") > 512_000) throw new DbError("Invalid robots body", 400);
+  await expectChange(tx, "UPDATE ingestion_origin SET robots_text=?,robots_expires_at=? WHERE origin=?",
+    [text, now + 86_400_000, validateOrigin(origin)]);
+}
+
+export async function beginIngestionRequest(tx: Session, now: number, origin: string, delayMs: number,
+  authority?: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState }) {
+  if (authority) {
+    const source = await getEnabledDiscoverySource(tx, authority.sourceId);
+    if (!source || source.revision !== authority.revision) throw new DbError("Stale request source policy");
+    if (authority.publisherId && !await isEnabledPublisher(tx, authority.publisherId)) throw new DbError("Request publisher is disabled");
+    if (authority.item) {
+      const row = await itemRow(tx, authority.item.id);
+      assertCurrentItem(row, authority.item);
+      if (row.source_id !== authority.sourceId) throw new DbError("Article request source mismatch");
+    }
+  }
+  const delay = integer(delayMs, "origin delay", 3000);
+  const previous = await ingestionOrigin(tx, origin);
+  const eligible = Math.max(previous.retryAt, previous.lastStartedAt === null ? 0
+    : Math.min(Number.MAX_SAFE_INTEGER, previous.lastStartedAt + delay));
+  if (eligible > now) return eligible;
+  await tx.run(`INSERT INTO ingestion_origin (origin,last_started_at) VALUES (?,?)
+    ON CONFLICT(origin) DO UPDATE SET last_started_at=excluded.last_started_at`, [origin, now]);
+  return null;
+}
+
+export async function finishIngestionRequest(tx: Session, now: number, origin: string, retryAt?: number) {
+  const preserve = retryAt === undefined ? 0 : integer(retryAt, "origin retry time", now);
+  await expectChange(tx, `UPDATE ingestion_origin SET retry_at=max(retry_at,?),
+    failures=CASE WHEN ?<>0 THEN failures+1 ELSE 0 END WHERE origin=?`, [preserve, preserve, validateOrigin(origin)]);
 }
 
 export async function findRecentClusters(tx: Session, now: number, limit: number) {
-  const rows = await tx.query(`SELECT id,canonical_url,fingerprint,headline_tokens,observed_at,selected_item_id,winner_revision
-    FROM story_cluster WHERE observed_at BETWEEN ? AND ? ORDER BY observed_at DESC,id LIMIT ?`,
+  const rows = await tx.query(`SELECT c.id,c.canonical_url,c.fingerprint,c.headline_tokens,c.observed_at,c.selected_item_id,c.winner_revision,
+    i.description,i.published_at,i.language FROM story_cluster c
+    LEFT JOIN source_item i ON i.id=COALESCE(c.selected_item_id,(SELECT m.id FROM source_item m
+      WHERE m.cluster_id=c.id ORDER BY m.id LIMIT 1))
+    WHERE c.observed_at BETWEEN ? AND ? ORDER BY c.observed_at DESC,c.id LIMIT ?`,
     [Math.max(0, integer(now, "lookup time") - 14 * 86_400_000), now, integer(limit, "cluster limit", 1, 1000)]);
   return rows.map(row => ({
     id: str(row, "id"), canonicalUrl: str(row, "canonical_url"), fingerprint: str(row, "fingerprint"),
     headlineTokens: str(row, "headline_tokens"), observedAt: num(row, "observed_at"),
     selectedItemId: optionalStr(row, "selected_item_id"), winnerRevision: num(row, "winner_revision"),
+    description: optionalStr(row, "description"), publishedAt: optionalNum(row, "published_at"), language: optionalStr(row, "language"),
   }));
+}
+
+export async function preferredExtraction(tx: Session, clusterId: string) {
+  const row = await first(tx, `SELECT i.id,i.stage FROM source_item i JOIN source s ON s.id=i.source_id
+    JOIN publisher p ON p.id=i.publisher_id WHERE i.cluster_id=? AND s.enabled=1 AND p.enabled=1
+    AND i.stage IN ('summary-passed','extracted','full-passed','ready')
+    ORDER BY CASE i.stage WHEN 'ready' THEN 0 WHEN 'full-passed' THEN 1 WHEN 'extracted' THEN 2 ELSE 3 END,
+      s.rank,(i.lead_url IS NULL),i.observed_at,i.id LIMIT 1`, [nonempty(clusterId, "cluster ID")]);
+  return row ? { id: str(row, "id"), stage: str(row, "stage") as ItemStage } : null;
 }
 
 export async function listStageItems(tx: Session, stage: ItemStage, now: number, limit: number) {
@@ -304,7 +420,7 @@ export async function listStageItems(tx: Session, stage: ItemStage, now: number,
   return rows.map(row => ({
     ...mapItem(row), sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), canonicalUrl: str(row, "canonical_url"),
     language: str(row, "language"), headline: str(row, "headline"), description: optionalStr(row, "description"),
-    leadUrl: optionalStr(row, "lead_url"), reason: optionalStr(row, "reason"),
+    leadUrl: optionalStr(row, "lead_url"), publishedAt: optionalNum(row, "published_at"), reason: optionalStr(row, "reason"),
   }));
 }
 
@@ -321,15 +437,22 @@ export async function getCurrentExtraction(tx: Session, itemId: string, extracti
     paragraphs: parse<string[]>(row, "paragraphs"), captions: parse<string[]>(row, "captions"),
     sourceUrl: str(row, "source_url"), byline: optionalStr(row, "byline"),
     imageCreditUrl: optionalStr(row, "image_credit_url"), publishedAt: optionalNum(row, "published_at"),
+    ...(row.figures === null ? {} : { figures: parse<ExtractionMedia[]>(row, "figures") }),
   };
 }
 
-export async function reserveArticleFetch(tx: Session, now: number, item: SourceItemState) {
+export async function getArticleFetchAttempt(tx: Session, itemId: string) {
+  const row = await first(tx, "SELECT id,status FROM article_fetch WHERE item_id=?", [nonempty(itemId, "item ID")]);
+  return row ? { id: str(row, "id"), status: str(row, "status") } : null;
+}
+
+export async function reserveArticleFetch(tx: Session, now: number, item: SourceItemState, sourceRevision?: number) {
   const row = await itemRow(tx, item.id);
   assertCurrentItem(row, item);
   if (item.stage !== "summary-passed") throw new DbError("Article fetch requires a passed summary");
-  const prior = await first(tx, "SELECT id,status FROM article_fetch WHERE item_id=?", [item.id]);
-  if (prior) return { id: str(prior, "id"), status: str(prior, "status"), created: false, url: str(row, "canonical_url") };
+  if (sourceRevision !== undefined && sourceRevision !== num(row, "source_revision")) throw new DbError("Stale fetch source revision");
+  const prior = await getArticleFetchAttempt(tx, item.id);
+  if (prior) return { ...prior, created: false, url: str(row, "canonical_url") };
   const id = randomUUID();
   await tx.run(`INSERT INTO article_fetch (id,item_id,input_digest,item_revision,adapter_version,status,started_at)
     VALUES (?,?,?,?,?,'reserved',?)`, [id, item.id, item.inputDigest, item.revision, str(row, "current_adapter"), now]);
