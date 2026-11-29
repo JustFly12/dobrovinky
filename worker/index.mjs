@@ -1,16 +1,20 @@
 if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("Usage: npm run worker -- ingestion-seed|ingestion-tick|jokes-seed|jokes-import [--file FILE] [--manifest FILE]");
+  console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
 } else {
   try {
     if (process.argv[2].startsWith("jokes-")) {
       const { runJokeCli } = await import("./jokes/cli.ts");
       await runJokeCli(process.argv.slice(2));
+    } else if (process.argv[2] === "release-tick") {
+      const { runPublicationCli } = await import("./publication/cli.ts");
+      await runPublicationCli(process.argv.slice(2));
     } else {
       const { runIngestionCli } = await import("./ingestion/cli.ts");
       await runIngestionCli(process.argv.slice(2));
     }
   } catch (error) {
-    if (error instanceof Error && ["Unknown worker command", "Invalid fetch timeout"].includes(error.message)) {
+    if (error instanceof Error && ["Unknown worker command", "Invalid fetch timeout", "Release tick requires --policy-version"].includes(error.message)) {
       console.error(error.message);
     } else {
       console.error("Worker failed. Verify the local database migration and configured route.");

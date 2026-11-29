@@ -1,0 +1,40 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it } from "vitest";
+import { createMigrator } from "../../lib/db/migrator";
+import { createWriter } from "../../lib/db/writer";
+import { createPublicationWorker } from "../../worker/publication/cycle";
+
+it("coalesces release work within a slot and dispatches refresh after the feature commit", async () => {
+  const at = Date.UTC(2026, 10, 29, 12, 14);
+  let now = at;
+  const clock = () => now;
+  const dir = mkdtempSync(join(tmpdir(), "dobrovinky-release-"));
+  const target = { kind: "local" as const, filename: join(dir, "release.sqlite") };
+  const migrator = createMigrator(target, clock);
+  await migrator.migrate();
+  migrator.close();
+  const writer = createWriter(target, { clock });
+  try {
+    const delivered: string[] = [];
+    const worker = createPublicationWorker({ writer, clock, owner: "test", policyVersion: "recorded",
+      deliverRefresh: async fence => {
+        const events = await writer.listDueRefresh(fence);
+        for (const event of events) {
+          expect(event.kind).toBe("feature");
+          delivered.push(event.id);
+          await writer.finishRefresh(fence, event.id, event.attempts);
+        }
+        return { acknowledged: events.length, deferred: 0 };
+      } });
+    expect(await worker.tick()).toMatchObject({ status: "finished", feature: { created: true }, refresh: { acknowledged: 1 } });
+    expect(await worker.tick()).toEqual({ status: "skipped" });
+    now += 60_000;
+    expect(await worker.tick()).toMatchObject({ status: "finished", feature: { created: false }, refresh: { acknowledged: 0 } });
+    expect(delivered).toHaveLength(1);
+  } finally {
+    writer.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});

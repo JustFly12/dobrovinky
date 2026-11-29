@@ -18,19 +18,19 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 
-async function fixture(ttlMs = 3_600_000) {
+async function fixture(ttlMs = 3_600_000, startedAt = day) {
   const { createWriter } = await import("../../lib/db/writer");
   const { createReader } = await import("../../lib/db/reader");
   const dir = mkdtempSync(join(tmpdir(), "dobrovinky-store-"));
   dirs.push(dir);
   const filename = join(dir, "test.sqlite");
   const target = { kind: "local" as const, filename };
-  let now = day;
+  let now = startedAt;
   const clock = () => now;
   const migrator = createMigrator(target, clock);
   try { await migrator.migrate(); } finally { migrator.close(); }
   const writer = createWriter(target, { clock, mediaDeliveryOrigin: mediaOrigin });
-  const reader = createReader(target);
+  const reader = createReader(target, { clock, cursorKey: Buffer.alloc(32, 19) });
   closes.push(() => reader.close(), () => writer.close());
   const fence = (await writer.claim({ job: "cycle", owner: "worker", dueAt: day, ttlMs }))!;
   return { target, filename, clock, writer, reader, fence, advance: (ms: number) => { now += ms; } };
@@ -66,8 +66,8 @@ async function sources(f: Awaited<ReturnType<typeof fixture>>) {
 }
 
 async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, options: {
-  sourceId?: string; publisherId?: string; language?: string; omitTranslation?: boolean;
-  renditionUrl?: string;
+  sourceId?: string; publisherId?: string; language?: string; omitTranslation?: boolean; tags?: string[]; interest?: number;
+  renditionUrl?: string; categoryId?: string; imageWidth?: number;
   amendTranslation?: (value: NonNullable<ArticlePreparation["translation"]>) => void | Promise<void>;
 } = {}) {
   const { writer, fence } = f;
@@ -89,7 +89,7 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
     original.paragraphs, original.captions, null, null, input.canonicalUrl, null]));
   await commit({ kind: "extraction", extraction: { ...original, id: `extract-${id}`, fetchAttemptId: fetch.id, adapterVersion: "v1",
     bodyDigest: sha(id), extractedDigest, outcome: "clean", sourceUrl: input.canonicalUrl } });
-  await commit({ kind: "full", review: review(`full-${id}`) });
+  await commit({ kind: "full", review: { ...review(`full-${id}`), interest: options.interest ?? 9 } });
   expect(await f.writer.getCurrentExtraction(id, state.inputDigest)).toMatchObject({ id: `extract-${id}`, paragraphs: original.paragraphs });
   const renditions = renditionRoles.map(role => ({ role, objectKey: "bucket/shared.webp",
     url: options.renditionUrl ?? `${mediaOrigin}/${sha("shared")}/${role}.webp`, digest: sha("shared"), bytes: 20, width: 380, height: 220, recipeVersion: "v1" }));
@@ -100,7 +100,7 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
   await writer.commitImage(fence, { item: state, review: review(`img-review-${id}`), renditions, image: {
     id: `img-${id}`, origin: "commons", sourceId: "images", sourcePageUrl: `https://images.example.org/${id}`,
     assetUrl: `https://images.example.org/${id}.jpg`, normalizedUrl: `https://images.example.org/${id}.jpg`,
-    digest: sha(id), dHash: sha(id).slice(0,16), width: 1000, height: 700, focalX: 0.5, focalY: 0.5,
+    digest: sha(id), dHash: sha(id).slice(0,16), width: options.imageWidth ?? 1000, height: 700, focalX: 0.5, focalY: 0.5,
     credit: "Photo credit", illustration: true, alt: "Hvězdy", family: id,
   } });
   const czech = { ...original, id: `cs-${id}`, language: "cs", headline: "Celý český titulek", perex: "Český perex",
@@ -115,8 +115,8 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
   };
   if (translation) await options.amendTranslation?.(translation);
   return writer.prepareArticle(fence, {
-    id, slug: id, item: state, categoryId: "sub", imageId: `img-${id}`, imageReviewId: `img-review-${id}`,
-    summaryReviewId: `summary-${id}`, fullReviewId, policyVersion: "v1", tags: [],
+    id, slug: id, item: state, categoryId: options.categoryId ?? "sub", imageId: `img-${id}`, imageReviewId: `img-review-${id}`,
+    summaryReviewId: `summary-${id}`, fullReviewId, policyVersion: "v1", tags: options.tags ?? [],
     originalId: `original-${id}`, translation,
   });
 }
@@ -664,4 +664,106 @@ it("restores a real v2 database without re-exposing its unbound foreign publicat
       expect(restored.prepare(`SELECT 1 FROM ${table} WHERE ${key}=?`).get(foreign.id)).toBeUndefined();
     }
   } finally { restored.close(); }
+});
+
+it("releases one story per fenced tick in due/ID order, holds stale policy, and keeps an hourly feature snapshot", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const id of ["b", "a", "d"]) {
+    const prepared = await prepare(f, id, { interest: id === "d" ? 4 : 3 });
+    await schedule(f, id, prepared.revision);
+  }
+  expect(await f.writer.releaseDue(f.fence, "current-policy"))
+    .toMatchObject({ status: "held", articleId: "a", reason: "stale-policy" });
+  const initial = await f.writer.releaseDue(f.fence, "v1");
+  expect(initial).toMatchObject({ status: "released", id: "b", releaseSeq: 1, nextDue: day + 900_000 });
+  expect(await f.writer.releaseDue(f.fence, "v1")).toEqual({ status: "waiting", nextDue: day + 900_000 });
+  expect(await f.writer.featureHour(f.fence, day)).toMatchObject({ created: true, ids: [] });
+  f.advance(900_000);
+  await f.writer.observeQuota(f.fence, observation(f.clock()));
+  expect(await f.writer.releaseDue(f.fence, "v1")).toMatchObject({ status: "released", id: "d", releaseSeq: 2 });
+  expect(await f.writer.featureHour(f.fence, day)).toMatchObject({ created: false, ids: [] });
+  f.advance(2_700_000);
+  const fence = (await f.writer.claim({ job: "cycle", owner: "worker", dueAt: f.clock(), ttlMs: 60_000 }))!;
+  await expect(f.writer.releaseDue(f.fence, "v1")).rejects.toThrow(/fence/i);
+  expect(await f.writer.featureHour(fence, f.clock())).toMatchObject({ created: true, ids: ["d", "b"] });
+  expect((await f.reader.getFeatures(f.clock())).map(card => card.id)).toEqual(["d", "b"]);
+});
+
+it("requires the top full-review interest score and defers a second senior story until the next Prague opening", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const id of ["a-low", "b-top", "c-top"]) {
+    const prepared = await prepare(f, id, { interest: id === "a-low" ? 3 : 4, tags: ["seniors_pensions"] });
+    await schedule(f, id, prepared.revision);
+  }
+  expect(await f.writer.releaseDue(f.fence, "v1"))
+    .toMatchObject({ status: "held", articleId: "a-low", reason: "senior-interest" });
+  expect(await f.writer.releaseDue(f.fence, "v1")).toMatchObject({ status: "released", id: "b-top" });
+  f.advance(900_000);
+  const nextDue = Date.UTC(2026, 10, 30, 5);
+  expect(await f.writer.releaseDue(f.fence, "v1"))
+    .toEqual({ status: "waiting", nextDue });
+  expect((await f.writer.listDue(nextDue))[0]).toMatchObject({ id: "c-top", dueAt: nextDue });
+  expect(await f.reader.getArticle("c-top")).toBeNull();
+});
+
+it("holds the window closed at 23:00, admits one release at 06:00 across fences, and recovers a stale media quota", async () => {
+  const closed = Date.UTC(2026, 10, 29, 22);
+  const open = Date.UTC(2026, 10, 30, 5);
+  const f = await fixture(12 * 3_600_000, closed);
+  await sources(f);
+  for (const id of ["a", "b"]) {
+    const prepared = await prepare(f, id);
+    await schedule(f, id, prepared.revision);
+  }
+  expect(await f.writer.releaseDue(f.fence, "v1")).toEqual({ status: "waiting", nextDue: open });
+  f.advance(open - closed);
+  expect(await f.writer.releaseDue(f.fence, "v1"))
+    .toEqual({ status: "waiting", reason: "media-capacity", nextDue: open + 900_000 });
+  await f.writer.observeQuota(f.fence, observation(f.clock()));
+  const fence2 = (await f.writer.claim({ job: "other-cycle", owner: "worker", dueAt: open, ttlMs: 60_000 }))!;
+  const results = await Promise.all([f.writer.releaseDue(f.fence, "v1"), f.writer.releaseDue(fence2, "v1")]);
+  expect(results).toEqual([
+    { status: "released", id: "a", releaseSeq: 1, releasedAt: open, nextDue: open + 900_000 },
+    { status: "waiting", nextDue: open + 900_000 },
+  ]);
+  expect(await f.reader.getArticle("b")).toBeNull();
+});
+
+it("ranks verified features by interest, image quality, category coverage and recent sequence", async () => {
+  const f = await fixture(2 * 3_600_000);
+  await sources(f);
+  for (const candidate of [
+    { id: "older", interest: 4, imageWidth: 1500 },
+    { id: "different", interest: 3, categoryId: "root" },
+    { id: "lower-quality", interest: 4 },
+    { id: "newer", interest: 4, imageWidth: 1500 },
+  ]) {
+    const prepared = await prepare(f, candidate.id, candidate);
+    await schedule(f, candidate.id, prepared.revision);
+    await f.writer.releaseDue(f.fence, "v1");
+    f.advance(900_000);
+  }
+  const result = await f.writer.featureHour(f.fence);
+  expect(result.ids).toEqual(["newer", "different", "older"]);
+  expect((await f.reader.readFeed({})).timeline.map(card => card.id)).toEqual(["lower-quality"]);
+});
+
+it("invalidates feed cursors after an actual restore with equal revision, visibility epoch and release head", async () => {
+  const f = await fixture();
+  await sources(f);
+  for (const id of ["kept", "second"]) {
+    const prepared = await prepare(f, id);
+    await schedule(f, id, prepared.revision);
+    await f.writer.releaseDue(f.fence, "v1");
+    f.advance(900_000);
+  }
+  const first = await f.reader.readFeed({ limit: 1 });
+  expect(first.nextCursor).toBeTruthy();
+  const restored = await f.writer.beginRestoredIncarnation(f.fence);
+  expect({ ...restored, incarnation: first.state.incarnation }).toEqual(first.state);
+  expect(restored.incarnation).not.toBe(first.state.incarnation);
+  await expect(f.reader.readFeed({ cursor: first.nextCursor! })).rejects.toMatchObject({ status: 409 });
+  expect((await f.reader.readFeed({ limit: 2 })).timeline.map(card => card.id)).toEqual(["second", "kept"]);
 });

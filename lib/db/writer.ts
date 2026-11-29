@@ -1,10 +1,12 @@
 import type { JokePage } from "../jokes/adapters";
 import { randomBytes } from "node:crypto";
+import { featureHourMs } from "../feed/release-clock";
 import { connect } from "./connection";
 import type { Session } from "./connection";
 import * as accounting from "./accounting";
 import type { ObjectSettlement } from "./accounting";
 import * as discovery from "./discovery";
+import { releaseDue } from "./release";
 import * as publication from "./publication";
 import * as jokes from "./jokes";
 import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, parse, siteState, str } from "./store";
@@ -16,6 +18,15 @@ import type {
 
 export { computeExtractionDigest } from "./discovery";
 export { computeTranslationEvidenceDigest } from "./publication";
+
+async function listRefresh(tx: Session, at: number, limit: number) {
+  const state = await siteState(tx);
+  return (await tx.query(`SELECT * FROM refresh_event WHERE incarnation=? AND acknowledged_at IS NULL AND next_retry_at<=?
+    ORDER BY revision LIMIT ?`, [state.incarnation, integer(at, "refresh time"), integer(limit, "refresh limit", 1, 100)]))
+    .map(row => ({ id: str(row, "id"), incarnation: state.incarnation, revision: num(row, "revision"),
+      kind: str(row, "kind") as PublicChange["kind"], slugs: parse<string[]>(row, "slugs"),
+      categoryIds: parse<string[]>(row, "categories"), attempts: num(row, "attempts") }));
+}
 
 export function createWriter(target: DatabaseTarget, options: { clock?: () => number; mediaDeliveryOrigin?: string } = {}) {
   const mediaDeliveryOrigin = options.mediaDeliveryOrigin === undefined
@@ -119,8 +130,9 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
         ORDER BY due_at,id LIMIT ?`, [integer(at, "due time"), integer(limit, "due limit", 1, 500)]))
         .map(row => ({ id: str(row, "id"), revision: num(row, "revision"), policyVersion: str(row, "policy_version"), dueAt: num(row, "due_at") }))),
     publishReady: (fence: Fence, input: ReleaseInput) => fenced(fence, (tx, now) => publication.publishReady(tx, now, input)),
-    featureHour: (fence: Fence, hour: number, articleIds: string[]) =>
-      fenced(fence, (tx, now) => publication.featureHour(tx, now, hour, articleIds)),
+    releaseDue: (fence: Fence, policyVersion: string) => fenced(fence, (tx, now) => releaseDue(tx, now, policyVersion)),
+    featureHour: (fence: Fence, hour?: number, articleIds?: string[]) =>
+      fenced(fence, (tx, now) => publication.featureHour(tx, now, hour ?? Math.floor(now / featureHourMs) * featureHourMs, articleIds)),
     ingestJoke: (fence: Fence, input: ObservedJokeInput) => fenced(fence, tx => jokes.ingestJoke(tx, input)),
     ingestCapturedJokePage: (fence: Fence, page: JokePage, mode: "cached" | "live", sourceRevision?: number) =>
       fenced(fence, tx => jokes.ingestCapturedJokePage(tx, page, mode, sourceRevision)),
@@ -151,14 +163,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     settleObject: (fence: Fence, id: string, receipt: ObjectSettlement) =>
       fenced(fence, (tx, now) => accounting.settleObject(tx, now, id, receipt)),
     withdraw: (fence: Fence, input: WithdrawalIntent) => fenced(fence, (tx, now) => publication.withdraw(tx, now, input)),
-    listRefresh: (at: number, limit = 50) => db.read(async tx => {
-      const state = await siteState(tx);
-      return (await tx.query(`SELECT * FROM refresh_event WHERE incarnation=? AND acknowledged_at IS NULL AND next_retry_at<=?
-        ORDER BY revision LIMIT ?`, [state.incarnation, integer(at, "refresh time"), integer(limit, "refresh limit", 1, 100)]))
-        .map(row => ({ id: str(row, "id"), incarnation: state.incarnation, revision: num(row, "revision"),
-          kind: str(row, "kind") as PublicChange["kind"], slugs: parse<string[]>(row, "slugs"),
-          categoryIds: parse<string[]>(row, "categories"), attempts: num(row, "attempts") }));
-    }),
+    listRefresh: (at: number, limit = 50) => db.read(tx => listRefresh(tx, at, limit)),
+    listDueRefresh: (fence: Fence, limit = 50) => fenced(fence, (tx, now) => listRefresh(tx, now, limit)),
     finishRefresh: (fence: Fence, id: string, expectedAttempts: number, nextRetryAt?: number) => fenced(fence, async (tx, now) => {
       const row = await first(tx, "SELECT * FROM refresh_event WHERE id=? AND incarnation=?", [id, fence.incarnation]);
       if (!row || row.attempts !== expectedAttempts) throw new DbError("Stale refresh receipt");

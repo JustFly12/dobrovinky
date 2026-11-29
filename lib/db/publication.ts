@@ -1,4 +1,5 @@
 import { sourceOffJokes } from "./jokes";
+import { featureHourMs, featureLookbackMs, featuredCardLimit } from "../feed/release-clock";
 import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
@@ -482,6 +483,9 @@ async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnTyp
     JOIN public_category p ON p.id=c.ancestor_id WHERE c.category_id=?`, [articleId, releaseSeq, categoryId]);
 }
 
+export class ReleaseEvidenceChanged extends DbError {}
+export class ReleaseCapacityUnavailable extends DbError {}
+
 export async function publishReady(tx: Session, now: number, input: ReleaseInput) {
   const article = await articleRow(tx, input.articleId);
   if (article.state === "published" && article.revision === input.expectedRevision + 1 && article.policy_version === input.policyVersion) {
@@ -489,7 +493,10 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
   }
   if (article.state !== "scheduled" || article.revision !== input.expectedRevision || article.policy_version !== input.policyVersion ||
       num(article, "due_at") > now) throw new DbError("Article is stale, not scheduled, or not due");
-  const gate = await loadArticleEvidence(tx, article, "admission");
+  const gate = await loadArticleEvidence(tx, article, "admission").catch((error: unknown) => {
+    if (error instanceof DbError && error.status === 409) throw new ReleaseEvidenceChanged(error.message);
+    throw error;
+  });
   const state = await siteState(tx);
   const gap = integer(input.minimumGapMs ?? 900_000, "minimum release gap", 900_000);
   if (state.lastReleaseAt !== null && now - state.lastReleaseAt < gap) throw new DbError("Minimum release interval has not elapsed");
@@ -502,11 +509,14 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
       if (num(count!, "n") >= integer(max, "taste maximum")) throw new DbError("Daily taste limit reached");
     }
   }
-  await verifyReleaseMediaCapacity(tx, now, str(gate.image, "id"));
+  await verifyReleaseMediaCapacity(tx, now, str(gate.image, "id")).catch((error: unknown) => {
+    if (error instanceof DbError && error.status === 409) throw new ReleaseCapacityUnavailable(error.message);
+    throw error;
+  });
   const imageConflict = await imageReuseConflict(tx, now, {
     ...imageIdentity(gate.image), origin: str(gate.image, "origin") as ImageInput["origin"],
   }, str(article, "category_id"));
-  if (imageConflict) throw new DbError(imageConflict);
+  if (imageConflict) throw new ReleaseEvidenceChanged(imageConflict);
   const sequence = integer(state.lastReleaseSeq + 1, "release sequence");
   await expectChange(tx, `UPDATE article SET state='published',released_at=?,release_seq=?,revision=revision+1
     WHERE id=? AND state='scheduled' AND revision=?`, [now, sequence, input.articleId, input.expectedRevision]);
@@ -520,23 +530,47 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
   return { id: input.articleId, releaseSeq: sequence, releasedAt: now };
 }
 
-export async function featureHour(tx: Session, now: number, hour: number, ids: string[]) {
+async function rankFeatures(tx: Session, hour: number) {
+  const rows = await tx.query(`SELECT p.id,p.category_id,p.release_seq,review.interest,
+    i.digest,i.normalized_url,i.dhash,i.width,i.height
+    FROM public_article p JOIN article a ON a.id=p.id JOIN review ON review.id=a.full_review_id
+    JOIN image i ON i.id=a.image_id WHERE p.delivery_verified=1 AND p.released_at>=? AND p.released_at<?
+    ORDER BY review.interest DESC, MIN(i.width,2048)*MIN(i.height,2048) DESC, p.release_seq DESC, p.id`,
+  [hour - featureLookbackMs, hour]);
+  const featured: Row[] = [];
+  const categories = new Set<string>();
+  while (featured.length < featuredCardLimit) {
+    const compatible = rows.filter(row => !featured.some(previous =>
+      previous.id === row.id || sameImage(imageIdentity(previous), imageIdentity(row))));
+    const next = compatible.find(row => !categories.has(str(row, "category_id"))) ?? compatible[0];
+    if (!next) break;
+    featured.push(next);
+    categories.add(str(next, "category_id"));
+  }
+  return featured.map(row => str(row, "id"));
+}
+
+export async function featureHour(tx: Session, now: number, hour: number, suppliedIds?: string[]) {
   integer(hour, "feature hour");
-  if (hour % 3_600_000 || hour > now || hour < Math.floor(now / 3_600_000) * 3_600_000) throw new DbError("Invalid feature hour");
+  if (hour !== Math.floor(now / featureHourMs) * featureHourMs) throw new DbError("Invalid feature hour");
+  if (await first(tx, "SELECT 1 FROM featured_snapshot WHERE hour=?", [hour])) {
+    const rows = await tx.query("SELECT article_id FROM featured WHERE hour=? ORDER BY rank", [hour]);
+    return { created: false, hour, ids: rows.map(row => str(row, "article_id")) };
+  }
+  const ids = suppliedIds ?? await rankFeatures(tx, hour);
   array(ids, "featured IDs", 100);
   if (new Set(ids).size !== ids.length) throw new DbError("Duplicate featured article");
-  if (await first(tx, "SELECT 1 FROM featured_snapshot WHERE hour=?", [hour])) {
-    return { created: false, hour };
-  }
   await tx.run("INSERT INTO featured_snapshot VALUES (?)", [hour]);
   for (const [rank, id] of ids.entries()) {
+    // Scheduled ranking uses the hour cutoff. Existing explicit fixtures use the writer clock.
+    const cutoff = suppliedIds === undefined ? hour - 1 : now;
     const result = await tx.run(`INSERT INTO featured SELECT ?,?,id FROM public_article WHERE id=? AND delivery_verified=1 AND released_at>=?
-      AND released_at<=?`, [hour, rank, id, now - 12 * 3_600_000, now]);
+      AND released_at<=?`, [hour, rank, id, (suppliedIds === undefined ? hour : now) - featureLookbackMs, cutoff]);
     if (!result) throw new DbError("Featured article is not eligible");
     await tx.run("INSERT INTO public_feature VALUES (?,?,?)", [hour, rank, id]);
   }
   await emitChange(tx, now, "feature");
-  return { created: true, hour };
+  return { created: true, hour, ids };
 }
 
 async function removeProjection(tx: Session, articleId: string) {
