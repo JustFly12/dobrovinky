@@ -1,0 +1,15 @@
+# T-103 continuity check — 2026-11-29
+
+At 22:17–22:18 Europe/Prague (21:17–21:18 UTC), a read-only inspection found the local measurement stalled and the recorded processes absent from the process listing available to this check. This is not seven consecutive days of sampling.
+
+## Evidence
+
+- `.local/sampling/watch-process.json` records supervisor PID 14311, worker PID 14312, a benchmark-aware start at 2026-11-28 15:33:08.797 UTC and a scheduled stop at 2026-12-05 15:33:08.797 UTC. The sampling README records the same launch and executor session 88584.
+- The hub previously observed both recorded PIDs alive. At 21:17 UTC, an escalated `ps -o pid,ppid,lstart,etime,state,wchan,command -p 14311,14312` returned only its header; `lsof -nP -p 14312` returned no entries. A subsequent escalated full process listing filtered for those PIDs and the sampler command showed no matching sampler. This is a later observation, not evidence of exactly when or why they disappeared; process visibility is limited to the inspection environment.
+- A fresh local `node worker/sampling/run.mjs report` read 31 run files, ending at 2026-11-29 17:59:21.423 UTC (18:59 Prague), with 603 candidate and 110 benchmark unique items and 10 gaps over 30 minutes. These counts do not establish full-day production. The latest file contains 13 source results and was last saved at 17:59:27.635 UTC, ending with `the-guardian-science`; the log ends with that source and has no completion line for this cycle. The log, state and run file all have 18:59:27 Prague modification times.
+- The report command reads and summarizes all JSON run files directly; its stale last timestamp reflects the available persisted runs, not a cached report. The watch loop waits 15 minutes *after a completed cycle*. The last cycle is partial, so the ordinary between-cycle timer alone does not explain its missing completion. Each source result is saved before moving on; individual HTTP requests have an abort timer, while feed parsing invokes synchronous Python. These facts do not identify the operation where the cycle stopped.
+- The hub's earlier power-log inspection reported repeated maintenance sleeps through a 20:42 Prague wake. Sleep explains some continuity gaps but does not establish why the partial cycle did not progress afterwards or why the processes were absent at this later check. No process, network, or power settings were changed during this inspection.
+
+## Next step
+
+Have the hub recheck the executor session and process identities in its own environment before any control action. If it confirms that no collector remains, preserve the existing run files and state and follow the documented single-collector manual restart procedure; record the restart and gap. If a collector is still present, diagnose its current wait before deciding on intervention. The cause of the partial cycle and process disappearance remains unproved; do not infer a code fix from this evidence alone. The seven-day acceptance remains outstanding.
