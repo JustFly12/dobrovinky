@@ -1,0 +1,47 @@
+[
+  {
+    "label": "Czech diacritics",
+    "text": "Příliš žluťoučký kůň úpěl ďábelské ódy.",
+    "accept": true
+  },
+  {
+    "label": "wide glyph line budget",
+    "text": "WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW",
+    "accept": true
+  },
+  {
+    "label": "wide glyph one line over",
+    "text": "WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW WWWWWWWWWWWWWWWWWW",
+    "accept": false
+  },
+  {
+    "label": "long word at limit",
+    "text": "WWWWWWWWWWWWWWWWWW",
+    "accept": true
+  },
+  {
+    "label": "long word plus one",
+    "text": "WWWWWWWWWWWWWWWWWWW",
+    "accept": false
+  },
+  {
+    "label": "characters at limit",
+    "text": "i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i ii",
+    "accept": true
+  },
+  {
+    "label": "characters plus one",
+    "text": "i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i i iii",
+    "accept": false
+  },
+  {
+    "label": "hard break",
+    "text": "a\nb",
+    "accept": false
+  },
+  {
+    "label": "unsupported glyph",
+    "text": "a🙂b",
+    "accept": false
+  }
+]
