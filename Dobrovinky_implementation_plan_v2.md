@@ -782,3 +782,7 @@ These requests do not authorize desktop work. Additional owner UI feedback can b
 ### G2 owner approval — 2026-11-29
 
 The owner approved the current mobile prototype through the G2 phone-review question. Completion evidence and remaining implementation are tracked in LEDGER.md. The deferred mobile header backlog above remains scheduled for later; desktop still requires separate explicit permission. This approval does not authorize G3 API spending or G4 deployment.
+
+### Hub context handoff — 2026-11-29
+
+The owner approved a fresh hub chat at the next independently accepted task checkpoint. Finish the current task review, commit a concise HANDOFF.md, then create a fresh chat in the same saved project and canonical checkout. The new hub continues the authorized plan from repository records; preserve active-work and shared-index ownership during the transition. Existing product decisions and G3/G4 gates remain unchanged. Context percentage is a checkpoint reminder rather than a documented model reliability cutoff.

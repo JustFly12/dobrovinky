@@ -1,6 +1,6 @@
 # Dobrovinky hub handoff
 
-Snapshot verified 2026-11-29. This is a resume aid; current Git, SPEC/DECISIONS and LEDGER take precedence over stale status. No hub transfer has occurred.
+Checkpoint verified 2026-11-29 at 23:43 Europe/Prague. The owner authorized a fresh hub chat at this independently accepted checkpoint. All code workers completed and the shared index is free. The new hub takes over after creation; the previous hub stops repository changes and task dispatch. Verify current Git and process state before acting.
 
 ## Read first
 
@@ -11,10 +11,14 @@ Snapshot verified 2026-11-29. This is a resume aid; current Git, SPEC/DECISIONS 
 ## Current checkpoint
 
 - Canonical checkout `/Users/evgeniy-mac-home/evg-repoz/dobrovinky`, branch `main`; reuse it. Local author Evgeniy, `3913802+JustFly12@users.noreply.github.com`. Existing remote `dobrovinky` points to the owner's GitHub repository; no push is authorized.
-- Mobile prototype and G2 phone review accepted. T-301 local persistence, T-302 ingestion and T-303 image pipeline are independently accepted. Latest image implementation/correction `2c51d44` / `7563a47`, final review `ad7609b`. Last accepted code check: 142 units and typecheck passed. Current in-progress changes need fresh validation.
-- **Active worker:** `/root/t304_jokes`, native dv_builder, requested Sol medium/effective unobservable. BASE `ad7609b`. Main T-304 is implementing cached collection/dedup, immutable pool/sequence blocks and read-only delivery. It has uncommitted application changes. The current hub still coordinates it: reach a committed/reviewable checkpoint before another hub starts overlapping work. Preserve changes; never reset/clean them.
+- Mobile prototype and G2 phone review accepted. T-301 persistence, T-302 ingestion, T-303 images and T-304 jokes are independently accepted locally. T-304 implementation/corrections `cf634fc` / `36cf7e9` / `edc5ff1`, final review `50e7b5e`. Hub 175 units/typecheck passed; independent 82 focused tests and 4 security checks passed. Schema is version 7; migrations 1–6 unchanged in final correction.
+- No active application worker remains at this handoff. Do not resume or duplicate completed T-304 implementation. Current source adapters hold ambiguous formatting, require current v3 raw-HTML proof, preserve historical/private data and operator controls. Corrected import: 425 observations, 65 byte-identical fitting candidates with 65 current proofs, 358 fit rejections, 2 duplicate observations, 0 editorial approvals/public jokes; all 6 routes remain disabled. Live retrieval and real approved stock are unverified.
 - T-304 inputs: rotation core `67ee60b`; fit replay `43c69e2` verified 460/460 original text hashes and 65 unique format passes (Alík 33 / Yin 20 / BestVtip 9 / ČSVD 3). None is a quality-approved production pool. Reports: `docs/tasks/T-304-rotation-report.md`, `T-304-fit-replay.md`; raw cached text stays ignored under `.local/jokes`, `.local/jokes-gap`, `.local/tasks/t304-fit`.
-- Next after T-304 implementation/review: T-305 feed/release assembly, then T-306 mobile database-backed integration. T-401 depends on T-103 measurement. Read actual ledger dependencies rather than reconstructing them from memory.
+- Next task: T-305 feed/release assembly, then T-306 mobile database-backed integration. Mobile T-306 follows accepted T-206 and backend prerequisites; T-207 remains separate and permission-gated. T-401 depends on T-103 measurement. Read actual ledger dependencies.
+
+## Immediate next-task interfaces
+
+The prepared brief is `.local/tasks/T-305-brief.md`; read relevant release/feed/cache contracts and the actual DB API before dispatch. Image handoff: `lib/images/reuse.ts` and `docs/images/README.md`. Joke handoff: `reader.jokesForPage(bucket, revision, absoluteSlots, expectedVisibility?) -> {state, revision, jokes}`. Undefined revision selects active; explicit null pins absence; numeric revisions must match the bucket's active interval. Pool blocks are precomputed off-request. T-305 owns final feed/cursor assembly; it must preserve visibility snapshots and image/joke window rules. No real API or provider is needed for offline implementation.
 
 ## Binding owner decisions
 
@@ -33,6 +37,6 @@ Hub alone edits LEDGER. Each worker commits its verified task in a hub-granted e
 
 ## Sampler and previews
 
-T-103 is incomplete. One hub-owned detached transient collector restarted 2026-11-29 23:04 Prague: recorded supervisor 18377, worker 18378, process group 18377, no retained executor session; metadata `.local/sampling/watch-process.json`, log `watch.log`. Original stop `2026-12-05T15:33:08.797Z`. Prior attached collectors disappeared for unknown reasons; preserve all gaps/partial runs. The current supervisor survived launcher exit and was reparented to PID 1; verify fresh state before relying on it. Verify actual identity before control and never start a duplicate. Generate the report from run files; a live process or elapsed week does not establish coverage. Runbook `docs/sampling/README.md` and continuity report record recovery. No power setting or installed service changed. Portable container is locally tested; remote operation remains unapproved.
+T-103 is incomplete. One hub-owned detached transient collector restarted 2026-11-29 23:04 Prague: recorded supervisor 18377, worker 18378, process group 18377, no retained executor session; metadata `.local/sampling/watch-process.json`, log `watch.log`. Original stop `2026-12-05T15:33:08.797Z`. Prior attached collectors disappeared for unknown reasons; preserve all gaps/partial runs. The current supervisor survived launcher exit and was reparented to PID 1; both identities were checked alive at 23:43 Prague. Report 35 run files through 23:35, 12 gaps over 30 minutes; verify fresh state before relying on it. Verify actual identity before control and never start a duplicate. Generate the report from run files; a live process or elapsed week does not establish coverage. Runbook `docs/sampling/README.md` and continuity report record recovery. No power setting or installed service changed. Portable container is locally tested; remote operation remains unapproved.
 
 Last-known development URL is `http://127.0.0.1:3000/`; phone preview was `http://192.168.1.37:3017/`. Availability is unverified here. Check identity before rebuilding/restarting; read-only browser checks can share the dev server, while builds and shared Next state mutations must be serialized. Next API changes require reading the installed Next guides.
