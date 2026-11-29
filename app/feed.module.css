@@ -3,7 +3,7 @@
 .strip { padding: 11px 13px; display: flex; gap: 12px; align-items: flex-start; font: 14px/21px Arial, sans-serif; color: #333; }
 .strip h1, .strip strong { margin: 0; padding: 6px 12px; background: #f2f2f2; font: 600 14px/21px Arial, sans-serif; }
 .strip strong { font-weight: 600; }
-.story h2 { margin: 0; font: 400 18px/22px Georgia, Gelasio, serif; }
+.story h2 { margin: 0; font: 400 18px/22px Georgia, Gelasio, serif; overflow-wrap: anywhere; }
 .story h2 a { color: #006; text-decoration: none; }
 .story h2 a:hover { text-decoration: underline; }
 .story img { display: block; object-fit: cover; object-position: center; background: #f2f2f2; }
@@ -13,6 +13,7 @@ img.wide { aspect-ratio: 16 / 9; }
 img.thumb { width: 95px; height: 62.9px; }
 .storyText { min-width: 0; }
 .meta { display: block; padding-top: 8px; font: 700 12px/16px Arial, sans-serif; color: #808080; }
+.illustration { color: #595959; white-space: nowrap; }
 .story.lead { padding: 12px 0 4px; }
 .story.lead .storyText, .story.feature .storyText { padding: 0 12px 12px; }
 .story.lead h2, .story.categoryLead h2, .story.feature h2 { font-size: 24px; line-height: 32px; }

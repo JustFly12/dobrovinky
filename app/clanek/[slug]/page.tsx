@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation';
 import type { TextVersion } from '../../../lib/db/types';
-import { isVisualImage, renderedImage } from '../../../lib/web/media';
+import { illustrationLabel, isVisualImage, renderedImage } from '../../../lib/web/media';
 import { MobileShell } from '../../mobile-shell';
 import { readPage, validSlug } from '../../reader-page';
 import Article from './article';
@@ -38,6 +38,6 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   } : undefined;
   return <MobileShell catalog={catalog}><Article czech={czech} translated={translation} fixture={fixture}
     photo={{ ...image, credit: article.image.credit, creator: article.image.creator, sourceUrl: article.image.sourcePageUrl,
-      license: article.image.license, licenseUrl: article.image.licenseUrl, illustrationCaption: fixture ? undefined : article.image.illustrationCaption }}
+      license: article.image.license, licenseUrl: article.image.licenseUrl, illustrationCaption: illustrationLabel(article.image) }}
     publisher={publisher} date={fixture ? undefined : { iso: new Date(timestamp).toISOString(), label: publisher.publishedAt !== null ? date.format(timestamp) : `Vydáno v Dobrovinkách ${date.format(timestamp)}` }} /></MobileShell>;
 }

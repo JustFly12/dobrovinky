@@ -5,12 +5,14 @@ import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createReader } from '../../lib/db/reader';
+import { createWriter } from '../../lib/db/writer';
 import { encodeFeedCursor, type FeedCursor } from '../../lib/feed/cursor';
 import { createRefreshRequest, refreshPath, verifyRefreshRequest } from '../../lib/feed/refresh';
 import { runPublicationCli } from '../../worker/publication/cli';
-import { fixtureTime, makeMobileFixture, offlineMediaOrigin } from './mobile-fixture';
+import { bulkCategoryId, fixtureTime, makeMobileFixture, offlineMediaOrigin } from './mobile-fixture';
 import { copyForMobileTest, nextProcess, processExit, startMobileTestServer } from './mobile-server';
 import { publishedFixture } from './published-fixture';
+import { checkPublicationImages, longHeadline } from './mobile-publication-browser';
 
 const cursorKey = randomBytes(32), refreshKey = randomBytes(32);
 const signedEndpoint = 'https://reader.example.org' + refreshPath;
@@ -168,16 +170,24 @@ async function publicationCase(app: string, directory: string) {
       assert.equal((await fetch(url + mediaPath, { method: 'HEAD' })).status, 200);
 
       now += 900_000;
-      const second = await fixture.schedule('source-off-article', 'news-one');
+      const second = await fixture.schedule('source-off-article', 'news-one', { headline: longHeadline, alt: 'Ilustrační vzor pro článek o plavbách' });
       assert.equal((await fixture.writer.releaseDue(fixture.fence, 'fixture')).status, 'released');
       now += 900_000;
-      const survivor = await fixture.schedule('restore-survivor', 'news-two');
+      const survivor = await fixture.schedule('restore-survivor', 'news-two', { publisherImage: true, alt: 'Původní fotografie od vydavatele' });
       assert.equal((await fixture.writer.releaseDue(fixture.fence, 'fixture')).status, 'released');
-      assert.match(await text(url, '/clanek/source-off-article'), /Syntetický redakční test source-off-article/);
+      assert.ok((await text(url, '/clanek/source-off-article')).includes(longHeadline));
+      if (process.argv.includes('--browser')) {
+        await checkPublicationImages(url, 'current');
+        disposableSql(db, sql => sql.exec(`BEGIN;
+          UPDATE public_article SET image=json_remove(image,'$.illustrationCaption') WHERE slug='source-off-article';
+          UPDATE site_state SET revision=revision+1;
+          UPDATE public_state SET revision=revision+1; COMMIT;`));
+        await checkPublicationImages(url, 'legacy');
+      }
       assert.equal(storyCount(await text(url, '/')), 2);
       await fixture.writer.withdraw(fixture.fence, { requestId: 'source-off', actor: 'offline test',
         targetKind: 'source', targetId: 'news-one', reason: 'Synthetic source off' });
-      assert.doesNotMatch(await text(url, `/clanek/${second.slug}`, 404), /Syntetický redakční test source-off-article/);
+      assert.ok(!(await text(url, `/clanek/${second.slug}`, 404)).includes(longHeadline));
       assert.equal(storyCount(await text(url, '/')), 1);
       assert.equal(storyCount(await text(url, '/kategorie/veda')), 1);
 
@@ -224,10 +234,17 @@ async function bulkCase(app: string, directory: string) {
     const categoryFirst = await text(url, category);
     assert.equal(storyCount(categoryFirst), 43);
     assert.doesNotMatch(categoryFirst, /data-joke-card/);
-    assert.ok(next(categoryFirst)?.startsWith(category + '?cursor='));
+    const categoryNext = next(categoryFirst);
+    assert.ok(categoryNext?.startsWith(category + '?cursor='));
+    const categoryToken = absolute(url, categoryNext!).searchParams.get('cursor')!;
+    const categoryPayload = JSON.parse(Buffer.from(categoryToken.split('.')[0], 'base64url').toString()) as FeedCursor;
+    const idOnly = encodeFeedCursor({ ...categoryPayload, categorySlug: undefined }, cursorKey);
+    assert.equal(storyCount(await text(url, category + '?cursor=' + idOnly)), 43);
     for (const path of ['/?cursor=invalid', '/?cursor=', '/?cursor=one&cursor=two', category + firstNext.slice(1)]) {
       await text(url, path, 400);
     }
+    await text(url, '/kategorie/neznama', 404);
+    await text(url, '/kategorie/neznama?cursor=invalid', 400);
     const token = absolute(url, firstNext).searchParams.get('cursor')!;
     const payload = JSON.parse(Buffer.from(token.split('.')[0], 'base64url').toString()) as FeedCursor;
     const old = encodeFeedCursor({ ...payload, expiresAt: fixtureTime }, cursorKey);
@@ -249,6 +266,11 @@ async function bulkCase(app: string, directory: string) {
     await text(url, firstNext, 409);
     disposableSql(db, sql => sql.prepare('UPDATE public_state SET visibility_epoch=visibility_epoch-1,incarnation=?').run(randomBytes(16).toString('hex')));
     await text(url, firstNext, 409);
+
+    const retiringPath = '/kategorie/zvirata';
+    const retiringNext = next(await text(url, retiringPath));
+    assert.ok(retiringNext);
+    await text(url, retiringNext);
 
     disposableSql(db, sql => {
       sql.prepare('INSERT INTO public_feature_snapshot VALUES (?)').run(fixtureTime);
@@ -278,6 +300,30 @@ async function bulkCase(app: string, directory: string) {
     const tail = await text(url, continuation);
     assert.equal(storyCount(tail), 10);
     assert.deepEqual(jokePlaces(tail), [10]);
+
+    // Bulk uses synthetic public projections. Set up the matching private category
+    // and remove its disposable stories before the normal writer retirement.
+    disposableSql(db, sql => {
+      sql.exec(`BEGIN; DELETE FROM public_category_member; DELETE FROM public_article;
+        INSERT INTO category VALUES ('priroda','priroda','Příroda',NULL,1);
+        UPDATE site_state SET (incarnation,revision,visibility_epoch,last_release_seq,last_release_at) =
+          (SELECT incarnation,revision,visibility_epoch,last_release_seq,last_release_at FROM public_state);`);
+      sql.prepare(`INSERT INTO category VALUES (?, 'zvirata', 'Zvířata', 'priroda', 1)`).run(bulkCategoryId);
+      sql.exec('COMMIT');
+    });
+    const writer = createWriter({ kind: 'local', filename: db }, { clock: () => fixtureTime });
+    try {
+      const fence = await writer.claim({ job: 'retire-test-category', owner: 'test', dueAt: fixtureTime, ttlMs: 60_000 });
+      assert.ok(fence);
+      assert.equal(await writer.putCategory(fence, { id: bulkCategoryId, slug: 'zvirata', label: 'Zvířata',
+        parentId: 'priroda', active: false }), true);
+    } finally { writer.close(); }
+    const retired = await text(url, retiringNext, 409);
+    assert.match(retired, /href="\/">Zobrazit nejnovější články/);
+    assert.doesNotMatch(retired, /Syntetický testovací článek/);
+    await text(url, retiringPath, 404);
+    await text(url, retiringNext.replace(retiringPath, '/kategorie/jina'), 400);
+    await text(url, retiringPath + '?cursor=invalid', 400);
   });
   console.log('Production HTTP: 500 stories in release order across 12 pages, featured order, scoped category, joke slots across a scan-limited continuation, invalid/expired/stale/scope-mismatched cursors.');
 }

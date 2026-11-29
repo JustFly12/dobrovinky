@@ -8,7 +8,7 @@ export function isPublicSlug(slug: string) {
 }
 
 export class ReaderHttpError extends Error {
-  constructor(readonly status: 400 | 409 | 503) { super(`Reader HTTP ${status}`); }
+  constructor(readonly status: 400 | 409 | 503, readonly restartAtHome = false) { super(`Reader HTTP ${status}`); }
 }
 
 export function readCursor(values: string[]) {

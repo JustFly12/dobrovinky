@@ -46,9 +46,18 @@ function remember(key: string, entry: Entry) {
   entries.set(key, { ...entry, bytes });
 }
 
-function cursorError(error: unknown) {
-  if (error instanceof DbError && (error.status === 400 || error.status === 409)) return new ReaderHttpError(error.status);
+function cursorError(error: unknown, categoryMissing = false) {
+  if (error instanceof DbError && (error.status === 400 || error.status === 409)) return new ReaderHttpError(error.status, categoryMissing);
   return new ReaderHttpError(503);
+}
+
+function feedScope(category: PublicCategory | null) {
+  return category ? { categoryId: category.id, categorySlug: category.slug } : undefined;
+}
+
+function cursorScope(request: TextRequest, category: PublicCategory | null) {
+  if (request.kind === 'category' && !category) return { retiredCategorySlug: request.slug };
+  return feedScope(category);
 }
 
 // Next pages cannot set arbitrary HTTP statuses. The Node proxy checks expected
@@ -59,11 +68,10 @@ export async function preflightText(request: TextRequest) {
     reader = openWebReader();
     const state = await reader.getState();
     if (request.kind === 'article' || request.cursor === undefined) return;
-    const category = request.kind === 'category' ? await reader.getCategory(request.slug) : undefined;
-    if (category === null) return;
+    const category = request.kind === 'category' ? await reader.getCategory(request.slug) : null;
     try {
-      reader.validateFeedCursor(request.cursor, category ? { categoryId: category.id } : undefined, webClock(), state);
-    } catch (error) { throw cursorError(error); }
+      reader.validateFeedCursor(request.cursor, cursorScope(request, category), webClock(), state);
+    } catch (error) { throw cursorError(error, request.kind === 'category' && !category); }
   } catch (error) {
     if (error instanceof ReaderHttpError) throw error;
     throw new ReaderHttpError(503);
@@ -78,19 +86,20 @@ export async function readMobileText(request: TextRequest): Promise<Payload> {
       const state = await reader.getState();
       const now = webClock();
       const category = request.kind === 'category' ? await reader.getCategory(request.slug) : null;
-      if (request.kind === 'category' && !category) {
-        if (sameState(state, await reader.getState())) return null;
-        continue;
-      }
-      const scope = category ? { categoryId: category.id } : undefined;
+      const categoryMissing = request.kind === 'category' && !category;
+      const scope = feedScope(category);
       const token = request.kind === 'article' ? undefined : request.cursor;
       let cursor;
       if (token !== undefined) {
-        try { cursor = reader.validateFeedCursor(token, scope, now, state); }
+        try { cursor = reader.validateFeedCursor(token, cursorScope(request, category), now, state); }
         catch (error) {
           if (!sameState(state, await reader.getState())) continue;
-          throw cursorError(error);
+          throw cursorError(error, categoryMissing);
         }
+      }
+      if (categoryMissing) {
+        if (sameState(state, await reader.getState())) return null;
+        continue;
       }
       const clock = cursor ?? feedClock(now);
       const key = JSON.stringify([state.incarnation, state.visibilityEpoch, state.revision, state.lastReleaseSeq,

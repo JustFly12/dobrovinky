@@ -1,7 +1,7 @@
 import { assembleFeed } from "../feed/assemble";
 import type { FeedInput } from "../feed/assemble";
 import { validateFeedCursor } from "../feed/cursor";
-import type { FeedScope } from "../feed/cursor";
+import type { CursorScope } from "../feed/cursor";
 import { assertSlots, sequenceIndex } from "../jokes/rotation";
 import { connect } from "./connection";
 import type { Row, Session } from "./connection";
@@ -92,7 +92,7 @@ export function createReader(target: DatabaseTarget, options: { clock?: () => nu
   const db = connect(target, "reader");
   return {
     getState: () => db.read(publicState),
-    validateFeedCursor: (cursor: string, scope: FeedScope | undefined, now: number, state: DbState) => {
+    validateFeedCursor: (cursor: string, scope: CursorScope | undefined, now: number, state: DbState) => {
       if (!cursorKey || cursorKey.byteLength < 32) throw new Error("A dedicated cursor signing key is required");
       return validateFeedCursor(cursor, cursorKey, scope, now, state);
     },

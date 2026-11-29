@@ -20,7 +20,8 @@ export async function readPage<T extends TextRequest>(request: T, search?: FeedS
     // Normally Proxy terminates with the HTTP status. If visibility changes between
     // Proxy and rendering, send the browser to the matching no-store error response.
     const status = error instanceof ReaderHttpError ? error.status : 503;
-    const path = request.kind === 'home' ? '/' : `/${request.kind === 'category' ? 'kategorie' : 'clanek'}/${request.slug}`;
+    const restartAtHome = error instanceof ReaderHttpError && error.restartAtHome;
+    const path = restartAtHome || request.kind === 'home' ? '/' : `/${request.kind === 'category' ? 'kategorie' : 'clanek'}/${request.slug}`;
     redirect(`/api/internal/reader-status?status=${status}&retry=${encodeURIComponent(path)}`);
   }
 }

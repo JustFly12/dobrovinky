@@ -1,5 +1,5 @@
 import 'server-only';
-import { renditionRoles, type PublicImage, type RenditionRole } from '../db/types';
+import { illustrativeImageCaption, renditionRoles, type PublicImage, type RenditionRole } from '../db/types';
 import { localMedia } from './config';
 
 const roles = renditionRoles.join('|');
@@ -16,4 +16,8 @@ export function renderedImage(image: PublicImage, role: RenditionRole) {
 
 export function isVisualImage(image: PublicImage) {
   return image.id.startsWith('g2-fixture:') && image.renditions.every(({ url }) => /^\/demo-images\/demo-\d+\.webp$/.test(url));
+}
+
+export function illustrationLabel(image: PublicImage) {
+  return image.illustration ? image.illustrationCaption ?? illustrativeImageCaption : undefined;
 }

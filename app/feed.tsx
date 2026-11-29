@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import type { PublicCard, PublicCategory, RenditionRole } from '../lib/db/types';
 import type { FeedPage } from '../lib/feed/assemble';
-import { isVisualImage, renderedImage } from '../lib/web/media';
+import { illustrationLabel, isVisualImage, renderedImage } from '../lib/web/media';
 import styles from './feed.module.css';
 import { JokeCard } from './joke-card';
 
@@ -16,34 +16,44 @@ export const feedIsFixture = (page: FeedPage) => {
   return items.length > 0 && items.every(article => isVisualImage(article.image));
 };
 
-function Photo({ article, kind }: { article: PublicCard; kind: Kind }) {
-  const image = renderedImage(article.image, roles[kind]);
-  if (!image) return null;
-  // Dimensions and the prebuilt rendition come directly from the immutable manifest.
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img className={styles[kind]} {...image} alt={image.alt} loading={kind === 'lead' ? 'eager' : 'lazy'} />;
+function Photo({ image, kind, href, descriptionId }: {
+  image: NonNullable<ReturnType<typeof renderedImage>>; kind: Kind; href: string; descriptionId?: string;
+}) {
+  // The headline is the keyboard stop. The photo stays available to assistive technology.
+  return <a href={href} tabIndex={-1}>
+    {/* The dimensions and rendition come from the published manifest. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className={styles[kind]} {...image} alt={image.alt} aria-describedby={descriptionId} loading={kind === 'lead' ? 'eager' : 'lazy'} />
+  </a>;
 }
 
 function Story({ article, topic, variant = 'right' }: { article: PublicCard; topic?: PublicCategory; variant?: Variant }) {
-  const lead = variant === 'lead' || variant === 'categoryLead' || variant === 'feature';
-  const imageFirst = variant === 'categoryLead';
+  const imageFirst = variant === 'categoryLead' || variant === 'left';
+  const kind = variant === 'categoryLead' || variant === 'feature' ? 'wide' : variant === 'opinion' ? 'portrait' : variant === 'lead' ? 'lead' : 'thumb';
   const href = `/clanek/${article.slug}`;
+  const image = renderedImage(article.image, roles[kind]);
+  const illustration = image ? illustrationLabel(article.image) : undefined;
+  const descriptionId = illustration ? `photo-type-${article.slug}` : undefined;
+  const photo = image && <Photo image={image} kind={kind} href={href} descriptionId={descriptionId} />;
   const fixture = isVisualImage(article.image);
   const label = topic?.label;
-  const meta = variant === 'timelineRow'
-    ? fixture ? 'Ukázka' : <time dateTime={new Date(article.releasedAt).toISOString()}>{date.format(article.releasedAt)}</time>
-    : <>{label}{fixture && `${label ? ' · ' : ''}ukázka`}</>;
-  return <article className={`${styles.story} ${styles[variant]}`} data-story data-category={topic?.slug ?? article.categoryId} data-variant={variant === 'timelineRow' ? 'timeline' : variant} data-opinion={variant === 'opinion' ? '' : undefined}>
-    {imageFirst && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind="wide" /></a>}
-    {!lead && variant === 'left' && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind="thumb" /></a>}
+  const timeline = variant === 'timelineRow';
+  const hasMetadata = timeline || label || fixture;
+  const metadata = (hasMetadata || illustration) && <span className={styles.meta}>
+    {timeline
+      ? fixture ? 'Ukázka' : <time dateTime={new Date(article.releasedAt).toISOString()}>{date.format(article.releasedAt)}</time>
+      : <>{label}{fixture && `${label ? ' · ' : ''}ukázka`}</>}
+    {illustration && <>{hasMetadata && ' · '}<span id={descriptionId} className={styles.illustration}>{illustration}</span></>}
+  </span>;
+  return <article className={`${styles.story} ${styles[variant]}`} data-story data-category={topic?.slug ?? article.categoryId} data-variant={timeline ? 'timeline' : variant} data-opinion={variant === 'opinion' ? '' : undefined}>
+    {imageFirst && photo}
     <div className={styles.storyText}>
-      {variant === 'timelineRow' && <span className={styles.meta}>{meta}</span>}
+      {timeline && metadata}
       <h2><a href={href}>{article.headline}</a></h2>
       <p className={styles.perex} data-perex>{article.perex}</p>
-      {variant !== 'timelineRow' && (label || fixture) && <span className={styles.meta}>{meta}</span>}
+      {!timeline && metadata}
     </div>
-    {!lead && variant !== 'left' && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind={variant === 'opinion' ? 'portrait' : 'thumb'} /></a>}
-    {(variant === 'lead' || variant === 'feature') && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind={variant === 'lead' ? 'lead' : 'wide'} /></a>}
+    {!imageFirst && photo}
   </article>;
 }
 
@@ -59,9 +69,13 @@ function SecondaryLinks({ items, topics, fixture }: { items: PublicCard[]; topic
 
 function Credits({ items }: { items: PublicCard[] }) {
   if (!items.length) return null;
-  return <details className={styles.credits}><summary>Autoři a licence fotografií</summary><ul>{items.map(({ id, image }) => <li key={id}>
-    <a href={image.sourcePageUrl}>{image.credit}</a>{image.license && <> · {image.licenseUrl ? <a href={image.licenseUrl}>{image.license}</a> : image.license}</>}
-  </li>)}</ul></details>;
+  return <details className={styles.credits}><summary>Autoři a licence fotografií</summary><ul>{items.map(({ id, image }) => {
+    const illustration = illustrationLabel(image);
+    return <li key={id}>
+      <a href={image.sourcePageUrl}>{image.credit}</a>{image.license && <> · {image.licenseUrl ? <a href={image.licenseUrl}>{image.license}</a> : image.license}</>}
+      {illustration && <> · <span>{illustration}</span></>}
+    </li>;
+  })}</ul></details>;
 }
 
 function Continuation({ page, path }: { page: FeedPage; path: string }) {

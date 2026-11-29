@@ -26,7 +26,7 @@ export async function proxy(request: NextRequest) {
       if (route) await preflightText(route);
     } catch (error) {
       const status = error instanceof ReaderHttpError ? error.status : error instanceof URIError ? 400 : 503;
-      return readerFailure(status, pathname, request.method);
+      return readerFailure(status, error instanceof ReaderHttpError && error.restartAtHome ? '/' : pathname, request.method);
     }
   }
   return NextResponse.next({ headers: isText ? textHeaders : { 'X-Robots-Tag': textHeaders['X-Robots-Tag'] } });

@@ -15,6 +15,8 @@ const review = (id: string): ReviewInput => ({
   stress: 0, interest: 4, novelty: 4, credibility: 4, confidence: 1, flags: [], tags: [], reasons: [], rawDecision: 'pass', decision: 'pass',
 });
 
+type ArticleOptions = { headline?: string; alt?: string; publisherImage?: boolean };
+
 export async function publishedFixture(file: string, directory: string, clock: () => number) {
   const writer = createWriter({ kind: 'local', filename: file }, { clock, mediaDeliveryOrigin: offlineMediaOrigin });
   const close = () => writer.close();
@@ -28,14 +30,14 @@ export async function publishedFixture(file: string, directory: string, clock: (
     }
     await writer.putCategory(fence, { id: 'parent-not-slug', slug: 'veda', label: 'Věda', active: true });
     await writer.putCategory(fence, { id: 'child-not-slug', slug: 'vesmir', label: 'Vesmír', parentId: 'parent-not-slug', active: true });
-    return { writer, fence, close, schedule: (slug: string, sourceId: string) => prepare(slug, sourceId, directory, writer, fence, clock()) };
+    return { writer, fence, close, schedule: (slug: string, sourceId: string, options: ArticleOptions = {}) => prepare(slug, sourceId, directory, writer, fence, clock(), options) };
   } catch (error) { close(); throw error; }
 }
 
-async function prepare(slug: string, sourceId: string, directory: string, writer: ReturnType<typeof createWriter>, fence: Fence, now: number) {
+async function prepare(slug: string, sourceId: string, directory: string, writer: ReturnType<typeof createWriter>, fence: Fence, now: number, options: ArticleOptions) {
   const url = `https://publisher.example.org/${slug}`;
   const original: TextVersion = { language: 'en', headline: `Original ${slug}`, perex: 'Original synthetic preview',
-    paragraphs: ['First complete paragraph.', 'Second complete paragraph.'], captions: ['Synthetic illustration.', 'Second photo caption.'] };
+    paragraphs: ['First complete paragraph.', 'Second complete paragraph.'], captions: [options.publisherImage ? 'Photograph supplied by the publisher.' : 'Synthetic illustration.', 'Second photo caption.'] };
   let item = await writer.upsertItem(fence, sourceId, { id: slug, publisherId: 'p', canonicalUrl: url,
     headline: original.headline, description: original.perex, language: original.language, observedAt: now,
     contentDigest: hash(`discovery:${slug}`), cluster: { id: `cluster-${slug}`, fingerprint: hash(slug), headlineTokens: slug } });
@@ -73,16 +75,21 @@ async function prepare(slug: string, sourceId: string, directory: string, writer
   }
   const imageId = `img-${slug}`, imageReviewId = `photo-${slug}`;
   const assetUrl = `https://image.example.org/${slug}`;
-  await writer.commitImage(fence, { item, renditions: manifest, review: review(imageReviewId), image: {
-    id: imageId, origin: 'commons', sourceId: 'image', sourcePageUrl: assetUrl, assetUrl, normalizedUrl: assetUrl,
-    digest: raster.fingerprint.sha256, dHash: raster.fingerprint.dHash, width: raster.fingerprint.width, height: raster.fingerprint.height,
-    focalX: 0.5, focalY: 0.5, alt: 'Místní testovací obrazec', creator: 'Testovací fotograf', credit: 'Místní testovací foto', license: 'CC0',
-    licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', illustration: true, family: slug,
-  } });
-  const headline = `Syntetický redakční test ${slug}`;
+  const alt = options.alt ?? 'Místní testovací obrazec';
+  await writer.commitImage(fence, { item, renditions: manifest, review: review(imageReviewId),
+    selection: { categoryId: 'child-not-slug', sourceRevision: 1, storyAlt: alt },
+    image: {
+      id: imageId, ...(options.publisherImage ? { origin: 'publisher', sourceId, itemId: item.id } : { origin: 'commons', sourceId: 'image' }),
+      sourcePageUrl: assetUrl, assetUrl, normalizedUrl: assetUrl,
+      digest: raster.fingerprint.sha256, dHash: raster.fingerprint.dHash, width: raster.fingerprint.width, height: raster.fingerprint.height,
+      focalX: 0.5, focalY: 0.5, alt: 'Místní testovací obrazec', creator: 'Testovací fotograf', credit: 'Místní testovací foto', license: 'CC0',
+      licenseUrl: 'https://creativecommons.org/publicdomain/zero/1.0/', illustration: !options.publisherImage, family: slug,
+    },
+  });
+  const headline = options.headline ?? `Syntetický redakční test ${slug}`;
   const evidence = { id: `cs-${slug}`, extractionId: extraction.id, extractionDigest: extractedDigest, fullReviewId,
     language: 'cs', headline, perex: 'Zveřejněný český perex z uloženého překladu.', paragraphs: ['První celý odstavec.', 'Druhý celý odstavec.'],
-    captions: ['Popisek ilustračního obrázku.', 'Druhý popisek fotografie.'], model: 'offline', modelVersion: 'fixture' };
+    captions: [options.publisherImage ? 'Fotografie od vydavatele.' : 'Popisek ilustračního obrázku.', 'Druhý popisek fotografie.'], model: 'offline', modelVersion: 'fixture' };
   const translation: PreparedTranslation = { ...evidence, fidelityDigest: computeTranslationEvidenceDigest(evidence),
     deterministicFidelity: 'pass', semanticFidelity: 'pass' };
   const article = await writer.prepareArticle(fence, { id: slug, slug, item, categoryId: 'child-not-slug', imageId, imageReviewId,

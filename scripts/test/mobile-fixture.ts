@@ -14,6 +14,7 @@ import { feedClock } from '../../lib/feed/assemble';
 
 export const fixtureTime = Date.UTC(2026, 10, 29, 12);
 export const offlineMediaOrigin = 'https://offline-media.example.org';
+export const bulkCategoryId = 'offline-animals';
 const hash = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
 const notice = 'Strojově asistovaný překlad do češtiny. Jde o fiktivní ukázku.';
 const visualBody = [
@@ -57,7 +58,7 @@ async function syntheticArticle(index: number, mediaDir: string): Promise<Projec
   const digest = hash(bytes);
   writeFileSync(join(mediaDir, digest + '.webp'), bytes, { flag: 'wx' });
   const headline = `Syntetický testovací článek ${index}`, perex = `Text pro ověření pořadí a stránkování (${index}).`;
-  return { id: slug, slug, categoryId: 'zvirata', headline, perex, original: null, translationNotice: null,
+  return { id: slug, slug, categoryId: bulkCategoryId, headline, perex, original: null, translationNotice: null,
     czech: { language: 'cs', headline, perex, paragraphs: ['Celý text vznikl jako kontrolní obsah pro místní test databáze.'], captions: ['Syntetický obrazec.'] },
     publisher: { name: 'Místní testovací vydavatel', url: `https://publisher.example.org/${slug}`, publishedAt: fixtureTime, byline: null },
     image: { id: `offline-image-${index}`, alt: 'Syntetický obrazec', credit: 'Místní testovací fotografie', sourcePageUrl: `https://asset.example.org/${slug}`,
@@ -87,7 +88,10 @@ export async function makeMobileFixture(file: string, mode: 'visual' | 'empty' |
     const putCategory = db.prepare('INSERT INTO public_category VALUES (?,?,?,?)');
     for (const category of categories) {
       putCategory.run(category.id, category.id, category.label, null);
-      for (const child of category.children ?? []) putCategory.run(child.id, child.id, child.label, category.id);
+      for (const child of category.children ?? []) {
+        const id = mode === 'bulk' && child.id === 'zvirata' ? bulkCategoryId : child.id;
+        putCategory.run(id, child.id, child.label, category.id);
+      }
     }
     const put = db.prepare(`INSERT INTO public_article (id,slug,category_id,release_seq,released_at,headline,perex,image,publisher,czech,original,translation_notice,delivery_verified)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`);
@@ -98,7 +102,7 @@ export async function makeMobileFixture(file: string, mode: 'visual' | 'empty' |
         row.headline, row.perex, JSON.stringify(row.image), JSON.stringify(row.publisher), JSON.stringify(row.czech),
         row.original ? JSON.stringify(row.original) : null, row.translationNotice);
       member.run(row.categoryId, row.id, seq);
-      if (['zvirata', 'planeta'].includes(row.categoryId)) member.run('priroda', row.id, seq);
+      if (['zvirata', 'planeta', bulkCategoryId].includes(row.categoryId)) member.run('priroda', row.id, seq);
     }
     {
       const { jokeBucket } = feedClock(fixtureTime);

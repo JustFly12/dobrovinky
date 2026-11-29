@@ -7,12 +7,15 @@ import { featuredCardLimit } from "./release-clock";
 export const cursorLifetimeMs = 30 * 60_000;
 const maxCursorLength = 4_096;
 const base64url = /^[A-Za-z0-9_-]+$/;
+const categorySlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-export type FeedScope = { categoryId: string };
+export type FeedScope = { categoryId: string; categorySlug?: string };
+export type CursorScope = FeedScope | { retiredCategorySlug: string };
 
 export interface FeedCursor {
   v: 1;
   categoryId: string | null;
+  categorySlug?: string;
   incarnation: string;
   visibilityEpoch: number;
   revision: number;
@@ -38,6 +41,8 @@ function validPayload(value: unknown): value is FeedCursor {
   if (!value || typeof value !== "object") return false;
   const c = value as Partial<FeedCursor>;
   return c.v === 1 && (c.categoryId === null || (typeof c.categoryId === "string" && c.categoryId.length <= 256)) &&
+    (c.categorySlug === undefined || (c.categoryId !== null && typeof c.categorySlug === "string" &&
+      c.categorySlug.length <= 128 && categorySlug.test(c.categorySlug))) &&
     typeof c.incarnation === "string" && /^[a-f0-9]{32}$/.test(c.incarnation) &&
     unsigned(c.visibilityEpoch) && unsigned(c.revision) && unsigned(c.head) &&
     (c.before === null || (unsigned(c.before) && c.before > 0 && c.before <= c.head)) &&
@@ -58,7 +63,7 @@ export function encodeFeedCursor(cursor: FeedCursor, key: Uint8Array): string {
 }
 
 /** Validate against a freshly read primary state before looking up a cached page. */
-export function validateFeedCursor(token: string, key: Uint8Array, scope: FeedScope | undefined, now: number, state: DbState): FeedCursor {
+export function validateFeedCursor(token: string, key: Uint8Array, scope: CursorScope | undefined, now: number, state: DbState): FeedCursor {
   const bad = () => new DbError("Invalid feed cursor.", 400);
   if (typeof token !== "string" || token.length > maxCursorLength) throw bad();
   const [body, mac, extra] = token.split(".");
@@ -69,8 +74,16 @@ export function validateFeedCursor(token: string, key: Uint8Array, scope: FeedSc
   if (bytes.toString("base64url") !== body) throw bad();
   let cursor: unknown;
   try { cursor = JSON.parse(bytes.toString("utf8")); } catch { throw bad(); }
-  if (!validPayload(cursor) || cursor.categoryId !== (scope?.categoryId ?? null)) throw bad();
+  if (!validPayload(cursor)) throw bad();
+  if (scope && "retiredCategorySlug" in scope) {
+    if (cursor.categorySlug !== scope.retiredCategorySlug) throw bad();
+    throw new DbError("Feed category is no longer available. Restart from the first page.", 409);
+  }
+  const expectedId = scope?.categoryId ?? null;
+  // A signed slug still identifies the same URL if a restored primary changed its category ID.
+  if (cursor.categorySlug === undefined ? cursor.categoryId !== expectedId : cursor.categorySlug !== scope?.categorySlug) throw bad();
   verifyVisibility(state, cursor);
+  if (cursor.categoryId !== expectedId) throw bad();
   if (now >= cursor.expiresAt || cursor.head > state.lastReleaseSeq || cursor.revision > state.revision) {
     throw new DbError("Feed cursor has expired. Restart from the first page.", 409);
   }

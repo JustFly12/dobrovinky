@@ -112,7 +112,7 @@ export async function assembleFeed(input: FeedInput, db: FeedSnapshot, now: numb
     return joke ? [{ afterStory: jokeSlots[slot], joke }] : [];
   });
   const next: FeedCursor = {
-    v: 1, categoryId: categoryId ?? null, incarnation: state.incarnation, visibilityEpoch: state.visibilityEpoch,
+    v: 1, categoryId: categoryId ?? null, categorySlug: input.scope?.categorySlug, incarnation: state.incarnation, visibilityEpoch: state.visibilityEpoch,
     revision: snapshotRevision, head, before, featureHour, jokeBucket: times.jokeBucket,
     jokeRevision: rotation.revision, recent: recentSeqs, features: excluded, storyCount,
     expiresAt: cursor?.expiresAt ?? now + cursorLifetimeMs,

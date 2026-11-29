@@ -32,11 +32,13 @@ export default function Article({ photo, publisher, czech, translated, fixture, 
         <a className={styles.source} href={publisher.url}>Přejít na zdroj článku</a>
       </div>
       <figure className={styles.figure}>
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} />
+        <div className={styles.imageFrame}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} aria-describedby={photo.illustrationCaption ? 'article-photo-type' : undefined} />
+          {photo.illustrationCaption && <span id="article-photo-type" className={styles.illustration}>{photo.illustrationCaption}</span>}
+        </div>
         <figcaption>
           {version.captions.length > 0 && <><span data-caption lang={version.language}>{version.captions.join(' · ')}</span>{' '}</>}
-          {photo.illustrationCaption && <>{photo.illustrationCaption}.{' '}</>}
           <span>Foto: <a href={photo.sourceUrl}>{photo.credit}</a></span>
           {!fixture && photo.creator && !photo.credit.includes(photo.creator) && <>{' · '}{photo.creator}</>}
           {!fixture && photo.license && <>{' · '}{photo.licenseUrl ? <a href={photo.licenseUrl}>{photo.license}</a> : photo.license}</>}
