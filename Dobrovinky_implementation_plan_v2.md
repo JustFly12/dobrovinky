@@ -755,3 +755,30 @@ Settled and removed from this list: the API cap (O8, formerly D3), access and ho
 ## 14. Later, outside this plan
 
 A custom domain, opening the site to the public (which brings the rights questions back), search, and consolidating everything on the Hetzner server.
+
+## 15. Owner amendments and deferred backlog — 2026-11-28
+
+This section records later owner instructions and supersedes conflicting requirements above. Task completion, validation evidence, active workers and remaining blockers are tracked in [LEDGER.md](LEDGER.md); this plan holds the requirements and deferred scope. Backlog items below are recorded for later, not instructions to change the current UI immediately.
+
+### Accepted scope changes
+
+- **No password:** the owner removed the passphrase requirement. The password page and gate have been removed and independently reviewed. Keep robots exclusion and noindex; do not restore login from the original requirements or definition of done.
+- **Mobile first, desktop deferred:** concentrate on mobile. Do not start desktop implementation or desktop-specific validation without separate explicit owner permission. T-207 is deferred; later dependency chains must not automatically start it. Mobile integration may proceed after accepted mobile UI work and backend prerequisites.
+- **No empty ad replacements:** empty Dobrovinky/house rectangles, their reserved dimensions and gaps were removed. Do not restore blank ad-sized placeholders. Actual populated joke cards remain planned; missing joke content leaves no empty reservation.
+- **Card previews:** news cards now show their article preview/perex below the headline, including matching Czech copy for paired article fixtures. This feedback change passed scoped independent review; broader T-202 acceptance is still separate.
+
+### Deferred mobile UI backlog
+
+| ID | Item | Later acceptance | Status |
+|---|---|---|---|
+| UI-B01 | Adjust the wordmark to `Dobrovinky.cz`. | All letters and `.cz` black except the `in` letters highlighted red, following the owner's described Novinky color treatment. Retain the established Dobrovinky project name; the spoken “Dubrovnik” is treated as a transcription variant, not a rename. This is display text, not a domain purchase or hosting change. | Deferred; not implemented |
+| UI-B02 | Add two links/buttons at the mobile header's top right. | Match the saved reference's visual placement and two color treatments using independent markup. Exact labels and meaningful destinations are to be settled when implementing; no fake account actions or claim of working language switching. | Deferred; not implemented |
+| UI-B03 | Remove the header slogan. | Remove “Dobré zprávy, lepší den.” without replacing it with another invented tagline. | Deferred; not implemented |
+| UI-B04 | Add double-chevron treatment to category subheadings. | Category/section subheadings have the reference-like two-chevron visual affordance, with an accessible real category link where navigation is offered. Draw independently; do not copy reference assets. | Deferred; not implemented |
+| UI-B05 | Whole-site language selection: Czech, Russian and English. | A later language selector changes the whole site's interface and displayed content to the selected language. This is separate from the existing per-article Czech/original switch. Resolve three-language controls and content availability in that future phase; UI-B02 does not implement this feature. | Future feature; not implemented |
+
+These requests do not authorize desktop work. Additional owner UI feedback can be added here before implementation.
+
+### G2 owner approval — 2026-11-29
+
+The owner approved the current mobile prototype through the G2 phone-review question. Completion evidence and remaining implementation are tracked in LEDGER.md. The deferred mobile header backlog above remains scheduled for later; desktop still requires separate explicit permission. This approval does not authorize G3 API spending or G4 deployment.
