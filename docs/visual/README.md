@@ -1,10 +1,12 @@
 # Mobile visual regression
 
-Run against an existing local preview; the ignored local config disables Playwright's web server and uses 127.0.0.1:3000:
+Run the complete suite against a dedicated SQLite fixture and isolated production-mode loopback server.
 
 ```sh
-npx playwright test --config=.local/no-password.config.ts e2e/visual.spec.ts --workers=1
+npm run test:visual -- --workers=1
 ```
+
+Playwright migrates and seeds a new local G2 fixture database through the test launcher before building and starting Next. It freezes the fixture clock and generates a one-run cursor key. The server binds to port 3217 by default. Set `DOBROVINKY_TEST_PORT` to an available port when needed. To use a separately started database-backed fixture preview, set `DOBROVINKY_TEST_URL` to its loopback URL.
 
 The suite tests 360, 375, 390, 412 and 430 CSS px in Chromium. It compares representative retained header, menu, home card, category, article and footer measurements with the T-101 JSON: applicable dimensions and horizontal positions within 1 px, and relevant computed type and colors exactly. Owner-added previews, compact jokes, omitted ads and differing fixture content make absolute document offsets and text-dependent heights unsuitable reference contracts. Georgia is followed by bundled Gelasio in feed/category stacks; article already prioritizes Gelasio. Android device resolution remains untested.
 

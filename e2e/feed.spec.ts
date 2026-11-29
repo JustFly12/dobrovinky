@@ -9,7 +9,7 @@ test('category filters fixtures and provides an honest empty state', async ({ pa
   await expect(page.locator('[data-story]')).not.toHaveCount(0);
   await expect(page.locator('[data-story][data-category]:not([data-category="zvirata"])')).toHaveCount(0);
   await page.goto('/kategorie/veda');
-  await expect(page.getByText('V této rubrice zatím nejsou žádné ukázky.')).toBeVisible();
+  await expect(page.getByText('V této rubrice zatím nejsou žádné články.')).toBeVisible();
 });
 
 for (const width of [360, 375, 390, 412, 430]) {

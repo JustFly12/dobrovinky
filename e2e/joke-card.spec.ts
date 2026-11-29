@@ -78,7 +78,9 @@ test('missing and invalid prototype data render no reservation', async () => {
   try {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     const { JokeCard } = require('../app/joke-card');
-    for (const joke of [undefined, null, { text: ' ', source_page: 'https://www.alik.cz/v/kratke' }, { text: 'Text', source_page: '' }, { text: 'a\nb', source_page: 'https://www.alik.cz/v/kratke' }, { text: 42, source_page: 'https://www.alik.cz/v/kratke' }, { text: 'Text', source_page: 'https://example.com' }]) {
+    const source = { id: 'sample', label: 'Alík.cz', attributionUrl: 'https://www.alik.cz/v/kratke' };
+    for (const joke of [undefined, null, { ...source, text: ' ' }, { ...source, text: 'Text', attributionUrl: '' },
+      { ...source, text: 'a\nb' }, { ...source, text: 42 }, { ...source, text: 'Text', attributionUrl: 'javascript:alert(1)' }]) {
       expect(renderToStaticMarkup(React.createElement(JokeCard, { joke }))).toBe('');
     }
   } finally { require.extensions['.css'] = prior; }

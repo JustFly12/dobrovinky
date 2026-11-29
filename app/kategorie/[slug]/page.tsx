@@ -1,21 +1,26 @@
-import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { allTopics } from '../../categories';
-import { CategoryFeed } from '../../feed';
+import { CategoryFeed, feedIsFixture } from '../../feed';
+import { MobileShell, orderedTopics } from '../../mobile-shell';
+import { readPage, validSlug, type FeedSearch } from '../../reader-page';
 import { CategoryHeading } from './title';
 import styles from '../../page.module.css';
 
-export function generateStaticParams() { return allTopics.map(topic => ({ slug: topic.id })); }
-export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
-  const topic = allTopics.find(item => item.id === slug);
-  if (!topic) notFound();
-  return <main className={styles.main}>
-    <div className={styles.promo}>Ukázkový obsah</div>
-    <nav className={styles.breadcrumb} aria-label="Drobečková navigace"><Link href="/">Dobrovinky</Link> › {topic.label}</nav>
-    <CategoryHeading label={topic.label} />
-    <p className={styles.notice}>Ukázkové články</p>
-    <section className={styles.topics}><h2>Prozkoumejte témata</h2><div>{allTopics.slice(0, 12).map(item => <Link key={item.id} href={`/kategorie/${item.id}`}>{item.label}</Link>)}</div></section>
-    <CategoryFeed slug={slug} />
-  </main>;
+export const dynamic = 'force-dynamic';
+
+export default async function CategoryPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: FeedSearch }) {
+  const slug = validSlug((await params).slug);
+  const page = await readPage({ kind: 'category', slug }, searchParams);
+  if (page?.kind !== 'category') notFound();
+  const { category, catalog, feed } = page;
+  const topics = orderedTopics(catalog).slice(0, 12);
+  const fixture = feedIsFixture(feed);
+  return <MobileShell catalog={catalog}><main className={styles.main}>
+    {fixture && <div className={styles.promo}>Ukázkový obsah</div>}
+    {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+    <nav className={styles.breadcrumb} aria-label="Drobečková navigace"><a href="/">Dobrovinky</a> › {category.label}</nav>
+    <CategoryHeading label={category.label} />
+    {fixture && <p className={styles.notice}>Ukázkové články</p>}
+    <section className={styles.topics}><h2>Prozkoumejte témata</h2><div>{topics.map(item => <a key={item.id} href={`/kategorie/${item.slug}`}>{item.label}</a>)}</div></section>
+    <CategoryFeed page={feed} catalog={catalog} slug={slug} />
+  </main></MobileShell>;
 }

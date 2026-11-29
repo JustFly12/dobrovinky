@@ -1,39 +1,50 @@
 'use client';
 
 import { useState } from 'react';
+import type { TextVersion } from '../../../lib/db/types';
 import styles from './article.module.css';
 
-type Version = { headline: string; perex: string; caption: string; body: string[] };
-type Story = { image: { src: string; width: number; height: number; alt: string; credit: string; sourceUrl: string } };
-type Translation = { language: string; languageName: string; publisher: string; sourceUrl: string; original: Version };
+type Photo = { src: string; width: number; height: number; alt: string; credit: string; creator: string | null;
+  sourceUrl: string; license: string | null; licenseUrl: string | null; illustrationCaption?: string };
+type Publisher = { name: string; url: string; byline: string | null };
+type Translation = { languageName: string; notice: string; original: TextVersion };
 
-export default function Article({ story, czech, translated }: { story: Story; czech: Version; translated?: Translation }) {
+export default function Article({ photo, publisher, czech, translated, fixture, date }: {
+  photo: Photo; publisher: Publisher; czech: TextVersion; translated?: Translation; fixture: boolean;
+  date?: { iso: string; label: string };
+}) {
   const [original, setOriginal] = useState(false);
   const version = original && translated ? translated.original : czech;
   return <main className={styles.main}>
     <article>
       <div className={styles.intro}>
-        <p className={styles.demo}>Fiktivní ukázkový článek</p>
-        <h1 lang={original ? translated?.language : 'cs'}>{version.headline}</h1>
+        {fixture && <p className={styles.demo}>Fiktivní ukázkový článek</p>}
+        <h1 lang={version.language}>{version.headline}</h1>
         {translated && <div className={styles.language} role="group" aria-label="Jazyk článku">
           <span>Jazyk článku:</span>{' '}
           <button type="button" aria-pressed={!original} onClick={() => setOriginal(false)}>Čeština</button>
           <span aria-hidden="true"> | </span>
           <button type="button" aria-pressed={original} onClick={() => setOriginal(true)}>Originál ({translated.languageName})</button>
         </div>}
-        <p className={styles.attribution}>Vydavatel: {translated?.publisher ?? 'Dobrovinky – ukázka'}</p>
-        {translated && <p className={styles.notice}>Strojově asistovaný překlad do češtiny. Jde o fiktivní ukázku.</p>}
-        <a className={styles.source} href={translated?.sourceUrl ?? 'https://example.com/demo'}>Přejít na zdroj článku</a>
+        <p className={styles.attribution}>Vydavatel: {publisher.name}</p>
+        {date && <p className={styles.attribution}>{publisher.byline && <>{publisher.byline} · </>}<time dateTime={date.iso}>{date.label}</time></p>}
+        {translated && <p className={styles.notice}>{translated.notice}</p>}
+        <a className={styles.source} href={publisher.url}>Přejít na zdroj článku</a>
       </div>
       <figure className={styles.figure}>
-        {/* The source fixture supplies a stable local image and its attribution. */}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={story.image.src} width={story.image.width} height={story.image.height} alt={story.image.alt} />
-        <figcaption><span data-caption lang={original ? translated?.language : 'cs'}>{version.caption}</span> <span>Foto: <a href={story.image.sourceUrl}>{story.image.credit}</a></span></figcaption>
+        <img src={photo.src} width={photo.width} height={photo.height} alt={photo.alt} />
+        <figcaption>
+          {version.captions.length > 0 && <><span data-caption lang={version.language}>{version.captions.join(' · ')}</span>{' '}</>}
+          {photo.illustrationCaption && <>{photo.illustrationCaption}.{' '}</>}
+          <span>Foto: <a href={photo.sourceUrl}>{photo.credit}</a></span>
+          {!fixture && photo.creator && !photo.credit.includes(photo.creator) && <>{' · '}{photo.creator}</>}
+          {!fixture && photo.license && <>{' · '}{photo.licenseUrl ? <a href={photo.licenseUrl}>{photo.license}</a> : photo.license}</>}
+        </figcaption>
       </figure>
-      <div lang={original ? translated?.language : 'cs'}>
+      <div lang={version.language}>
         <p className={styles.perex} data-perex>{version.perex}</p>
-        <div className={styles.body} data-body>{version.body.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
+        <div className={styles.body} data-body>{version.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
       </div>
     </article>
   </main>;

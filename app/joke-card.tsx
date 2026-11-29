@@ -1,13 +1,21 @@
+import type { PublicJoke } from '../lib/db/types';
 import styles from './joke-card.module.css';
 
-export type PrototypeJoke = { text: string; source_page: string };
+function sourceUrl(url: string) {
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'https:' && !parsed.username && !parsed.password ? parsed.href : null;
+  } catch { return null; }
+}
 
-// These two source fixtures are a static prototype, not an approved production pool.
-export function JokeCard({ joke }: { joke?: PrototypeJoke | null }) {
-  if (!joke || typeof joke.text !== 'string' || !joke.text.trim() || /[\r\n]/.test(joke.text) || typeof joke.source_page !== 'string' || !/^https:\/\/www\.alik\.cz\/v\/kratke(?:\/2)?$/.test(joke.source_page)) return null;
-  return <aside className={styles.card} data-joke-card aria-label="Ukázkový vtip">
-    <span className={styles.label}>Vtip · ukázka</span>
+export function JokeCard({ joke }: { joke?: PublicJoke | null }) {
+  if (!joke || typeof joke.text !== 'string' || !joke.text.trim() || /[\r\n]/.test(joke.text) || !joke.label?.trim()) return null;
+  const href = sourceUrl(joke.attributionUrl);
+  if (!href) return null;
+  const fixture = joke.id.startsWith('g2-fixture:');
+  return <aside className={styles.card} data-joke-card aria-label={fixture ? 'Ukázkový vtip' : 'Vtip'}>
+    <span className={styles.label}>{fixture ? 'Vtip · ukázka' : 'Vtip'}</span>
     <p className={styles.text} data-joke-text>{joke.text}</p>
-    <a className={styles.source} href={joke.source_page}>Zdroj: Alík.cz</a>
+    <a className={styles.source} href={href}>Zdroj: {joke.label}</a>
   </aside>;
 }

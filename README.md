@@ -1,6 +1,6 @@
 # Dobrovinky
 
-A Czech calm-news reader with whole-article Czech/original versions, varied images and source-attributed jokes. The mobile demo is approved; backend implementation is in progress. There is no visitor password. Desktop work and production deployment remain separately gated.
+A Czech calm-news reader with whole-article Czech/original versions, varied images and source-attributed jokes. The approved mobile design reads published articles from the local database. There is no visitor password. Desktop work and production deployment remain separately gated.
 
 ## Project records
 
@@ -23,10 +23,9 @@ Use Node 22.23.3 or a compatible supported Node 22 runtime.
 npm ci
 npm run security:install
 npm run security:hooks
-npm run dev -- --hostname 127.0.0.1
 ```
 
-The current fixture-based reader needs no provider credentials. Copy only sanitized configuration from [.env.example](.env.example) into an ignored local environment file when required. Local database setup is described in [the database guide](docs/database/README.md).
+For a local preview, follow the [database guide](docs/database/README.md) to migrate an empty database or explicitly seed a separate G2 demo database. Then run the reader with a locally generated cursor key. Copy settings from [.env.example](.env.example) into an ignored local environment file when needed.
 
 ```sh
 npm test
@@ -35,6 +34,7 @@ npm run lint
 npm run test:security
 npm run security:history
 npm run security:snapshot
+npm run test:mobile:production
 ```
 
 The [visual-test guide](docs/visual/README.md) explains platform-specific own baselines and local-only reference inputs. Reference captures and research scratch are excluded from Git; reviewed demo images and own test baselines are deliberately versioned.

@@ -1,71 +1,136 @@
-import Link from 'next/link';
-import articles from '../fixtures/news/articles.json';
-import paired from '../fixtures/article-versions/paired.json';
-import { allTopics, categories } from './categories';
+import { Fragment } from 'react';
+import type { PublicCard, PublicCategory, RenditionRole } from '../lib/db/types';
+import type { FeedPage } from '../lib/feed/assemble';
+import { isVisualImage, renderedImage } from '../lib/web/media';
 import styles from './feed.module.css';
 import { JokeCard } from './joke-card';
-import jokeFixtures from '../docs/research/joke-fixtures.json';
 
-type Article = (typeof articles)[number];
-const topicLabel = (id: string) => allTopics.find(topic => topic.id === id)?.label ?? id;
+type Kind = 'lead' | 'wide' | 'thumb' | 'portrait';
+type Variant = 'lead' | 'categoryLead' | 'right' | 'left' | 'timelineRow' | 'feature' | 'opinion';
+type Topics = ReadonlyMap<string, PublicCategory>;
+const roles: Record<Kind, RenditionRole> = { lead: 'card-wide', wide: 'small-wide', thumb: 'thumb', portrait: 'portrait' };
+const date = new Intl.DateTimeFormat('cs', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' });
+const cards = (page: FeedPage) => [...page.featured, ...page.timeline];
+export const feedIsFixture = (page: FeedPage) => {
+  const items = cards(page);
+  return items.length > 0 && items.every(article => isVisualImage(article.image));
+};
 
-function Photo({ article, kind }: { article: Article; kind: 'lead' | 'wide' | 'thumb' | 'portrait' }) {
-  return <img className={styles[kind]} src={article.image.src} alt={article.image.alt} width={article.image.width} height={article.image.height} loading={kind === 'lead' ? 'eager' : 'lazy'} />;
+function Photo({ article, kind }: { article: PublicCard; kind: Kind }) {
+  const image = renderedImage(article.image, roles[kind]);
+  if (!image) return null;
+  // Dimensions and the prebuilt rendition come directly from the immutable manifest.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img className={styles[kind]} {...image} alt={image.alt} loading={kind === 'lead' ? 'eager' : 'lazy'} />;
 }
 
-function Story({ article, variant = 'right' }: { article: Article; variant?: 'lead' | 'categoryLead' | 'right' | 'left' | 'timelineRow' | 'feature' | 'opinion' }) {
+function Story({ article, topic, variant = 'right' }: { article: PublicCard; topic?: PublicCategory; variant?: Variant }) {
   const lead = variant === 'lead' || variant === 'categoryLead' || variant === 'feature';
   const imageFirst = variant === 'categoryLead';
   const href = `/clanek/${article.slug}`;
-  const version = paired[article.slug as keyof typeof paired];
-  const czech = version && 'cs' in version ? version.cs : null;
-  return <article className={`${styles.story} ${styles[variant]}`} data-story data-category={article.categoryId} data-variant={variant === 'timelineRow' ? 'timeline' : variant} data-opinion={variant === 'opinion' ? '' : undefined}>
-    {imageFirst && <Link href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind="wide" /></Link>}
-    {!lead && variant === 'left' && <Link href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind="thumb" /></Link>}
+  const fixture = isVisualImage(article.image);
+  const label = topic?.label;
+  const meta = variant === 'timelineRow'
+    ? fixture ? 'Ukázka' : <time dateTime={new Date(article.releasedAt).toISOString()}>{date.format(article.releasedAt)}</time>
+    : <>{label}{fixture && `${label ? ' · ' : ''}ukázka`}</>;
+  return <article className={`${styles.story} ${styles[variant]}`} data-story data-category={topic?.slug ?? article.categoryId} data-variant={variant === 'timelineRow' ? 'timeline' : variant} data-opinion={variant === 'opinion' ? '' : undefined}>
+    {imageFirst && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind="wide" /></a>}
+    {!lead && variant === 'left' && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind="thumb" /></a>}
     <div className={styles.storyText}>
-      {variant === 'timelineRow' && <span className={styles.meta}>Ukázka</span>}
-      <h2><Link href={href}>{czech?.headline ?? article.title}</Link></h2>
-      <p className={styles.perex} data-perex>{czech?.perex ?? article.perex}</p>
-      {variant !== 'timelineRow' && <span className={styles.meta}>{topicLabel(article.categoryId)} · ukázka</span>}
+      {variant === 'timelineRow' && <span className={styles.meta}>{meta}</span>}
+      <h2><a href={href}>{article.headline}</a></h2>
+      <p className={styles.perex} data-perex>{article.perex}</p>
+      {variant !== 'timelineRow' && (label || fixture) && <span className={styles.meta}>{meta}</span>}
     </div>
-    {!lead && variant !== 'left' && <Link href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind={variant === 'opinion' ? 'portrait' : 'thumb'} /></Link>}
-    {(variant === 'lead' || variant === 'feature') && <Link href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind={variant === 'lead' ? 'lead' : 'wide'} /></Link>}
+    {!lead && variant !== 'left' && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind={variant === 'opinion' ? 'portrait' : 'thumb'} /></a>}
+    {(variant === 'lead' || variant === 'feature') && <a href={href} tabIndex={-1} aria-hidden="true"><Photo article={article} kind={variant === 'lead' ? 'lead' : 'wide'} /></a>}
   </article>;
 }
 
-function SecondaryLinks({ items }: { items: Article[] }) {
-  return <ul className={styles.secondary} data-section-secondary>{items.map(article => <li key={article.id}><Link href={`/kategorie/${article.categoryId}`}>Další ukázky: {topicLabel(article.categoryId)}</Link></li>)}</ul>;
+function SecondaryLinks({ items, topics, fixture }: { items: PublicCard[]; topics: Topics; fixture: boolean }) {
+  const links = items.flatMap(article => {
+    const topic = topics.get(article.categoryId);
+    return topic ? [{ key: article.id, topic }] : [];
+  });
+  const displayed = fixture ? links : [...new Map(links.map(link => [link.topic.id, link])).values()];
+  if (!displayed.length) return null;
+  return <ul className={styles.secondary} data-section-secondary>{displayed.map(({ key, topic }) => <li key={key}><a href={`/kategorie/${topic.slug}`}>{fixture ? 'Další ukázky: ' : 'Další články: '}{topic.label}</a></li>)}</ul>;
 }
 
-function Credits({ items }: { items: Article[] }) {
-  return <details className={styles.credits}><summary>Autoři a licence fotografií</summary><ul>{items.map(article => <li key={article.id}><a href={article.image.sourceUrl}>{article.image.credit}</a> · <a href={article.image.licenseUrl}>{article.image.license}</a></li>)}</ul></details>;
+function Credits({ items }: { items: PublicCard[] }) {
+  if (!items.length) return null;
+  return <details className={styles.credits}><summary>Autoři a licence fotografií</summary><ul>{items.map(({ id, image }) => <li key={id}>
+    <a href={image.sourcePageUrl}>{image.credit}</a>{image.license && <> · {image.licenseUrl ? <a href={image.licenseUrl}>{image.license}</a> : image.license}</>}
+  </li>)}</ul></details>;
 }
 
-export function HomeFeed() {
-  const first = articles.slice(0, 8), timeline = articles.slice(8, 14), sections = articles.slice(14, 34), suggested = articles.slice(34, 40), tiles = articles.slice(40);
+function Continuation({ page, path }: { page: FeedPage; path: string }) {
+  if (!page.nextCursor) return null;
+  return <a className={styles.continuation} rel="next" href={`${path}?cursor=${encodeURIComponent(page.nextCursor)}`}>Další články</a>;
+}
+
+export function HomeFeed({ page, catalog }: { page: FeedPage; catalog: PublicCategory[] }) {
+  const items = cards(page);
+  const fixture = feedIsFixture(page);
+  const topics = new Map(catalog.map(topic => [topic.id, topic]));
+  const jokes = new Map(page.jokes.map(slot => [slot.afterStory, slot.joke]));
+  const offset = page.storiesBefore;
+  const segment = (start: number, end = Infinity) => items.slice(Math.max(0, start - offset), Math.max(0, end - offset));
+  function story(article: PublicCard, index: number, variant?: Variant) {
+    return <Fragment key={article.id}>
+      <Story article={article} topic={topics.get(article.categoryId)} variant={variant} />
+      {jokes.has(index + 1) && <JokeCard joke={jokes.get(index + 1)} />}
+    </Fragment>;
+  }
+  const at = (article: PublicCard) => offset + items.indexOf(article);
+  const first = segment(0, 8), timeline = segment(8, 14), tiles = segment(34, 37), suggested = segment(37, 43), older = segment(43);
   return <main className={styles.feed}>
-    <div className={styles.strip}><h1>Dobrovinky</h1><strong>Ukázkový obsah</strong></div>
-    <Story article={first[0]} variant="lead" />
-    {first.slice(1, 4).map(article => <Story key={article.id} article={article} />)}
-    <JokeCard joke={jokeFixtures.fixtures[0]} />
-    {first.slice(4).map((article, i) => <Story key={article.id} article={article} variant={i === 3 ? 'opinion' : 'right'} />)}
-    <section className={styles.timelineGroup} data-timeline><h2>Další ukázky</h2>{timeline.map(article => <Story key={article.id} article={article} variant="timelineRow" />)}</section>
-    <JokeCard joke={jokeFixtures.fixtures[1]} />
-    {Array.from({ length: 5 }, (_, index) => {
-      const group = sections.slice(index * 4, index * 4 + 4);
-      return <section className={styles.section} key={group[0].id}><h2>{['Kultura a města', 'Kultura a řemesla', 'Objevujte', 'Cesty a krajina', 'Další témata'][index]}</h2><Story article={group[0]} variant="left" /><SecondaryLinks items={group.slice(1, 3)} /><div className={styles.topicLinks} data-section-topics><Link href={`/kategorie/${group[0].categoryId}`}>{topicLabel(group[0].categoryId)}</Link> · <Link href={`/kategorie/${group[1].categoryId}`}>{topicLabel(group[1].categoryId)}</Link></div>{group.slice(1).map(article => <Story key={article.id} article={article} />)}</section>;
+    <div className={styles.strip}><h1>Dobrovinky</h1>{fixture && <strong>Ukázkový obsah</strong>}</div>
+    {!items.length && !page.nextCursor && <p className={styles.empty}>Zatím tu nejsou žádné články.</p>}
+    {first.map(article => story(article, at(article), at(article) === 0 ? 'lead' : at(article) === 7 ? 'opinion' : 'right'))}
+    {timeline.length > 0 && <section className={styles.timelineGroup} data-timeline><h2>{fixture ? 'Další ukázky' : 'Další zprávy'}</h2>{timeline.map(article => {
+      // The second slot belongs after the entire timeline section.
+      const index = at(article);
+      return index === 13 ? <Story key={article.id} article={article} topic={topics.get(article.categoryId)} variant="timelineRow" /> : story(article, index, 'timelineRow');
+    })}</section>}
+    {jokes.has(14) && <JokeCard joke={jokes.get(14)} />}
+    {['Kultura a města', 'Kultura a řemesla', 'Objevujte', 'Cesty a krajina', 'Další témata'].map((label, index) => {
+      const start = 14 + index * 4;
+      const group = segment(start, start + 4);
+      if (!group.length) return null;
+      const [first, ...rest] = group;
+      const firstTopic = topics.get(first.categoryId);
+      const links = fixture ? group.slice(0, 2).flatMap(article => topics.get(article.categoryId) ?? []) : firstTopic ? [firstTopic] : [];
+      const secondary = fixture ? rest.slice(0, 2) : rest.filter(article => article.categoryId !== first.categoryId);
+      const sameTopic = group.every(article => article.categoryId === first.categoryId);
+      return <section className={styles.section} key={first.id}>
+        <h2>{fixture ? label : (sameTopic && firstTopic?.label) || 'Další témata'}</h2>
+        {story(first, at(first), 'left')}
+        <SecondaryLinks items={secondary} topics={topics} fixture={fixture} />
+        {links.length > 0 && <div className={styles.topicLinks} data-section-topics>{links.map((topic, i) => <Fragment key={`${topic.id}-${i}`}>{i > 0 && ' · '}<a href={`/kategorie/${topic.slug}`}>{topic.label}</a></Fragment>)}</div>}
+        {rest.map(article => story(article, at(article)))}
+      </section>;
     })}
-    <section className={styles.section}><h2>Vybraná témata</h2><Story article={tiles[0]} variant="feature" /><SecondaryLinks items={tiles.slice(1)} />{tiles.slice(1).map(article => <Story key={article.id} article={article} variant="left" />)}</section>
-    <section className={`${styles.section} ${styles.suggested}`} data-suggested><h2>Mohlo by vás zajímat</h2>{suggested.map(article => <Story key={article.id} article={article} variant="left" />)}</section>
-    <Credits items={articles} />
+    {tiles.length > 0 && <section className={styles.section}><h2>Vybraná témata</h2>{story(tiles[0], at(tiles[0]), 'feature')}
+      <SecondaryLinks items={tiles.slice(1)} topics={topics} fixture={fixture} />{tiles.slice(1).map(article => story(article, at(article), 'left'))}</section>}
+    {suggested.length > 0 && <section className={`${styles.section} ${styles.suggested}`} data-suggested><h2>Mohlo by vás zajímat</h2>{suggested.map(article => story(article, at(article), 'left'))}</section>}
+    {older.map(article => story(article, at(article), 'left'))}
+    <Continuation page={page} path="/" />
+    <Credits items={items} />
   </main>;
 }
 
-export function CategoryFeed({ slug }: { slug: string }) {
-  const parent = categories.find(category => category.id === slug);
-  const ids = [slug, ...(parent?.children?.map(child => child.id) ?? [])];
-  const items = articles.filter(article => ids.includes(article.categoryId));
-  const list = items.length > 4 ? items.slice(1, -1) : items.slice(1);
-  const post = items.length > 4 ? items[items.length - 1] : null;
-  return <>{items.length ? <><Story article={items[0]} variant="categoryLead" /><div data-category-list>{list.map(article => <Story key={article.id} article={article} variant="left" />)}</div>{post && <Story article={post} variant="lead" />}<Credits items={items} /></> : <p className={styles.empty}>V této rubrice zatím nejsou žádné ukázky.</p>}</>;
+export function CategoryFeed({ page, catalog, slug }: { page: FeedPage; catalog: PublicCategory[]; slug: string }) {
+  const items = cards(page);
+  const topics = new Map(catalog.map(topic => [topic.id, topic]));
+  const [lead, ...rest] = items;
+  const post = items.length > 4 && page.storiesBefore === 0 ? rest.pop() : undefined;
+  return <>
+    {!lead && !page.nextCursor && <p className={styles.empty}>V této rubrice zatím nejsou žádné články.</p>}
+    {lead && <Story article={lead} topic={topics.get(lead.categoryId)} variant={page.storiesBefore === 0 ? 'categoryLead' : 'left'} />}
+    {rest.length > 0 && <div data-category-list>{rest.map(article => <Story key={article.id} article={article} topic={topics.get(article.categoryId)} variant="left" />)}</div>}
+    {post && <Story article={post} topic={topics.get(post.categoryId)} variant="lead" />}
+    <Continuation page={page} path={`/kategorie/${slug}`} />
+    <Credits items={items} />
+  </>;
 }
