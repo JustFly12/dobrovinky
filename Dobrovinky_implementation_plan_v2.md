@@ -786,3 +786,8 @@ The owner approved the current mobile prototype through the G2 phone-review ques
 ### Hub context handoff — 2026-11-29
 
 The owner approved a fresh hub chat at the next independently accepted task checkpoint. Finish the current task review, commit a concise HANDOFF.md, then create a fresh chat in the same saved project and canonical checkout. The new hub continues the authorized plan from repository records; preserve active-work and shared-index ownership during the transition. Existing product decisions and G3/G4 gates remain unchanged. Context percentage is a checkpoint reminder rather than a documented model reliability cutoff.
+
+
+### Reddit discovery clarification — 2026-11-30
+
+Under O6, browser viewing of r/UpliftingNews and following its outbound publisher links is an accepted research route, including retrospective discovery by post date. Keep discovery provenance and the original article date and publisher. The historical RSS access finding remains specific to RSS. The current decision covers browser research; unattended production acquisition remains unverified. [Decision D-012](DECISIONS.md) · [Browser evidence](docs/research/sources.md#browser-discovery-verified-2026-11-30)
