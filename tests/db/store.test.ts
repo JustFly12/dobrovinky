@@ -601,25 +601,67 @@ it("rechecks frozen translation evidence after scheduling", async () => {
   expect(await f.reader.getArticle(a.id)).toBeNull();
 });
 
-it("recertifies a legacy published manifest only on the configured canonical delivery origin", async () => {
+it("restores a real v2 database without re-exposing its unbound foreign publication", async () => {
   const f = await fixture();
   await sources(f);
-  const a = await prepare(f, "legacy-safe", { language: "en" });
-  await publish(f, a.id, (await schedule(f, a.id, a.revision)).revision);
-  const expected = await f.reader.getArticle(a.id);
-  const db = new DatabaseSync(f.filename);
+  const { createWriter, computeTranslationEvidenceDigest } = await import("../../lib/db/writer");
+  const { createReader } = await import("../../lib/db/reader");
+  const foreign = await prepare(f, "legacy-foreign", { language: "en", amendTranslation(translation) {
+    translation.paragraphs[0] = "Údaj z jiného příběhu.";
+    translation.fidelityDigest = computeTranslationEvidenceDigest(translation);
+  } });
+  await publish(f, foreign.id, (await schedule(f, foreign.id, foreign.revision)).revision);
+  f.advance(900_000);
+  const native = await prepare(f, "legacy-native");
+  await publish(f, native.id, (await schedule(f, native.id, native.revision)).revision);
+  await f.writer.featureHour(f.fence, day, [foreign.id, native.id]);
+  const nativeProjection = await f.reader.getArticle(native.id);
+
+  // Backfill the exact v2 schema with the columns available at that version. No v3 evidence is copied.
+  const target = { kind: "local" as const, filename: join(f.filename, "..", "v2.sqlite") };
+  const migrator = createMigrator(target, f.clock);
+  closes.push(() => migrator.close());
+  await migrator.migrate(2);
+  const legacy = new DatabaseSync(target.filename);
   try {
-    db.exec(`UPDATE rendition SET delivery_origin=NULL;
-      UPDATE article SET legacy_evidence=1 WHERE state='published';
-      UPDATE article_version SET fidelity_digest=NULL,fidelity_full_review_id=NULL WHERE role='translation';
-      UPDATE public_article SET delivery_verified=0`);
-  } finally { db.close(); }
-  expect(await f.reader.getArticle(a.id)).toBeNull();
-  const { createWriter } = await import("../../lib/db/writer");
-  const wrong = createWriter(f.target, { clock: f.clock, mediaDeliveryOrigin: "https://wrong.example.org" });
+    legacy.prepare("ATTACH DATABASE ? AS fixture").run(f.filename);
+    legacy.exec("BEGIN IMMEDIATE; PRAGMA defer_foreign_keys=ON");
+    const tables = legacy.prepare("SELECT name FROM main.sqlite_schema WHERE type='table' AND name<>'schema_migration'").all();
+    for (const row of tables) {
+      const name = String(row.name);
+      const columns = legacy.prepare(`PRAGMA main.table_info(${name})`).all().map(column => String(column.name)).join(",");
+      legacy.exec(`DELETE FROM main.${name}; INSERT INTO main.${name} (${columns}) SELECT ${columns} FROM fixture.${name}`);
+    }
+    legacy.exec("COMMIT");
+    expect(legacy.prepare("SELECT json_extract(czech,'$.paragraphs[0]') AS paragraph FROM public_article WHERE id=?")
+      .get(foreign.id)?.paragraph).toBe("Údaj z jiného příběhu.");
+  } finally { legacy.close(); }
+
+  expect(await migrator.migrate()).toEqual({ from: 2, to: 3, applied: [3] });
+  const writer = createWriter(target, { clock: f.clock, mediaDeliveryOrigin: mediaOrigin });
+  const reader = createReader(target);
+  closes.push(() => reader.close(), () => writer.close());
+  expect(await reader.getArticle(foreign.id)).toBeNull();
+  const fence = (await writer.claim({ job: "restore", owner: "operator", dueAt: f.clock(), ttlMs: 3_600_000 }))!;
+  const wrong = createWriter(target, { clock: f.clock, mediaDeliveryOrigin: "https://wrong.example.org" });
   closes.push(() => wrong.close());
-  await expect(wrong.beginRestoredIncarnation(f.fence)).rejects.toThrow(/delivery URL/i);
-  expect(await f.reader.getArticle(a.id)).toBeNull();
-  await f.writer.beginRestoredIncarnation(f.fence);
-  expect(await f.reader.getArticle(a.id)).toEqual(expected);
+  await expect(wrong.beginRestoredIncarnation(fence)).rejects.toThrow(/delivery URL/i);
+  await writer.beginRestoredIncarnation(fence);
+  expect(await reader.getArticle(native.id)).toEqual(nativeProjection);
+  expect(await reader.getArticle(foreign.id)).toBeNull();
+  expect((await reader.scanCards({ limit: 100 })).cards.map(card => card.id)).toEqual([native.id]);
+  expect((await reader.scanCards({ limit: 100, categoryId: "root" })).cards.map(card => card.id)).toEqual([native.id]);
+  expect((await reader.getFeatures(day)).map(card => card.id)).toEqual([native.id]);
+
+  const restored = new DatabaseSync(target.filename, { readOnly: true });
+  try {
+    expect(restored.prepare("SELECT state,release_seq FROM article WHERE id=?").get(foreign.id))
+      .toMatchObject({ state: "published", release_seq: 1 });
+    expect(restored.prepare("SELECT json_extract(paragraphs,'$[0]') AS paragraph FROM article_version WHERE article_id=? AND role='translation'")
+      .get(foreign.id)?.paragraph).toBe("Údaj z jiného příběhu.");
+    for (const table of ["public_article", "public_category_member", "public_feature"]) {
+      const key = table === "public_article" ? "id" : "article_id";
+      expect(restored.prepare(`SELECT 1 FROM ${table} WHERE ${key}=?`).get(foreign.id)).toBeUndefined();
+    }
+  } finally { restored.close(); }
 });

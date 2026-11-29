@@ -321,17 +321,13 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
     const fullReviewId = optionalStr(translation, "fidelity_full_review_id");
     const fidelityDigest = optionalStr(translation, "fidelity_digest");
     const escalation = optionalStr(translation, "escalation_usage_id");
-    if (fullReviewId !== null && fidelityDigest !== null) {
-      assertTranslationEvidence({
-        ...translated, fullReviewId, fidelityDigest,
-        extractionId: str(translation, "extraction_id"), extractionDigest: str(translation, "extraction_digest"),
-        model: str(translation, "translation_model"), modelVersion: str(translation, "translation_version"),
-      }, extraction, str(article, "full_review_id"));
-      await assertFidelityReceipt(tx, escalation, fidelityDigest);
-    } else if (mode !== "history" || article.legacy_evidence !== 1 ||
-        fullReviewId !== null || fidelityDigest !== null || escalation !== null) {
-      throw new DbError("Translation fidelity evidence is missing");
-    }
+    if (fullReviewId === null || fidelityDigest === null) throw new DbError("Translation fidelity evidence is missing");
+    assertTranslationEvidence({
+      ...translated, fullReviewId, fidelityDigest,
+      extractionId: str(translation, "extraction_id"), extractionDigest: str(translation, "extraction_digest"),
+      model: str(translation, "translation_model"), modelVersion: str(translation, "translation_version"),
+    }, extraction, str(article, "full_review_id"));
+    await assertFidelityReceipt(tx, escalation, fidelityDigest);
   }
   const publisher = required(await first(tx, "SELECT name FROM publisher WHERE id=?", [str(article, "publisher_id")]), "Unknown publisher");
   return { extraction, category, image, manifest, original: extracted, translation: translated, publisher };
@@ -542,8 +538,16 @@ export async function rebuildArticleProjections(tx: Session, legacyDeliveryOrigi
   await tx.run("DELETE FROM public_feature");
   await tx.run("DELETE FROM public_category_member");
   await tx.run("DELETE FROM public_article");
-  const articles = await tx.query("SELECT * FROM article WHERE state='published' ORDER BY release_seq");
-  for (const row of articles) await projectArticle(tx, row, await loadArticleEvidence(tx, row, "history", legacyDeliveryOrigin));
+  const articles = await tx.query(`SELECT a.*,e.language AS extraction_language,EXISTS (
+    SELECT 1 FROM article_version v WHERE v.article_id=a.id AND v.role='translation'
+    AND v.fidelity_digest IS NOT NULL AND v.fidelity_full_review_id IS NOT NULL
+  ) AS has_fidelity_binding FROM article a JOIN extraction e ON e.id=a.extraction_id
+  WHERE a.state='published' ORDER BY a.release_seq`);
+  for (const row of articles) {
+    // Keep the private release history while withholding legacy pairs with no provable fidelity binding.
+    if (row.legacy_evidence === 1 && !isCzech(str(row, "extraction_language")) && row.has_fidelity_binding === 0) continue;
+    await projectArticle(tx, row, await loadArticleEvidence(tx, row, "history", legacyDeliveryOrigin));
+  }
   await tx.run(`INSERT INTO public_feature SELECT f.hour,f.rank,f.article_id FROM featured f
     JOIN public_article a ON a.id=f.article_id`);
 }
