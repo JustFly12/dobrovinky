@@ -71,11 +71,13 @@ it("imports cached observations while routes stay disabled and editorial approva
       const record = offline.prepare("SELECT text,provenance FROM joke_observation").get();
       expect(record?.text).toBe("Zaznam jedna.");
       expect(JSON.parse(String(record?.provenance))).toEqual({
-        adapter: "joke-html-v2", mode: "cached", pageUrl: page.url, listingUrl: null, externalId: null,
+        adapter: "joke-html-v3", mode: "cached", pageUrl: page.url, listingUrl: null, externalId: null,
         ordinal: 1, captureDigest: sha256(page.body),
       });
     } finally { offline.close(); }
     await f.writer.withdraw(f.fence, { requestId: "disable-yin", actor: "offline", targetKind: "source", targetId: "jokes-yin", reason: "test" });
+    await seedJokeSources(f.writer);
+    expect(await f.writer.getJokeSource("jokes-yin")).toBeNull();
     await expect(importCachedJokePage(f.writer, f.fence, page)).rejects.toThrow(/disabled/);
   } finally { f.close(); }
 });
@@ -154,7 +156,7 @@ it("caps concurrent top-up admissions globally and replaces expired admissions w
       f.at(bucket + 0.5);
       expect(await other.acquireJokeFetch(f.fence, yinOrigin, "replacement-yin")).toBeNull();
       await f.writer.releaseJokeFetch(f.fence, yinOrigin, "abandoned-yin");
-      const request = { sourceId: "jokes-yin", revision: 3, jokeAdmissionId: "abandoned-yin" };
+      const request = { sourceId: "jokes-yin", revision: 4, jokeAdmissionId: "abandoned-yin" };
       await expect(f.writer.beginIngestionRequest(f.fence, yinOrigin, 3000, request)).rejects.toThrow(/admission/);
       expect(await other.beginIngestionRequest(f.fence, yinOrigin, 3000,
         { ...request, jokeAdmissionId: "replacement-yin" })).toBeNull();
@@ -378,6 +380,128 @@ it("keeps an explicit legacy fit failure private even when the current validator
   } finally { f.close(); }
 });
 
+const alikUrl = "https://www.alik.cz/v/kratke";
+const nestedAlik = Buffer.from('<div class="vtip" data-link="/v/8"><div class="vtip-text">První<div>Druhý</div><div>Třetí</div></div></div>');
+const clearAlik = Buffer.from('<div class="vtip" data-link="/v/9"><div class="vtip-text">Úplný záznam.</div></div>');
+
+async function v5Jokes(adapter: "alik" | "yin", enabled = false) {
+  const db = target();
+  const clock = () => bucket * JOKE_BUCKET_MS;
+  const migrator = createMigrator(db, clock);
+  await migrator.migrate(5);
+  const writer = createWriter(db, { clock });
+  const seed = jokeSources.find(route => route.adapterKey === adapter)!;
+  await writer.putSource({ ...seed, adapterVersion: "joke-html-v1", revision: 1 });
+  const controls = { hostPaths: [seed.url], categories: ["owner-control"], minimumDelayMs: 9000,
+    robotsException: { origin: new URL(seed.url).origin, path: new URL(seed.url).pathname, at: clock(), reason: "fixture" } };
+  if (enabled) await writer.putSource({ ...seed, ...controls, adapterVersion: "joke-html-v1", revision: 2, enabled: true });
+  return { db, clock, writer, migrator, seed, controls };
+}
+
+function insertV5Joke(sql: DatabaseSync, id: string, text: string, state: "candidate" | "approved", card: number, body: Buffer, adapter = "joke-html-v1") {
+  const provenance = JSON.stringify({ adapter, mode: "cached", pageUrl: alikUrl,
+    listingUrl: null, externalId: `https://www.alik.cz/v/${card}`, ordinal: 1, captureDigest: sha256(body) });
+  sql.prepare(`INSERT INTO joke (id,source_id,item_key,attribution_url,label,text,digest,canonical_digest,similarity_signature,
+    provenance,fit_rules_version,fit,state) VALUES (?,'jokes-alik',?,?,'Alík.cz',?,?,?,'legacy',?,'1','pass',?)`)
+    .run(id, `old-card-${card}`, alikUrl, text, sha256(text), sha256(text.toLowerCase()), provenance, state);
+  sql.prepare("INSERT INTO joke_observation VALUES ('jokes-alik',?,?,?, ?,?,?,?,'fits','candidate')")
+    .run(`https://www.alik.cz/v/${card}`, sha256(text), sha256(provenance), id, alikUrl, text, provenance);
+}
+
+it("holds altered v1 text after replay and rejects caller-supplied current provenance", async () => {
+  const legacy = await v5Jokes("alik");
+  const { db, writer, migrator, clock, seed } = legacy;
+  const sql = new DatabaseSync(db.filename);
+  try {
+    insertV5Joke(sql, "old-nested", "PrvníDruhýTřetí", "candidate", 8, nestedAlik);
+    insertV5Joke(sql, "old-clear", "Úplný záznam.", "candidate", 9, clearAlik);
+    await migrator.migrate();
+    await seedJokeSources(writer);
+    const route = (await writer.getJokeSource(seed.id, false))!;
+    await writer.putSource({ ...seed, adapterVersion: route.adapterVersion, enabled: true, revision: route.revision + 1 });
+    const fence = (await writer.claim({ job: "v1-replay", owner: "fixture", dueAt: clock(), ttlMs: 60000 }))!;
+    expect(await importCachedJokePage(writer, fence, { adapter: "alik", url: alikUrl, body: nestedAlik })).toEqual([]);
+    const forged = observation("forged", "Text z ručního vstupu.", seed.id);
+    await writer.putJoke(fence, { ...forged, attributionUrl: alikUrl,
+      provenance: JSON.stringify({ adapter: route.adapterVersion, mode: "cached", pageUrl: alikUrl, captureDigest: sha256(nestedAlik) }),
+      digest: sha256(forged.text), canonicalDigest: sha256("fixture"), similaritySignature: "fixture", fitRulesVersion: "1", fit: "pass" });
+    await expect(writer.reviewJoke(fence, "old-nested", sha256("PrvníDruhýTřetí"), review("old-nested"))).rejects.toThrow(/extract/i);
+    await expect(writer.reviewJoke(fence, forged.id, sha256(forged.text), review(forged.id))).rejects.toThrow(/extract/i);
+    expect(await importCachedJokePage(writer, fence, { adapter: "alik", url: alikUrl, body: clearAlik }))
+      .toMatchObject([{ id: "old-clear" }]);
+    expect(await writer.reviewJoke(fence, "old-clear", sha256("Úplný záznam."), review("old-clear"))).toMatchObject({ state: "approved" });
+    expect(sql.prepare("SELECT text FROM joke_observation WHERE joke_id='old-nested'").get()).toMatchObject({ text: "PrvníDruhýTřetí" });
+  } finally { sql.close(); writer.close(); migrator.close(); }
+});
+
+it("keeps an approved and projected v1 row private after migration until its own text is proven", async () => {
+  const { db, writer, migrator, clock } = await v5Jokes("alik", true);
+  const sql = new DatabaseSync(db.filename);
+  const reader = createReader(db);
+  try {
+    insertV5Joke(sql, "bad-approved", "PrvníDruhýTřetí", "approved", 8, nestedAlik);
+    sql.exec(`INSERT INTO joke_pool VALUES (1,${bucket},'[]','v1');
+      INSERT INTO public_joke_pool_state SELECT * FROM joke_pool;
+      INSERT INTO joke_member VALUES (1,'bad-approved',0);
+      INSERT INTO public_joke_pool SELECT 1,0,id,text,label,attribution_url FROM joke WHERE id='bad-approved';
+      INSERT INTO joke_sequence VALUES (1,'legacy','{}');
+      INSERT INTO public_joke_sequence VALUES (1,0,2);
+      INSERT INTO public_joke_bucket VALUES (1,0,0,NULL),(1,1,NULL,NULL);`);
+    const before = await reader.getState();
+    expect(await reader.jokesForPage(bucket, 1, [0])).toMatchObject({ jokes: [{ id: "bad-approved" }] });
+    await migrator.migrate();
+    await seedJokeSources(writer);
+    await expect(reader.jokesForPage(bucket, 1, [0], before)).rejects.toMatchObject({ status: 409 });
+    expect(await reader.jokesForPage(bucket, 1, [0])).toMatchObject({ jokes: [null] });
+    expect(await writer.listApprovedJokes()).toEqual([]);
+    const fence = (await writer.claim({ job: "legacy-approved", owner: "fixture", dueAt: clock(), ttlMs: 60000 }))!;
+    await expect(writer.buildJokePool(fence, { activationBucket: bucket + 1, seed: "new", jokeIds: ["bad-approved"] }))
+      .rejects.toThrow(/approved and fit/);
+    expect(sql.prepare("SELECT state,text FROM joke WHERE id='bad-approved'").get())
+      .toEqual({ state: "approved", text: "PrvníDruhýTřetí" });
+    expect(sql.prepare("SELECT joke_id FROM joke_member WHERE revision=1").get()).toEqual({ joke_id: "bad-approved" });
+    expect(sql.prepare("PRAGMA foreign_key_check").all()).toEqual([]);
+  } finally { reader.close(); sql.close(); writer.close(); migrator.close(); }
+});
+
+it("holds v2 text altered by inherited style after a v6 upgrade", async () => {
+  const { db, writer, migrator, clock, seed, controls } = await v5Jokes("alik", true);
+  const sql = new DatabaseSync(db.filename);
+  try {
+    expect(await migrator.migrate(6)).toEqual({ from: 5, to: 6, applied: [6] });
+    await writer.putSource({ ...seed, ...controls, adapterVersion: "joke-html-v2", revision: 6, enabled: true });
+    const inherited = Buffer.from('<div style="white-space:pre"><div class="vtip" data-link="/v/8"><div class="vtip-text">První\nDruhý</div></div></div>');
+    insertV5Joke(sql, "old-v2", "První Druhý", "candidate", 8, inherited, "joke-html-v2");
+    expect(await migrator.migrate()).toEqual({ from: 6, to: 7, applied: [7] });
+    await seedJokeSources(writer);
+    expect(await writer.getJokeSource(seed.id)).toMatchObject({ ...controls, adapterVersion: "joke-html-v3", revision: 7, enabled: true });
+    const fence = (await writer.claim({ job: "v2-replay", owner: "fixture", dueAt: clock(), ttlMs: 60000 }))!;
+    expect(await importCachedJokePage(writer, fence, { adapter: "alik", url: alikUrl, body: inherited })).toEqual([]);
+    await expect(writer.reviewJoke(fence, "old-v2", sha256("První Druhý"), review("old-v2"))).rejects.toThrow(/extract/i);
+    expect(sql.prepare("SELECT text,requires_current_extraction FROM joke WHERE id='old-v2'").get())
+      .toEqual({ text: "První Druhý", requires_current_extraction: 1 });
+  } finally { sql.close(); writer.close(); migrator.close(); }
+});
+
+it("upgrades an enabled revision-2 v5 route without replacing operator controls", async () => {
+  const { db, clock, writer, migrator, seed, controls } = await v5Jokes("yin", true);
+  try {
+    await migrator.migrate();
+    await seedJokeSources(writer);
+    const route = await writer.getJokeSource(seed.id);
+    expect(route).toMatchObject({ ...controls, enabled: true, revision: 3 });
+    expect(route?.adapterVersion).not.toBe("joke-html-v1");
+    await seedJokeSources(writer);
+    expect(await writer.getJokeSource(seed.id)).toEqual(route);
+    const fence = (await writer.claim({ job: "enabled-v5", owner: "fixture", dueAt: clock(), ttlMs: 60000 }))!;
+    const other = createWriter(db, { clock });
+    try {
+      expect(await importCachedJokePage(other, fence, { adapter: "yin", url: yinUrl, body: Buffer.from('<div class="vt">Ukazka zaznamu.</div>') }))
+        .toMatchObject([{ disposition: "candidate", fitReason: "fits" }]);
+    } finally { other.close(); }
+  } finally { writer.close(); migrator.close(); }
+});
+
 it("upgrades real v4 rows through a reopened v5 file and preserves private membership", async () => {
   const db = target();
   const clock = () => bucket * JOKE_BUCKET_MS;
@@ -407,7 +531,7 @@ it("upgrades real v4 rows through a reopened v5 file and preserves private membe
       const prepared = legacy.prepare("SELECT * FROM joke_sequence").all();
       const reopened = createMigrator(db, clock);
       try {
-        expect(await reopened.migrate()).toEqual({ from: 5, to: 6, applied: [6] });
+        expect(await reopened.migrate()).toEqual({ from: 5, to: 7, applied: [6, 7] });
       } finally { reopened.close(); }
       expect(legacy.prepare("SELECT * FROM joke_sequence").all()).toEqual(prepared);
       expect(legacy.prepare("SELECT joke_id FROM joke_member ORDER BY ordinal").all()).toEqual([{ joke_id: "kept" }, { joke_id: "gone" }]);

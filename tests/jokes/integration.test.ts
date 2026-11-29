@@ -48,6 +48,15 @@ describe("source HTML collection", () => {
     ]) expect(extractJokePage("csvd", url, Buffer.from(html))).toEqual([]);
   });
 
+  it("holds layout or visibility controls inherited from a source ancestor", () => {
+    const alik = '<div style="white-space:pre"><div class="vtip" data-link="/v/8"><div class="vtip-text">První\nDruhý</div></div></div>';
+    expect(extractJokePage("alik", "https://www.alik.cz/v/kratke", Buffer.from(alik))).toEqual([]);
+    const commented = alik.replace("white-space:pre", "color:black;/* layout */white-space:pre");
+    expect(extractJokePage("alik", "https://www.alik.cz/v/kratke", Buffer.from(commented))).toEqual([]);
+    const csvd = '<div style="opacity:0"><div class="tts_content_wrapper_1"><p>A B.</p></div></div>';
+    expect(extractJokePage("csvd", "https://csvd.cz/vtip/fixture/", Buffer.from(csvd))).toEqual([]);
+  });
+
   it("extracts the ČSVD body only, retaining paragraphs and explicit breaks", () => {
     const html = '<p>Outside</p><div class="tts_content_wrapper_1"><p>One<br/>Two</p><p class="wp-block-paragraph">Three</p></div><!--atlasvoice:end--><p>Outside</p>';
     const url = "https://csvd.cz/vtip/fixture/";

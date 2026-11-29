@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect } from "./connection";
-import { migrateJokeSequences } from "./jokes";
+import { migrateJokeSequences, quarantineOldJokeExtractions } from "./jokes";
 import { emitChange, first } from "./store";
 import type { DatabaseTarget } from "./types";
 
@@ -12,6 +12,7 @@ const filenames = [
   "0004_ingestion_evidence.sql",
   "0005_joke_sequence.sql",
   "0006_joke_corrections.sql",
+  "0007_joke_extraction_proof.sql",
 ] as const;
 
 export const schemaVersion = filenames.length;
@@ -64,6 +65,9 @@ export function createMigrator(target: DatabaseTarget, clock = Date.now) {
             await emitChange(tx, appliedAt, "restore");
           }
           if (migration.version === 5 && await migrateJokeSequences(tx)) {
+            await emitChange(tx, appliedAt, "jokes", { visibility: true });
+          }
+          if (migration.version === 7 && await quarantineOldJokeExtractions(tx)) {
             await emitChange(tx, appliedAt, "jokes", { visibility: true });
           }
           await tx.run("INSERT INTO schema_migration VALUES (?,?,?,?)",

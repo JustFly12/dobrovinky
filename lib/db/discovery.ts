@@ -1,3 +1,4 @@
+import { isPreviousJokeAdapter, JOKE_ADAPTER_VERSION } from "../jokes/adapters";
 import { randomUUID } from "node:crypto";
 import { httpsUrl } from "../ingestion/network-policy";
 import type { Session, Row, Value } from "./connection";
@@ -64,6 +65,20 @@ export async function putSource(tx: Session, input: SourceInput) {
       exception ? "exception" : "respect", exception ? JSON.stringify(exception) : null, integer(input.revision, "source revision")]);
   await tx.run("INSERT INTO poll_state (source_id) VALUES (?) ON CONFLICT DO NOTHING", [input.id]);
   return changed === 1;
+}
+
+export async function seedJokeSource(tx: Session, input: SourceInput) {
+  if (input.kind !== "joke" || input.enabled !== undefined || input.adapterVersion !== JOKE_ADAPTER_VERSION) {
+    throw new DbError("Invalid default joke route");
+  }
+  const existing = await first(tx, "SELECT kind,adapter_key,adapter_version,config_revision FROM source WHERE id=?", [input.id]);
+  if (!existing) return putSource(tx, input);
+  if (existing.kind !== "joke" || existing.adapter_key !== input.adapterKey ||
+      !isPreviousJokeAdapter(str(existing, "adapter_version"))) return false;
+  const revision = integer(num(existing, "config_revision") + 1, "source revision");
+  await expectChange(tx, "UPDATE source SET adapter_version=?,config_revision=? WHERE id=? AND config_revision=?",
+    [input.adapterVersion, revision, input.id, num(existing, "config_revision")]);
+  return true;
 }
 
 export function mapItem(row: Row): SourceItemState {

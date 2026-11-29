@@ -1,3 +1,4 @@
+import type { JokePage } from "../jokes/adapters";
 import { randomBytes } from "node:crypto";
 import { connect } from "./connection";
 import type { Session } from "./connection";
@@ -35,6 +36,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     putSource: (input: SourceInput) => db.write(tx => discovery.putSource(tx, input)),
     isEnabledPublisher: (publisherId: string) => db.read(tx => discovery.isEnabledPublisher(tx, publisherId)),
     getEnabledDiscoverySource: (sourceId: string) => db.read(tx => discovery.getEnabledDiscoverySource(tx, sourceId)),
+    seedJokeSource: (input: SourceInput) => db.write(tx => discovery.seedJokeSource(tx, input)),
     getJokeSource: (sourceId: string, enabledOnly = true) => db.read(tx => discovery.getJokeSource(tx, sourceId, enabledOnly)),
     getEnabledMediaSource: (sourceId: string) => db.read(tx => discovery.getEnabledMediaSource(tx, sourceId)),
     getImageSubject: (fence: Fence, item: SourceItemState) => fenced(fence, tx => discovery.getImageSubject(tx, item)),
@@ -120,6 +122,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     featureHour: (fence: Fence, hour: number, articleIds: string[]) =>
       fenced(fence, (tx, now) => publication.featureHour(tx, now, hour, articleIds)),
     ingestJoke: (fence: Fence, input: ObservedJokeInput) => fenced(fence, tx => jokes.ingestJoke(tx, input)),
+    ingestCapturedJokePage: (fence: Fence, page: JokePage, mode: "cached" | "live", sourceRevision?: number) =>
+      fenced(fence, tx => jokes.ingestCapturedJokePage(tx, page, mode, sourceRevision)),
     ingestJokePage: (fence: Fence, inputs: readonly ObservedJokeInput[], mode: "cached" | "live") =>
       fenced(fence, async tx => {
         integer(inputs.length, "joke page size", 0, 500);

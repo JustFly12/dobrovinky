@@ -1,3 +1,6 @@
+import { httpsUrl } from "../ingestion/network-policy";
+import { adapters, extractJokePage, isJokeAdapter, isManagedJokeUrl, jokeSourceId, JOKE_ADAPTER_VERSION, requiresJokeExtraction,
+  type JokePage } from "../jokes/adapters";
 import { validateJokeFit } from "../joke-fit";
 import { areNearJokes, FIT_RULES_VERSION, identifyJoke, sha256 } from "../jokes/identity";
 import { compileRotation, createChangedRotation, createRotation, JOKE_BUCKET_MS, JOKE_ROTATION_VERSION, sequenceIndex } from "../jokes/rotation";
@@ -7,7 +10,7 @@ import { array, checkDigest, DbError, emitChange, expectChange, first, https, in
 import type { BuildJokePoolInput, JokeInput, JokePoolInput, ObservedJokeInput, ReviewInput } from "./types";
 
 export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached = false, explicitFitFailure = false) {
-  const source = await first(tx, "SELECT enabled,config_revision FROM source WHERE id=? AND kind='joke'", [input.sourceId]);
+  const source = await first(tx, "SELECT id,enabled,config_revision,adapter_key,adapter_version,url FROM source WHERE id=? AND kind='joke'", [input.sourceId]);
   const allowed = cached
     ? !await first(tx, "SELECT 1 FROM admin_action WHERE target_kind='source' AND target_id=? LIMIT 1", [input.sourceId])
     : source?.enabled === 1;
@@ -49,16 +52,86 @@ export async function ingestJoke(tx: Session, input: ObservedJokeInput, cached =
   const id = match ? str(match, "id") : nonempty(input.id, "joke ID");
   if (!match) {
     await tx.run(`INSERT INTO joke (id,source_id,item_key,attribution_url,label,text,digest,canonical_digest,similarity_signature,
-      provenance,fit_rules_version,fit,state,reason) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      provenance,fit_rules_version,fit,state,reason,requires_current_extraction) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [id, input.sourceId, sha256(JSON.stringify([key, digest])), attributionUrl, nonempty(input.label, "joke label"), raw,
         digest, fit.fits ? canonicalDigest : rejectedKey, JSON.stringify(fit.fits ? signature : []),
-        provenance, FIT_RULES_VERSION, fit.fits ? "pass" : "fail", fit.fits ? "candidate" : "rejected", fit.fits ? null : fit.reason]);
+        provenance, FIT_RULES_VERSION, fit.fits ? "pass" : "fail", fit.fits ? "candidate" : "rejected", fit.fits ? null : fit.reason,
+        Number(requiresJokeExtraction({ id: str(source, "id"), key: str(source, "adapter_key"),
+          version: str(source, "adapter_version"), url: str(source, "url") }) || isManagedJokeUrl(attributionUrl))]);
   }
   disposition ??= fit.fits ? "candidate" : "rejected";
   await tx.run("INSERT INTO joke_discovery VALUES (?,?,?,?) ON CONFLICT DO NOTHING", [input.sourceId, key, id, match ? disposition : null]);
   await tx.run("INSERT INTO joke_observation VALUES (?,?,?,?,?,?,?,?,?,?)",
     [input.sourceId, key, digest, provenanceDigest, id, attributionUrl, raw, provenance, fit.reason, disposition]);
   return { id, created: !match, disposition, fitReason: fit.reason };
+}
+
+export async function ingestCapturedJokePage(tx: Session, page: JokePage, mode: "cached" | "live", expectedRevision?: number) {
+  const { adapter, body } = page;
+  if (!isJokeAdapter(adapter)) throw new DbError("Unknown joke adapter");
+  const sourceId = jokeSourceId(adapter);
+  const route = await first(tx, "SELECT * FROM source WHERE id=? AND kind='joke'", [sourceId]);
+  if (!route || route.adapter_key !== adapter || route.adapter_version !== JOKE_ADAPTER_VERSION ||
+      (mode === "live" && (route.enabled !== 1 || route.config_revision !== expectedRevision))) {
+    throw new DbError("Joke route is unavailable or stale");
+  }
+  if (mode === "cached" && await first(tx, "SELECT 1 FROM admin_action WHERE target_kind='source' AND target_id=? LIMIT 1", [sourceId])) {
+    throw new DbError("Joke source is disabled");
+  }
+  const url = httpsUrl(page.url);
+  const listing = page.listingUrl ? httpsUrl(page.listingUrl) : null;
+  if (listing && (listing.origin !== url.origin || adapter !== "csvd" ||
+      !/^\/kategorie\/(?:deti|skola)(?:\/page\/[1-9]\d*)?\/$/.test(listing.pathname) || listing.search)) {
+    throw new DbError("Invalid joke listing provenance");
+  }
+  const cards = extractJokePage(adapter, url.href, body);
+  integer(cards.length, "joke page size", 0, 500);
+  const captureDigest = sha256(body);
+  const label = adapters[adapter].label;
+  const results = [];
+  for (const card of cards) {
+    const digest = sha256(card.text);
+    const provenance = JSON.stringify({ adapter: JOKE_ADAPTER_VERSION, mode, pageUrl: url.href, listingUrl: listing?.href ?? null,
+      externalId: card.externalId, ordinal: card.ordinal, captureDigest });
+    const result = await ingestJoke(tx, {
+      id: "joke-" + digest, sourceId, itemKey: card.externalId ?? `${url.href}#item-${card.ordinal}`,
+      label, attributionUrl: card.attributionUrl, text: card.text, provenance,
+      expectedSourceRevision: num(route, "config_revision"),
+    }, mode === "cached");
+    if (result.fitReason === "fits") {
+      // A duplicate certifies only the exact retained bytes and attribution from this source.
+      await tx.run(`INSERT INTO joke_extraction_proof (joke_id,adapter_version,digest,capture_digest)
+        SELECT id,?,digest,? FROM joke WHERE id=? AND source_id=? AND attribution_url=? AND label=? AND digest=? AND text=? AND fit='pass'
+        ON CONFLICT(joke_id) DO UPDATE SET adapter_version=excluded.adapter_version,digest=excluded.digest,capture_digest=excluded.capture_digest
+        WHERE joke_extraction_proof.adapter_version<>excluded.adapter_version`,
+      [JOKE_ADAPTER_VERSION, captureDigest, result.id, sourceId, card.attributionUrl, label, digest, card.text]);
+    }
+    results.push(result);
+  }
+  return results;
+}
+
+const proofExists = `EXISTS (SELECT 1 FROM joke_extraction_proof proof WHERE proof.joke_id=j.id
+  AND proof.digest=j.digest AND proof.adapter_version=?)`;
+
+export async function quarantineOldJokeExtractions(tx: Session) {
+  const sources = await tx.query("SELECT id,adapter_key,adapter_version,url FROM source WHERE kind='joke'");
+  for (const source of sources) {
+    const id = str(source, "id");
+    if (requiresJokeExtraction({ id, key: str(source, "adapter_key"), version: str(source, "adapter_version"), url: str(source, "url") })) {
+      await tx.run("UPDATE joke SET requires_current_extraction=1 WHERE source_id=?", [id]);
+    }
+  }
+  // Keep a legacy capture quarantined even if its route was subsequently reconfigured.
+  await tx.run(`UPDATE joke SET requires_current_extraction=1 WHERE CASE WHEN json_valid(provenance)
+    THEN json_extract(provenance,'$.adapter') IN ('joke-html-v1','joke-html-v2') ELSE 0 END`);
+  const retained = await tx.query("SELECT id,attribution_url FROM joke WHERE requires_current_extraction=0");
+  for (const row of retained) {
+    if (isManagedJokeUrl(str(row, "attribution_url"))) {
+      await tx.run("UPDATE joke SET requires_current_extraction=1 WHERE id=?", [str(row, "id")]);
+    }
+  }
+  return (await tx.run("DELETE FROM public_joke_pool WHERE joke_id IN (SELECT id FROM joke WHERE requires_current_extraction=1)")) > 0;
 }
 
 export async function putJoke(tx: Session, input: JokeInput) {
@@ -69,7 +142,9 @@ export async function putJoke(tx: Session, input: JokeInput) {
 }
 
 export async function reviewJoke(tx: Session, id: string, jokeDigest: string, review: ReviewInput) {
-  const row = required(await first(tx, "SELECT j.*,s.enabled FROM joke j JOIN source s ON s.id=j.source_id WHERE j.id=?", [id]), "Unknown joke");
+  const row = required(await first(tx, `SELECT j.*,s.enabled,${proofExists} AS current_extraction
+    FROM joke j JOIN source s ON s.id=j.source_id WHERE j.id=?`, [JOKE_ADAPTER_VERSION, id]), "Unknown joke");
+  if (row.requires_current_extraction === 1 && row.current_extraction !== 1) throw new DbError("Joke requires current extraction evidence");
   if (row.state !== "candidate" || row.enabled !== 1 || row.digest !== jokeDigest || row.fit !== "pass" ||
       !validateJokeFit(str(row, "text")).fits) {
     throw new DbError("Joke is stale, disabled, or incomplete");
@@ -82,8 +157,9 @@ export async function reviewJoke(tx: Session, id: string, jokeDigest: string, re
 
 export async function listApprovedJokes(tx: Session, limit: number) {
   const rows = await tx.query(`SELECT j.id,j.source_id,j.text,j.label,j.attribution_url,j.digest,j.canonical_digest,j.similarity_signature
-    FROM joke j JOIN source s ON s.id=j.source_id WHERE j.state='approved' AND s.enabled=1 ORDER BY j.id LIMIT ?`,
-    [integer(limit, "joke limit", 1, 1000)]);
+    FROM joke j JOIN source s ON s.id=j.source_id WHERE j.state='approved' AND j.fit='pass' AND s.enabled=1
+    AND (j.requires_current_extraction=0 OR ${proofExists}) ORDER BY j.id LIMIT ?`,
+    [JOKE_ADAPTER_VERSION, integer(limit, "joke limit", 1, 1000)]);
   return rows.map(row => ({
     id: str(row, "id"), sourceId: str(row, "source_id"), text: str(row, "text"), label: str(row, "label"),
     attributionUrl: str(row, "attribution_url"), digest: str(row, "digest"), canonicalDigest: str(row, "canonical_digest"),
@@ -201,7 +277,8 @@ async function buildPool(tx: Session, now: number, input: BuildJokePoolInput, le
     "joke pool revision", 1);
   const rows = await tx.query(`SELECT j.text
     FROM json_each(?) requested JOIN joke j ON j.id=requested.value JOIN source s ON s.id=j.source_id
-    WHERE j.state='approved' AND j.fit='pass' AND s.enabled=1 ORDER BY CAST(requested.key AS INTEGER)`, [JSON.stringify(ids)]);
+    WHERE j.state='approved' AND j.fit='pass' AND s.enabled=1 AND (j.requires_current_extraction=0 OR ${proofExists})
+    ORDER BY CAST(requested.key AS INTEGER)`, [JSON.stringify(ids), JOKE_ADAPTER_VERSION]);
   const unique: ReturnType<typeof identifyJoke>[] = [];
   if (rows.length !== ids.length) throw new DbError("Joke is not approved and fit");
   for (const row of rows) {
