@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
-import { createWriter } from "../../lib/db/writer";
+import { computeExtractionDigest, createWriter } from "../../lib/db/writer";
 import { pilots } from "../../lib/ingestion/sources";
 import type { Dispatch } from "../../lib/ingestion/fetch";
 import { createIngestion, seedSources } from "../../worker/ingestion/cycle";
@@ -13,6 +13,11 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 const [science, mit, upworthy] = pilots;
+function recordedPass(id: string) {
+  return { id: "review-" + id, rubricVersion: "fixture", promptVersion: "fixture", model: "recorded", schemaVersion: 1,
+    attempt: 0 as const, stress: 0, interest: 4, novelty: 3, credibility: 4, confidence: 0.9,
+    flags: [], tags: [], reasons: [], rawDecision: "pass" as const, decision: "pass" as const };
+}
 const minute = 60_000;
 const startTime = 1_800_000_000_000;
 const ok = (type: string, value: string, headers: Record<string, string> = {}) => reply(200, { "content-type": type, ...headers }, value);
@@ -59,9 +64,7 @@ async function setup() {
     for (const item of await writer.listStageItems("prefiltered", now)) {
       await writer.commitStage(f, {
         itemId: item.id, expectedStage: item.stage, expectedRevision: item.revision, inputDigest: item.inputDigest,
-        result: { kind: "summary", review: { id: "review-" + item.id, rubricVersion: "fixture", promptVersion: "fixture",
-          model: "recorded", schemaVersion: 1, attempt: 0, stress: 0, interest: 4, novelty: 3, credibility: 4, confidence: 0.9,
-          flags: [], tags: [], reasons: [], rawDecision: "pass", decision: "pass" } },
+        result: { kind: "summary", review: recordedPass(item.id) },
       });
     }
     await writer.finishClaim(f, "success", 0);
@@ -313,5 +316,98 @@ it("keeps an enabled source's publisher-off feed and article routes dark", async
     const calls: string[] = [];
     await db.tick(({ url }) => { calls.push(url.href); return reply(200); });
     expect(calls).toEqual([]);
+  } finally { db.writer.close(); }
+});
+
+
+it.each([1, 500])("gives a deferred independent story an early turn behind %i nonpreferred siblings", async siblingCount => {
+  const db = await setup();
+  const siblingUrl = "https://www.upworthy.com/older-story/";
+  const independentUrl = "https://www.upworthy.com/independent-story/";
+  const calls: string[] = [];
+  const fixture: Dispatch = ({ url }) => {
+    calls.push(url.href);
+    if (url.pathname === "/robots.txt") return ok("text/plain", "User-agent: *\nCrawl-delay: 30");
+    if (url.href === upworthy.source.url || url.href === mit.source.url) return ok("text/xml", rss(""));
+    if (url.href !== independentUrl) throw new Error("Unexpected fixture article request");
+    return ok("text/html", `<html lang="en"><body><h1>Observations from the garden</h1>
+      <div class="entry-content wp-block-post-content"><p>${long}</p><p>${finish}</p></div></body></html>`);
+  };
+  const digest = "1".repeat(64);
+  const slot = (index: number) => db.advance(startTime + index * 15 * minute - db.clock.now());
+  const discover = async (pilot: typeof mit, id: string, canonicalUrl: string, clusterId: string, observedAt: number) => {
+    const fence = (await db.writer.claim({ job: `discover-${id}`, owner: "tests", ttlMs: minute, dueAt: db.clock.now() }))!;
+    const candidate = await db.writer.upsertItem(fence, pilot.source.id, { id, publisherId: pilot.publisher.id, canonicalUrl,
+      headline: "Fixture story", language: "en", observedAt, contentDigest: digest,
+      cluster: { id: clusterId, fingerprint: digest, headlineTokens: "fixture story" } });
+    await db.writer.commitStage(fence, { itemId: id, expectedStage: candidate.stage, expectedRevision: candidate.revision,
+      inputDigest: candidate.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+    await db.writer.finishClaim(fence, "success", 1);
+  };
+
+  try {
+    await db.enable(upworthy);
+    await db.enable(mit);
+    await db.tick(fixture);
+    slot(1);
+    await db.tick(fixture);
+    await discover(upworthy, "older-sibling", siblingUrl, "shared-story", db.clock.now() - 1);
+    await discover(upworthy, "independent-item", independentUrl, "independent-story", db.clock.now());
+    await db.accepted();
+
+    slot(2);
+    await db.tick(fixture);
+    expect((await db.writer.listStageItems("summary-passed", db.clock.now() + 30_000)).map(queued => [queued.id, queued.reason]))
+      .toEqual([["older-sibling", "origin-delay"], ["independent-item", "origin-delay"]]);
+    expect(await db.writer.getArticleFetchAttempt("independent-item")).toBeNull();
+
+    await discover(mit, "preferred-mit", mitUrl, "shared-story", db.clock.now());
+    await db.accepted();
+    const preferred = (await db.writer.listStageItems("summary-passed", db.clock.now())).find(queued => queued.id === "preferred-mit")!;
+    const editor = (await db.writer.claim({ job: "fixture-extractor", owner: "tests", ttlMs: minute, dueAt: db.clock.now() }))!;
+    const attempt = await db.writer.reserveArticleFetch(editor, preferred);
+    await db.writer.finishArticleFetch(editor, attempt.id, { kind: "received", bodyDigest: digest });
+    const extraction = { id: "fixture-mit-extraction", fetchAttemptId: attempt.id, adapterVersion: mit.source.adapterVersion,
+      bodyDigest: digest, outcome: "clean" as const, language: "en", headline: "Fixture story", perex: long,
+      paragraphs: [long, finish], captions: [], sourceUrl: mitUrl };
+    await db.writer.commitStage(editor, { itemId: preferred.id, expectedStage: preferred.stage, expectedRevision: preferred.revision,
+      inputDigest: preferred.inputDigest, result: { kind: "extraction", extraction: {
+        ...extraction, extractedDigest: computeExtractionDigest(extraction),
+      } } });
+    await db.writer.finishClaim(editor, "success", 1);
+    expect(await db.writer.preferredExtraction("shared-story")).toEqual({ id: preferred.id, stage: "extracted" });
+
+    if (siblingCount > 1) {
+      const fence = (await db.writer.claim({ job: "fixture-stale-siblings", owner: "tests", ttlMs: minute,
+        dueAt: db.clock.now() }))!;
+      for (let index = 1; index < siblingCount; index++) {
+        const id = `stale-sibling-${index}`;
+        const candidate = await db.writer.upsertItem(fence, upworthy.source.id, { id, publisherId: upworthy.publisher.id,
+          canonicalUrl: `https://www.upworthy.com/${id}/`, headline: "Fixture alternate", language: "en", observedAt: startTime,
+          contentDigest: digest, cluster: { id: "shared-story", fingerprint: digest, headlineTokens: "fixture story" } });
+        const prefiltered = await db.writer.commitStage(fence, { itemId: id, expectedStage: candidate.stage,
+          expectedRevision: candidate.revision, inputDigest: candidate.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+        const accepted = await db.writer.commitStage(fence, { itemId: id, expectedStage: prefiltered.stage,
+          expectedRevision: prefiltered.revision, inputDigest: prefiltered.inputDigest,
+          result: { kind: "summary", review: recordedPass(id) } });
+        await db.writer.commitStage(fence, { itemId: id, expectedStage: accepted.stage,
+          expectedRevision: accepted.revision, inputDigest: accepted.inputDigest,
+          result: { kind: "defer-extraction", nextEligibleAt: db.clock.now() + 30_000 } });
+      }
+      await db.writer.finishClaim(fence, "success", siblingCount - 1);
+    }
+
+    const firstReopen = calls.length;
+    for (let index = 3; index <= 8; index++) {
+      slot(index);
+      const restarted = db.open();
+      try { await db.tick(fixture, restarted, "paced-worker"); }
+      finally { restarted.close(); }
+    }
+    const resumed = calls.slice(firstReopen).filter(url => new URL(url).hostname === upworthy.publisher.domain);
+    expect(resumed.slice(0, 2)).toEqual([independentUrl, upworthy.source.url]);
+    expect(resumed.filter(url => url === independentUrl)).toHaveLength(1);
+    expect(await db.writer.getArticleFetchAttempt("older-sibling")).toBeNull();
+    expect(await db.writer.getItemState("independent-item")).toMatchObject({ stage: "extracted" });
   } finally { db.writer.close(); }
 });

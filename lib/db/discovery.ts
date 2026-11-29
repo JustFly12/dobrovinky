@@ -417,20 +417,29 @@ export async function findRecentClusters(tx: Session, now: number, limit: number
   }));
 }
 
-export async function preferredExtraction(tx: Session, clusterId: string) {
-  const row = await first(tx, `SELECT i.id,i.stage FROM source_item i JOIN source s ON s.id=i.source_id
-    JOIN publisher p ON p.id=i.publisher_id WHERE i.cluster_id=? AND s.enabled=1 AND p.enabled=1
+function preferredExtractionId(cluster: "?" | "queued.cluster_id") {
+  return `SELECT i.id FROM source_item i JOIN source s ON s.id=i.source_id
+    JOIN publisher p ON p.id=i.publisher_id WHERE i.cluster_id=${cluster} AND s.enabled=1 AND p.enabled=1
     AND i.stage IN ('summary-passed','extracted','full-passed','ready')
     ORDER BY CASE i.stage WHEN 'ready' THEN 0 WHEN 'full-passed' THEN 1 WHEN 'extracted' THEN 2 ELSE 3 END,
-      s.rank,(i.lead_url IS NULL),i.observed_at,i.id LIMIT 1`, [nonempty(clusterId, "cluster ID")]);
+      s.rank,(i.lead_url IS NULL),i.observed_at,i.id LIMIT 1`;
+}
+
+export async function preferredExtraction(tx: Session, clusterId: string) {
+  const row = await first(tx, `SELECT id,stage FROM source_item WHERE id=(${preferredExtractionId("?")})`,
+    [nonempty(clusterId, "cluster ID")]);
   return row ? { id: str(row, "id"), stage: str(row, "stage") as ItemStage } : null;
 }
 
-export async function listStageItems(tx: Session, stage: ItemStage, now: number, limit: number) {
-  const rows = await tx.query(`SELECT i.* FROM source_item i JOIN source s ON s.id=i.source_id
-    JOIN publisher p ON p.id=i.publisher_id WHERE i.stage=? AND s.enabled=1 AND p.enabled=1
-    AND (i.next_eligible_at IS NULL OR i.next_eligible_at<=?)
-    ORDER BY i.observed_at,i.id LIMIT ?`, [stage, integer(now, "queue time"), integer(limit, "queue limit", 1, 500)]);
+export async function listStageItems(tx: Session, stage: ItemStage, now: number, limit: number, extraction?: "early" | "late") {
+  const preference = extraction ? `JOIN source_item preferred ON preferred.id=(${preferredExtractionId("queued.cluster_id")})` : "";
+  const eligibility = extraction === "early" ? "AND preferred.id=queued.id AND queued.reason='origin-delay'"
+    : extraction === "late" ? "AND (preferred.id=queued.id OR preferred.stage='ready')" : "";
+  const rows = await tx.query(`SELECT queued.* FROM source_item queued JOIN source s ON s.id=queued.source_id
+    JOIN publisher p ON p.id=queued.publisher_id ${preference}
+    WHERE queued.stage=? AND s.enabled=1 AND p.enabled=1
+    AND (queued.next_eligible_at IS NULL OR queued.next_eligible_at<=?) ${eligibility}
+    ORDER BY queued.observed_at,queued.id LIMIT ?`, [stage, integer(now, "queue time"), integer(limit, "queue limit", 1, 500)]);
   return rows.map(row => ({
     ...mapItem(row), sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), canonicalUrl: str(row, "canonical_url"),
     language: str(row, "language"), headline: str(row, "headline"), description: optionalStr(row, "description"),

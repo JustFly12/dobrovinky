@@ -80,3 +80,11 @@ The offline verifier `node --import tsx .local/tasks/t302/verify-recorded-feeds.
 A fresh offline `compare.ts` run again matched all 15 selected cached articles. The 50-page corpus retained 43 exact matches, six holds and one whitespace difference. The five new recordings verify one response per feed on the stated date. Sustained feed and production article availability remain outside those observations.
 
 Final correction checks passed with 119 tests across 16 files, four security tests, TypeScript checking, and the Git whitespace check. Lint reported zero errors and the existing `app/feed.tsx:13` warning. The precommit history scan found no leaks across 32 commits.
+
+## Final scoped queue correction
+
+The extraction queue applies existing cluster preference before the 500-item batch limit. An early contender consumes its origin's turn after the request start is durably recorded. Alternatives to a ready story still enter the late pass for the existing duplicate hold. The worker rechecks preference before undertaking extraction.
+
+`npm test -- tests/ingestion/cycle.test.ts -t 'deferred independent story'` reproduced starvation behind one skipped sibling before the turn fix and behind 500 skipped siblings before the queue filter. Both cases now pass. Across six reopened 15-minute ticks under a 30-second crawl delay, the independent Upworthy story receives one GET and reaches extraction. The feed gets the next turn, and the older sibling whose MIT cluster has advanced receives no attempt. [Scoped re-review](T-302-review.md#scoped-re-review-of-retry-1)
+
+`npm test` passed 121 tests across 16 files. Typecheck, the four security tests, the history scan, and `git diff --check` passed. Lint reported zero errors and the existing `app/feed.tsx:13` warning. Verification used injected transport and disposable SQLite.

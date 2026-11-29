@@ -127,7 +127,9 @@ export function createIngestion(options: {
 
       // The durable lease spans the complete tick. Operations are sequenced so every dispatch
       // has the current source revision and, for articles, an accepted item revision.
-      let authority: { sourceId: string; revision: number; publisherId?: string; item?: SourceItemState } | undefined;
+      let authority: {
+        sourceId: string; revision: number; publisherId?: string; item?: SourceItemState; requestStarted?: boolean;
+      } | undefined;
       const fetch = createSafeFetch({
         clock, dispatch, resolve, timeoutMs, journal: {
           read: writer.getIngestionOrigin,
@@ -137,7 +139,9 @@ export function createIngestion(options: {
             const current = authority;
             if (!current) throw new Error("No ingestion request authority");
             await writer.heartbeat(fence, leaseMs);
-            return writer.beginIngestionRequest(fence, origin, delay, current);
+            const nextEligibleAt = await writer.beginIngestionRequest(fence, origin, delay, current);
+            if (nextEligibleAt === null) current.requestStarted = true;
+            return nextEligibleAt;
           },
           finish: (origin, retryAt) => writer.finishIngestionRequest(fence, origin, retryAt),
         },
@@ -150,8 +154,9 @@ export function createIngestion(options: {
         visited.add(item.id);
         await writer.heartbeat(fence, leaseMs);
         const source = await writer.getEnabledDiscoverySource(item.sourceId);
-        if (!source) return;
-        authority = { sourceId: source.id, revision: source.revision, item };
+        if (!source) return false;
+        const request = { sourceId: source.id, revision: source.revision, item, requestStarted: false };
+        authority = request;
         try {
           const outcome = await article(fence, item, source, fetch);
           if (outcome !== "skipped") counts[outcome]++;
@@ -159,20 +164,20 @@ export function createIngestion(options: {
           await writer.heartbeat(fence, leaseMs);
           counts.itemErrors++;
         }
+        return request.requestStarted;
       };
 
       try {
         const dueSources = await writer.listDueSources(now);
         // A queued article deferred by pacing can take one early turn per origin. A due
-        // feed already deferred by pacing gets the next turn, so neither queue starves.
+        // feed already deferred by pacing gets the next turn. A skipped contender that
+        // left the durable request clock untouched leaves the early turn available.
         const earlyOrigins = new Set(dueSources.filter(source => source.pacingDeferred).map(source => new URL(source.url).origin));
-        for (const item of await writer.listStageItems("summary-passed", now, 500)) {
+        for (const item of await writer.listExtractionCandidates(now, "early")) {
           if (!hasArticleCapacity()) break;
-          if (item.reason !== "origin-delay") continue;
           const origin = new URL(item.canonicalUrl).origin;
           if (earlyOrigins.has(origin)) continue;
-          earlyOrigins.add(origin);
-          await runArticle(item);
+          if (await runArticle(item)) earlyOrigins.add(origin);
         }
 
         for (const source of dueSources) {
@@ -205,7 +210,7 @@ export function createIngestion(options: {
           }
         }
 
-        for (const item of await writer.listStageItems("summary-passed", clock.now(), 500)) {
+        for (const item of await writer.listExtractionCandidates(clock.now(), "late")) {
           if (!hasArticleCapacity()) break;
           if (!visited.has(item.id)) await runArticle(item);
         }

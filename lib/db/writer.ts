@@ -85,6 +85,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     findRecentClusters: (at: number, limit = 500) => db.read(tx => discovery.findRecentClusters(tx, at, limit)),
     preferredExtraction: (clusterId: string) => db.read(tx => discovery.preferredExtraction(tx, clusterId)),
     listStageItems: (stage: ItemStage, at: number, limit = 100) => db.read(tx => discovery.listStageItems(tx, stage, at, limit)),
+    listExtractionCandidates: (at: number, turn: "early" | "late") =>
+      db.read(tx => discovery.listStageItems(tx, "summary-passed", at, 500, turn)),
     getCurrentExtraction: (id: string, inputDigest: string) => db.read(tx => discovery.getCurrentExtraction(tx, id, inputDigest)),
     getArticleFetchAttempt: (itemId: string) => db.read(tx => discovery.getArticleFetchAttempt(tx, itemId)),
     reserveArticleFetch: (fence: Fence, item: SourceItemState, sourceRevision?: number) =>
