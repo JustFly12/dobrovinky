@@ -1,0 +1,11 @@
+# T-205 worker report — 2026-11-28
+
+Status: implementation and assigned automated acceptance checks complete; independent review pending.
+
+The `/clanek/[slug]` route resolves the existing 43 demo news records and their local images. Three fixtures contain whole, synthetic paired Czech and English, German or French text; other records use synthetic Czech-original demo copy. The failed-translation fixture is held by returning 404. The page labels the content fictional, shows publisher and separate source link, image credit, and translation notice. The switch is a labelled group of buttons with `aria-pressed` and 44 px minimum height. The versions are supplied to the client together; toggling uses local state.
+
+Reference: `docs/reference/inventory.md`, article measurements at 360 px: 24/32 headline, 19/29 perex in rgb(140, 35, 38), 18/27 body and 16:9 lead image. CSS implements these measurements. The three source links are explicitly fictional `example.com` links; these fixtures are not publication-ready source records.
+
+Validation: `npx tsc --noEmit --incremental false` passed; `npx eslint 'app/clanek/**/*.tsx' e2e/article.spec.ts` passed; `npm test` passed 4 files / 15 tests. Browser acceptance tests were written before implementation, but the prior red run was not performed while the shared-runtime grant was pending. After the grant, `npx playwright test e2e/article.spec.ts` passed 6/6 at 360 px. It covers the three languages, switching headline/perex/body/caption, no requests on toggle, accessibility state and keyboard activation, tap target height, Czech original, failed translation and mobile geometry. The first sandboxed attempt failed because binding port 3000 returned EPERM; the permitted retry passed. `npm run build` passed and listed the dynamic article route. `lsof -nP -iTCP:3000 -sTCP:LISTEN` found no listener after the test. The targeted lint check passed again. No deployment, APIs or acquisition.
+
+Risks: independent review and broader visual and assistive-technology checks remain outstanding; Playwright checks do not substitute for a screen reader test. This is prototype-only synthetic content, not an ingestion or translation pipeline. Shared knowledge-base update is outside this worker's exclusive write scope and remains with the hub.
