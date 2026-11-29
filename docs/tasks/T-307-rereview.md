@@ -1,0 +1,17 @@
+# T-307 scoped re-review
+
+Reviewed round 1 on 2026-11-28 against the two Important findings in [the initial review](T-307-review.md). The working-tree changes, author evidence, generated production manifests and installed Next.js 16.4.6 behavior were checked.
+
+## Round 1
+
+- **NOT ADDRESSED — trailing-slash redirects.** [next.config.ts:6–9](../../next.config.ts#L6) removes Next's automatic trailing-slash redirect and installs the global robots header. [proxy.ts:8–13](../../proxy.ts#L8) now returns a 308 with the header, but `request.nextUrl.clone()` retains the original trailing-slash flag when its `pathname` changes. The installed `NextRequest` and `NextResponse` confirmed that `/missing-article/?story=1` still serializes to `Location: http://localhost:3000/missing-article/?story=1`. Following the redirect repeats the request, blocking ordinary trailing-slash URLs such as `/robots.txt/`. The regression at [e2e/access.spec.ts:46–50](../../e2e/access.spec.ts#L46) only checks status and the robots header. Use a native `URL` based on `request.url`, and assert the canonical `Location` and the response reached when following the redirect. The same module check confirmed that native `URL` removes the slash and retains the query.
+- **ADDRESSED — private image caching.** [next.config.ts:5](../../next.config.ts#L5) disables the built-in optimizer, and the generated production config confirms `images.unoptimized` is enabled. In the installed Next.js server this bypasses successful optimizer output and its `public` cache header. The [generated-image regression](../../e2e/access.spec.ts#L52) verifies that an authenticated direct image request returns `image/png` with `Cache-Control: no-store`, and the authenticated optimizer URL returns 404. The author reported both assertions passing.
+
+**Task acceptance — pending.** The redirect loop blocks acceptance. The original Minor findings remain deferred. Malformed repeated-slash responses that precede Next.js application handling remain a G4 hosting check. No critical finding emerged.
+
+## Round 2 — final verdict, 2026-11-28
+
+- **ADDRESSED — trailing-slash redirects.** [proxy.ts:8–13](../../proxy.ts#L8) now uses the native URL API. [The regression](../../e2e/access.spec.ts#L46) asserts the first response's `noindex` and canonical Location, then follows the redirect and checks the gate. An independent check of the existing production build with `next start --hostname 127.0.0.1 --port 49137` found a 308 with `noindex` and a same-origin relative Location for both `/missing-article/?story=1` and `/robots.txt/`. Following them preserved the browser origin and reached the expected 503 gate for missing configuration and 200 disallow-all robots response, respectively. Both final responses carried `noindex`.
+- **ADDRESSED — private image caching.** The production manifests retain the global robots header and `images.unoptimized: true`. The authenticated direct-PNG `no-store` and disabled-optimizer 404 regression is unchanged. The author reported all seven access and home tests passing after the final correction, along with lint, typecheck, 15 unit tests and a production build.
+
+**Task acceptance — passes for the reviewed application scope.** Both Important findings are closed, with no new blocking finding in the final change. The deferred Minor findings and the G4 hosting check for malformed framework paths and HTTPS remain recorded.
