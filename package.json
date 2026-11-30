@@ -16,6 +16,7 @@
     "test:e2e": "playwright test --grep-invert @visual",
     "test:mobile:production": "node --import tsx scripts/test/mobile-production.ts",
     "db:seed-mobile": "node --import tsx scripts/test/mobile-fixture.ts",
+    "db:init-direct-news": "node --import tsx scripts/db/init-direct-news.ts",
     "db:migrate": "node --import tsx scripts/db/migrate.ts",
     "security:install": "node scripts/security/install-gitleaks.mjs",
     "security:hooks": "node scripts/security/install-hooks.mjs",
