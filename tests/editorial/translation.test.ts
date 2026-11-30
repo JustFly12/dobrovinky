@@ -105,6 +105,28 @@ it("holds an unchanged foreign original even if the fidelity reply would pass", 
     paragraphs: ["Children drew the garden."], captions: [] } };
   await expect(translateArticle(sample, client)).rejects.toThrow();
 });
+it.each([
+  ["They opened a garden for families.", "Otevřeli zahradu pro rodiny.", true],
+  ["They opened a garden for 5 children.", "Otevřeli zahradu pro 5 dětí.", true],
+  ["They opened the garden on Dec 5.", "Zahradu otevřeli 5. pro.", true],
+  ["They opened the garden on Nov 5.", "Zahradu otevřeli 5. pro.", false],
+])("distinguishes a Czech preposition from a dated month in %s", async (source, target, faithful) => {
+  const sample = structuredClone(input);
+  sample.original.paragraphs[1] = source;
+  const client = recorded();
+  const request = client.request;
+  client.request = async (purpose, prompt, attempt) => {
+    const result = await request(purpose, prompt, attempt);
+    if (purpose === "translation") {
+      const { segments } = result.output as { segments: Segment[] };
+      segments.find(s => s.id === "p1")!.text = target;
+    }
+    return result;
+  };
+  const operation = translateArticle(sample, client);
+  if (faithful) expect((await operation)?.paragraphs[1]).toBe(target);
+  else await expect(operation).rejects.toThrow("grounding");
+});
 it("translates long originals in aligned chunks and checks the whole pair", async () => {
   const paragraphs = Array.from({ length: 60 }, () => "A local garden. ".repeat(20));
   const chunks: string[][] = [];

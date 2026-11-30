@@ -62,19 +62,21 @@ function readSegments(output: unknown, snapshot: string, expected: Segment[]) {
 }
 
 function monthNames(language: string) {
-  const names = new Map<string, number>();
+  const names = new Map<string, { number: number; abbreviated: boolean }>();
   for (const month of ["long", "short"] as const) {
     for (const day of [undefined, "numeric"] as const) {
       const format = new Intl.DateTimeFormat(language, { calendar: "gregory", timeZone: "UTC", month, day });
       for (let i = 0; i < 12; i++) {
         const part = format.formatToParts(Date.UTC(2024, i, 5)).find(p => p.type === "month")?.value;
-        if (part) names.set(part.toLowerCase().replace(/\.$/, ""), i + 1);
+        const key = part?.toLowerCase().replace(/\.$/, "");
+        // A form shared with a full month name (e.g. May) stays a full name.
+        if (key && !names.has(key)) names.set(key, { number: i + 1, abbreviated: month === "short" });
       }
     }
   }
   if (language.split("-")[0].toLowerCase() === "cs") {
     "lednu únoru březnu dubnu květnu červnu červenci srpnu září říjnu listopadu prosinci".split(" ")
-      .forEach((word, i) => names.set(word, i + 1));
+      .forEach((word, i) => names.set(word, { number: i + 1, abbreviated: false }));
   }
   return names;
 }
@@ -124,7 +126,17 @@ function quantityUnit(before: string, after: string) {
   return [currency, first + (divisor ? "/" + (known(divisor) ?? divisor) : "")].filter(Boolean).join(" ");
 }
 
-function lexicalFacts(value: string, months: Map<string, number>, language: string, headline: boolean) {
+function datedAbbreviation(before: string, after: string, language: string) {
+  // Czech writes the day as an ordinal. A following count in "pro 5 dětí"
+  // cannot establish that the preposition "pro" stands for December.
+  if (language.split("-")[0].toLowerCase() === "cs") {
+    return /\b(?:[1-9]|[12]\d|3[01])\.\s*$/u.test(before) || /^\.\s*\d{4}\b/u.test(after);
+  }
+  return /\b(?:[1-9]|[12]\d|3[01])\.?\s*$/u.test(before) ||
+    /^\.?\s+(?:[1-9]|[12]\d|3[01]|\d{4})\b/u.test(after);
+}
+
+function lexicalFacts(value: string, months: ReturnType<typeof monthNames>, language: string, headline: boolean) {
   const words: string[] = [];
   const names = new Set<string>();
   const monthValues: number[] = [];
@@ -132,13 +144,13 @@ function lexicalFacts(value: string, months: Map<string, number>, language: stri
     const word = match[0];
     const lower = word.toLowerCase();
     const month = months.get(lower);
-    if (month) {
+    const before = value.slice(0, match.index).trimEnd();
+    if (month && (!month.abbreviated || datedAbbreviation(before, value.slice(match.index + word.length), language))) {
       // English "may" is also a modal verb.
-      if (!(language.startsWith("en") && word === "may")) monthValues.push(month);
+      if (!(language.startsWith("en") && word === "may")) monthValues.push(month.number);
       continue;
     }
     words.push(lower);
-    const before = value.slice(0, match.index).trimEnd();
     const acronym = /^[\p{Lu}]{2,}$/u.test(word) && !unitPatterns.some(([, re]) => re.test(word));
     // Headline capitalization, sentence starts, and German noun capitalization
     // are ambiguous. The independent bilingual review covers those forms too.
