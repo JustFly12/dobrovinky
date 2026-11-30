@@ -1,0 +1,95 @@
+# Local Dobrovinky editorial review
+
+From the Dobrovinky checkout, run `npm run editorial:review` and open
+[Editorial Review](http://127.0.0.1:3219/review) on the same computer. Stop the
+server with Ctrl-C. The review tool runs separately from the Dobrovinky reader
+and uses Node.js 22.23 or later.
+
+## Review stories
+
+- **Review** opens the next unrated story in list order. Read the publisher
+  attribution and story, or jump to the rating controls. A **Review brief**
+  label identifies an editorial brief. **Read original** opens the publisher's
+  article.
+- Add a reason if you want to record what influenced the rating. Tap any score
+  from **0 Bad** to **5 Amazing** to save your rating and move on. **Skip for
+  now** advances without saving and leaves the story in the queue.
+- Use **Open previous story** after saving or choose a story from **Ratings**
+  to review or change a score and reason. Tap the same score to save a reason
+  change. Clear the reason and tap a score to remove it from the current rating.
+  Rating history retains the earlier reason.
+- **Taste profile** shows the set of current taste labels, recurring tags with
+  evidence and recent notes. When the next story has enough related examples,
+  the profile shows a comparison with links to the ratings behind it.
+
+## Local files and recovery
+
+The default corpus is `.local/editorial/stories.json`. Supply a UTF-8 JSON
+array with unique stable story IDs. Each item has `id`, `title`, `body` (a
+nonempty array of paragraphs), `url` (the original publisher's HTTP(S) URL),
+`publisher`, `language` (a language tag) and `tags` (an array of strings).
+Optional fields are `discoveryUrl` (HTTP(S)), `publishedAt` (parseable date),
+and `kind` (`article` by default or `brief`). Use briefs only for entries
+whose text is actually a brief. Replace the file atomically when working with
+a running server. A missing file leaves an empty queue. Malformed files show
+an error on Review. Saved ratings and their profile remain readable.
+
+The separate ratings database defaults to `.local/editorial/ratings.sqlite`.
+Do not commit either file or its sidecars. For a file backup, stop all review
+processes before copying the database, or use SQLite's online backup API.
+Restart with the same database to resume. Overriding a path does not move or
+copy existing data. Browse historical snapshots under Ratings even if the
+corresponding corpus file or story has been replaced.
+
+Environment variables `DOBROVINKY_EDITORIAL_CORPUS`, `DOBROVINKY_EDITORIAL_DB`
+and `DOBROVINKY_EDITORIAL_PORT` override their defaults. Only the port can
+change about the address. Use `127.0.0.1` in the browser. Keep the tool local to
+the operator's user session. The loopback listener validates Host and requires an
+exact same-origin form POST and a per-process token for writes. No endpoint
+changes the publication database.
+
+## Offline taste evidence
+
+```sh
+npm run --silent editorial:review -- profile
+npm run --silent editorial:review -- score /path/to/new-story.json
+```
+
+`profile` and **Download profile and rating history** emit schema v1 with the
+method version, counts, histogram, detected tag patterns, effective owner
+labels and revision history. Each revision identifies the operator role, UTC
+time, score, note, superseded revision and source snapshot with its SHA-256
+hash. The label refers to a particular normalized snapshot. A materially
+revised source, changed provenance, or changed review tags can produce a new
+snapshot to review. The historical version and its ratings remain available.
+Exports contain the corpus text for rated stories and private notes. Keep
+exports under ignored local storage.
+
+The effective labels use the most recent owner rating per stable ID and
+publisher URL (URL fragments ignored). Tag patterns require two or more
+ratings in the same range and at least two thirds of all the tag's effective
+ratings in that range. The ranges are high (4–5) and low (0–1). Examples show
+the contributing scores, including ratings outside the range.
+
+The offline `score` command accepts one story object in the corpus format. It
+compares distinctive headline words and normalized exact tags against up to
+eight independent related ratings. A match requires a shared tag or two shared
+headline words. Shared tags carry more weight. The output cites the source,
+snapshot hash, owner revision, reason and overlap for each example. With fewer
+than three related ratings it returns a status and no numeric estimate. It
+excludes the target story's own stable ID or publisher URL from its evidence.
+
+The score is a reproducible similarity-weighted estimate. The tool derives
+preferences only from actual operator ratings. The estimate is offline taste
+evidence for later screening work and confers no publication approval. It has
+no calibration guarantee, understands no cross-language synonymy, and may miss
+duplicates with different IDs and URLs. The profile and CLI do not train or call
+a model. For code reuse, `buildProfile` and `scoreStory` are exported from
+`worker/editorial-review/profile.ts`.
+
+## Validation
+
+Run `npm test -- tests/editorial-review/review.test.ts` and
+`node --import tsx tests/editorial-review/mobile.ts` with loopback binds
+available. The browser runner uses Chromium and disposable files and never
+opens the default ratings database.
