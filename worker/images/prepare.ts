@@ -20,6 +20,8 @@ const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
 const label = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.trim().length > 0 && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
 
+export class ImageReviewPaused extends Error {}
+
 export interface ImageReviewRequest {
   binding: string;
   story: Pick<ExtractionInput, "id" | "extractedDigest" | "sourceUrl" | "language" | "headline" | "perex" | "paragraphs" | "captions">;
@@ -31,6 +33,8 @@ export interface ImageReviewRequest {
 }
 
 type ImageApproval = {
+  model?: string;
+  usageId?: string;
   binding: string;
   version: string;
   safety: "safe";
@@ -54,7 +58,11 @@ function parseApproval(value: unknown, binding: string, indexed: boolean) {
       !label(alt, 1024) || (creator !== undefined && !label(creator, 1024)) || !crops || typeof crops !== "object" ||
       Array.isArray(crops) || !renditionRoles.every(role =>
         Object.hasOwn(crops, role) && (crops as Record<string, unknown>)[role] === "suitable")) return null;
-  return { version, depicts, alt: alt.trim(), creator: creator?.trim() };
+  const { model, usageId } = value as Record<string, unknown>;
+  if ((model !== undefined || usageId !== undefined) && (!label(model, 128) || !label(usageId, 128))) return null;
+  return { version, depicts, alt: alt.trim(), creator: creator?.trim(),
+    model: typeof model === "string" ? model : undefined, usageId: typeof usageId === "string" ? usageId : undefined };
+
 }
 
 async function boundedReview(verify: ImageVerifier, request: ImageReviewRequest) {
@@ -81,11 +89,12 @@ export type ImagePreparationResult =
 export function createImageWorker(options: {
   writer: PublicationWriter;
   storage: ImageStorageConfig;
+  commitImage?: PublicationWriter["commitImage"];
   index?: ReturnType<typeof createImageIndex>;
   verify?: ImageVerifier;
   clock?: FetchClock;
   // Supply the accepted gateway's dispatch and DNS adapters in offline sessions.
-  network: { dispatch: Dispatch; resolve: (host: string) => Promise<string[]> };
+  network?: { dispatch: Dispatch; resolve: (host: string) => Promise<string[]> };
 }) {
   const { writer, storage, verify, clock = clockDefault } = options;
 
@@ -198,7 +207,8 @@ export function createImageWorker(options: {
           original: Buffer.from(body), recipeVersion, crops,
         });
         approval = parseApproval(received, binding, indexed);
-      } catch {
+      } catch (error) {
+        if (error instanceof ImageReviewPaused) throw error;
         continue;
       }
       if (!approval) continue;
@@ -211,10 +221,10 @@ export function createImageWorker(options: {
       const flags = ["image-binding=" + binding, "image-proof=" + proofId];
       try {
         const renditions = await storeRenditions(writer, fence, storage, rendered, authorize);
-        const result = await writer.commitImage(fence, {
+        const result = await (options.commitImage ?? writer.commitImage)(fence, {
           item, image, renditions, selection: { categoryId, sourceRevision: source.revision, storyAlt: approval.alt },
           review: {
-            id: "image-review-" + proofId, rubricVersion: approval.version, promptVersion: recipeVersion, model: "offline-image-verifier",
+            id: "image-review-" + proofId, rubricVersion: approval.version, promptVersion: recipeVersion, model: approval.model ?? "offline-image-verifier", usageId: approval.usageId,
             schemaVersion: 1, attempt: 0, stress: 0, credibility: 0, novelty: 0, interest: 0, confidence: 1,
             flags, tags: [], reasons: ["safety, relevance, attribution and five crops approved"],
             imageDecision: "pass", rawDecision: "pass", decision: "pass",

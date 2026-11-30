@@ -7,9 +7,13 @@ COPY lib/db/ ./lib/db/
 COPY lib/ingestion/ ./lib/ingestion/
 COPY lib/jokes/ ./lib/jokes/
 COPY lib/joke-fit.ts lib/joke-fit-rules.json ./lib/
-COPY lib/feed/release-clock.ts ./lib/feed/
-COPY lib/images/reuse.ts ./lib/images/
+COPY lib/feed/ ./lib/feed/
+COPY lib/images/ ./lib/images/
+COPY app/categories.ts ./app/
 COPY worker/index.mjs ./worker/
 COPY worker/ingestion/ ./worker/ingestion/
+COPY worker/editorial/ ./worker/editorial/
+COPY worker/images/ ./worker/images/
+COPY worker/publication/ ./worker/publication/
 USER node
-CMD ["node", "--import", "tsx", "worker/index.mjs", "ingestion-tick", "--hosted"]
+CMD ["node", "--import", "tsx", "worker/index.mjs", "news-tick", "--hosted"]

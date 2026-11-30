@@ -15,6 +15,7 @@ const filenames = [
   "0007_joke_extraction_proof.sql",
   "0008_publication_schedule.sql",
   "0009_discovery_published_at.sql",
+  "0010_editorial_model_result.sql",
 ] as const;
 
 export const schemaVersion = filenames.length;

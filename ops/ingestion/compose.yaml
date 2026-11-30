@@ -8,6 +8,16 @@ services:
     env_file:
       - path: ${DOBROVINKY_INGESTION_ENV_FILE:-/srv/dobrovinky-ingestion/writer.env}
         format: raw
+    volumes:
+      - type: bind
+        source: /srv/dobrovinky-ingestion/editorial-config
+        target: /config
+        read_only: true
+        bind: { create_host_path: false }
+      - type: bind
+        source: /srv/dobrovinky-ingestion/journal
+        target: /journal
+        bind: { create_host_path: false }
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777

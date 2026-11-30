@@ -21,8 +21,8 @@ describe("database migrations", () => {
     const filename = tempDatabase();
     const migrator = createMigrator({ kind: "local", filename });
     try {
-      expect(await migrator.migrate()).toEqual({ from: 0, to: 9, applied: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
-      expect(await migrator.migrate()).toEqual({ from: 9, to: 9, applied: [] });
+      expect(await migrator.migrate()).toEqual({ from: 0, to: 10, applied: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] });
+      expect(await migrator.migrate()).toEqual({ from: 10, to: 10, applied: [] });
     } finally {
       migrator.close();
     }
@@ -49,7 +49,7 @@ describe("database migrations", () => {
       } finally {
         db.close();
       }
-      expect(await migrator.migrate()).toEqual({ from: 1, to: 9, applied: [2, 3, 4, 5, 6, 7, 8, 9] });
+      expect(await migrator.migrate()).toEqual({ from: 1, to: 10, applied: [2, 3, 4, 5, 6, 7, 8, 9, 10] });
       const upgraded = new DatabaseSync(filename);
       try {
         expect(upgraded.prepare("SELECT name FROM publisher").get()?.name).toBe("Public name");
@@ -82,7 +82,7 @@ describe("database migrations", () => {
         );
         old.exec("UPDATE public_state SET last_release_seq=1; UPDATE site_state SET last_release_seq=1");
       } finally { old.close(); }
-      expect(await migrator.migrate()).toEqual({ from: 2, to: 9, applied: [3, 4, 5, 6, 7, 8, 9] });
+      expect(await migrator.migrate()).toEqual({ from: 2, to: 10, applied: [3, 4, 5, 6, 7, 8, 9, 10] });
       const reader = createReader(target);
       const db = new DatabaseSync(target.filename, { readOnly: true });
       try {
@@ -110,7 +110,7 @@ it("backfills an empty v7 feature snapshot and reconstructs its public marker on
   const sql = new DatabaseSync(target.filename);
   try {
     sql.prepare("INSERT INTO featured_snapshot VALUES (?)").run(hour);
-    expect(await migrator.migrate()).toEqual({ from: 7, to: 9, applied: [8, 9] });
+    expect(await migrator.migrate()).toEqual({ from: 7, to: 10, applied: [8, 9, 10] });
     const reader = createReader(target, { cursorKey: Buffer.alloc(32, 29), clock });
     const writer = createWriter(target, { clock });
     try {
@@ -140,7 +140,7 @@ it("retains retired Reddit RSS items and publisher dates when adding a separate 
         content_digest,stage_digest,cluster_id)
         VALUES ('legacy','reddit-r-upliftingnews','p','https://example.com/story','legacy-id','Legacy story','en',999,1000,
           printf('%064d',0),printf('%064d',0),'cluster')`);
-    expect(await migrator.migrate()).toEqual({ from: 8, to: 9, applied: [9] });
+    expect(await migrator.migrate()).toEqual({ from: 8, to: 10, applied: [9, 10] });
     expect(sql.prepare(`SELECT canonical_url,external_id,published_at,discovery_published_at,s.enabled FROM source_item i
       JOIN source s ON s.id=i.source_id WHERE i.id='legacy'`).get()).toMatchObject({ canonical_url: "https://example.com/story",
       external_id: "legacy-id", published_at: 999, discovery_published_at: null, enabled: 0 });

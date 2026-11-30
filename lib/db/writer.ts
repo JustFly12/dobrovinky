@@ -28,6 +28,14 @@ async function listRefresh(tx: Session, at: number, limit: number) {
       categoryIds: parse<string[]>(row, "categories"), attempts: num(row, "attempts") }));
 }
 
+async function assertEditorialSubject(tx: Session, item?: SourceItemState) {
+  if (item && !await first(tx, `SELECT 1 FROM source_item i JOIN source s ON s.id=i.source_id
+    JOIN publisher p ON p.id=i.publisher_id WHERE i.id=? AND i.stage=? AND i.stage_digest=? AND i.revision=?
+    AND s.enabled=1 AND p.enabled=1`, [item.id, item.stage, item.inputDigest, item.revision])) {
+    throw new DbError("Editorial source or item changed");
+  }
+}
+
 export function createWriter(target: DatabaseTarget, options: { clock?: () => number; mediaDeliveryOrigin?: string } = {}) {
   const mediaDeliveryOrigin = options.mediaDeliveryOrigin === undefined
     ? undefined : publication.validateMediaDeliveryOrigin(options.mediaDeliveryOrigin);
@@ -122,6 +130,24 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     listExtractionCandidates: (at: number, turn: "early" | "late") =>
       db.read(tx => discovery.listStageItems(tx, "summary-passed", at, 500, turn)),
     getCurrentExtraction: (id: string, inputDigest: string) => db.read(tx => discovery.getCurrentExtraction(tx, id, inputDigest)),
+    editorialContext: (itemId: string) => db.read(async tx => {
+      const row = await first(tx, `SELECT i.*,p.name FROM source_item i JOIN publisher p ON p.id=i.publisher_id
+        WHERE i.id=?`, [itemId]);
+      if (!row) throw new DbError("Unknown editorial item");
+      const reviews = await tx.query(`SELECT r.id,r.stage,r.decision,r.attempt,r.flags,r.tags FROM review r
+        JOIN source_item i ON i.id=r.item_id WHERE i.id=? AND
+        ((r.stage='summary' AND r.digest=i.content_digest) OR (r.stage='full' AND r.digest=i.stage_digest))
+        ORDER BY r.attempt DESC`, [itemId]);
+      const recent = await tx.query("SELECT headline FROM public_article ORDER BY release_seq DESC LIMIT 20");
+      return { item: discovery.mapItem(row), publisher: str(row, "name"), recent: recent.map(r => str(r, "headline")),
+        reviews: reviews.map(r => ({ id: str(r, "id"), stage: str(r, "stage"), decision: str(r, "decision"),
+          attempt: num(r, "attempt"), flags: parse<string[]>(r, "flags"), tags: parse<string[]>(r, "tags") })) };
+    }),
+    prepareAndSchedule: (fence: Fence, input: ArticlePreparation) => fenced(fence, async (tx, now) => {
+      const article = await publication.prepareArticle(tx, input);
+      return publication.schedule(tx, { articleId: input.id, expectedRevision: article.revision,
+        policyVersion: input.policyVersion, dueAt: now });
+    }),
     getArticleFetchAttempt: (itemId: string) => db.read(tx => discovery.getArticleFetchAttempt(tx, itemId)),
     reserveArticleFetch: (fence: Fence, item: SourceItemState, sourceRevision?: number) =>
       fenced(fence, (tx, now) => discovery.reserveArticleFetch(tx, now, item, sourceRevision)),
@@ -130,6 +156,25 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     commitStage: (fence: Fence, input: StageCommitInput) => fenced(fence, (tx, now) => discovery.commitStage(tx, now, input)),
     putCategory: (fence: Fence, input: CategoryInput) => fenced(fence, (tx, now) => publication.putCategory(tx, now, input)),
     commitImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, (tx, now) => publication.commitImage(tx, input, mediaDeliveryOrigin, now)),
+    commitEditorialImage: (fence: Fence, input: ImageCommitInput) => fenced(fence, async (tx, now) => {
+      if (!input.selection) throw new DbError("Editorial image requires a selection");
+      const result = await publication.commitImage(tx, input, mediaDeliveryOrigin, now);
+      await tx.run(`INSERT INTO editorial_image_selection(item_id,extraction_digest,category_id,image_id,review_id,source_revision)
+        VALUES(?,?,?,?,?,?) ON CONFLICT(item_id,extraction_digest,category_id) DO UPDATE SET
+        image_id=excluded.image_id,review_id=excluded.review_id,source_revision=excluded.source_revision`,
+        [input.item.id, input.item.inputDigest, input.selection.categoryId, result.imageId, result.imageReviewId,
+          input.selection.sourceRevision]);
+      return result;
+    }),
+    editorialImage: (fence: Fence, item: SourceItemState, categoryId: string) => fenced(fence, async tx => {
+      await discovery.getImageSubject(tx, item);
+      const row = await first(tx, `SELECT e.image_id,e.review_id FROM editorial_image_selection e
+        JOIN image i ON i.id=e.image_id JOIN source s ON s.id=i.source_id
+        JOIN public_category c ON c.id=e.category_id JOIN review r ON r.id=e.review_id
+        WHERE e.item_id=? AND e.extraction_digest=? AND e.category_id=? AND s.enabled=1 AND s.config_revision=e.source_revision
+        AND r.item_id=e.item_id AND r.stage='image' AND r.decision='pass'`, [item.id, item.inputDigest, categoryId]);
+      return row ? { imageId: str(row, "image_id"), imageReviewId: str(row, "review_id") } : null;
+    }),
     recentImageUses: (since: number, limit = 3000) => db.read(tx => publication.recentImageUses(tx, since, limit)),
     projectedLiveBytes: (id: string) => db.read(tx => publication.projectedLiveBytes(tx, id)),
     prepareArticle: (fence: Fence, input: ArticlePreparation) => fenced(fence, tx => publication.prepareArticle(tx, input)),
@@ -160,6 +205,28 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     listApprovedJokes: (limit = 500) => db.read(tx => jokes.listApprovedJokes(tx, limit)),
     createJokePool: (fence: Fence, input: JokePoolInput) => fenced(fence, (tx, now) => jokes.createJokePool(tx, now, input)),
     getCostBalance: (period: string) => db.read(tx => accounting.getCostBalance(tx, period)),
+    editorialResult: (usageId: string, fingerprint: string) => db.read(async tx => {
+      const row = await first(tx, `SELECT m.response_json FROM editorial_model_result m JOIN llm_usage u
+        ON u.request_id=m.usage_id WHERE m.usage_id=? AND m.request_digest=? AND u.status='confirmed'`, [usageId, fingerprint]);
+      return row ? { output: parse<unknown>(row, "response_json") } : null;
+    }),
+    confirmEditorialResult: (fence: Fence, usageId: string, fingerprint: string, output: unknown,
+      receipt: Extract<UsageSettlement, { kind: "confirmed" }>) => fenced(fence, async (tx, now) => {
+        await accounting.settleUsage(tx, now, usageId, receipt);
+        await tx.run("INSERT INTO editorial_model_result(usage_id,request_digest,response_json) VALUES(?,?,?)",
+          [usageId, fingerprint, JSON.stringify(output)]);
+      }),
+    authorizeEditorialDispatch: (fence: Fence, requestId: string, item?: SourceItemState) => fenced(fence, async tx => {
+      await assertEditorialSubject(tx, item);
+      if (!await first(tx, `SELECT 1 FROM llm_usage u JOIN cost_control c ON c.singleton=1
+        WHERE u.request_id=? AND u.status='reserved' AND c.frozen=0`, [requestId])) {
+        throw new DbError("Model dispatch no longer authorized");
+      }
+    }),
+    reserveEditorialUsage: (fence: Fence, input: UsageReservation, item?: SourceItemState) => fenced(fence, async (tx, now) => {
+      await assertEditorialSubject(tx, item);
+      return accounting.reserveUsage(tx, now, input);
+    }),
     reserveUsage: (fence: Fence, input: UsageReservation) => fenced(fence, (tx, now) => accounting.reserveUsage(tx, now, input)),
     settleUsage: (fence: Fence, id: string, receipt: UsageSettlement) =>
       fenced(fence, (tx, now) => accounting.settleUsage(tx, now, id, receipt)),
