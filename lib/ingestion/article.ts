@@ -55,9 +55,20 @@ function pageIdentity(value: unknown): string | undefined {
   if (value && typeof value === "object" && "@id" in value && typeof value["@id"] === "string") return value["@id"];
 }
 
+function sciencePost(element: Element) {
+  return element.name === "article" && /^post-\d+$/.test(element.attribs.id ?? "") &&
+    hasClass(element, "entry") && hasClass(element, "type-post") && hasClass(element, "status-publish") &&
+    element.parent && isElement(element.parent) && element.parent.name === "main";
+}
+
+function scienceBody(element: Element) {
+  return element.name === "div" && hasClass(element, "entry-content") &&
+    element.parent && isElement(element.parent) && sciencePost(element.parent);
+}
+
 function rootMatches(element: Element, id: string): boolean {
   switch (id) {
-    case "sciencemag-cz": return hasClass(element, "entry") && within(element, e => e.attribs.id === "the-post");
+    case "sciencemag-cz": return !!scienceBody(element) || (hasClass(element, "entry") && within(element, e => e.attribs.id === "the-post"));
     case "mit-news": return hasClass(element, "paragraph--type--content-block-text");
     case "upworthy": return hasClass(element, "entry-content") && hasClass(element, "wp-block-post-content");
     case "reasons-to-be-cheerful": return hasClass(element, "article-text");
@@ -254,6 +265,18 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
   };
   switch ("kind" in route ? "discovered" : route.source.id) {
     case "sciencemag-cz": {
+      const currentBody = nodes.find(scienceBody);
+      if (currentBody) {
+        const lead = nodes.find(node => node.parent === currentBody.parent && node.name === "figure" && hasClass(node, "entry-thumb"));
+        if (lead) {
+          const caption = firstText(elements(lead, node => node.name === "figcaption" && !within(node, excluded) && !excluded(node))[0]);
+          const credit = clean(caption?.match(/(?:\bkredit\s*:|©|\(c\))\s*(.+)$/i)?.[1]);
+          const img = elements(lead, node => node.name === "img" && !within(node, excluded) && !excluded(node))[0];
+          const asset = extractImage(img);
+          if (asset) add({ url: asset, credit, caption, alt: clean(img?.attribs.alt), lead: true });
+        }
+        break;
+      }
       const root = firstClass(nodes, "single-post-thumb");
       const credit = creditLabel(firstText(firstClass(nodes, "single-post-caption")));
       const img = root && elements(root, e => e.name === "img")[0];
@@ -328,7 +351,11 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
-  const headline = firstText(headlines[0]) ?? clean(meta("og:title"));
+  const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
+  const titleNode = newScienceBody
+    ? headlines.find(node => within(node, parent => parent === newScienceBody.parent))
+    : headlines[0];
+  const headline = firstText(titleNode) ?? clean(meta("og:title"));
   const articleSchemas = schemas.filter(schema => typeof schema.headline === "string" && clean(schema.headline) === headline);
   const marked = discovered ? visible.filter(markedBody) : [];
   const roots = discovered

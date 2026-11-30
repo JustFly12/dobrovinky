@@ -118,3 +118,18 @@ it("interprets zoned timestamps consistently and rejects timezone-dependent cloc
     Date.UTC(2026, 10, 29, 12), Date.UTC(2026, 10, 29)];
   expect([JSON.parse(invoke("UTC")), JSON.parse(invoke("Europe/Prague"))]).toEqual([expected, expected]);
 });
+
+it("reads the current Sciencemag article body and its own credited lead figure", () => {
+  const article = (caption: string) => `<article id="post-41" class="entry type-post status-publish">
+    <header class="entry-header"><h1>Community telescope</h1></header>
+    <figure class="entry-thumb"><img src="/wp-content/uploads/scope.jpg"><figcaption>${caption}</figcaption></figure>
+    <div class="entry-content"><p>${first}</p><p>${last}</p></div><footer>Share this article</footer></article>`;
+  const page = (inner: string) => Buffer.from(`<html lang="cs"><head><link rel="canonical" href="${url.href}"></head><body>
+    <header><h1>Magazine</h1></header><main>${inner}<article class="related-item"><div class="entry-content">Related news</div></article></main></body></html>`);
+  for (const [caption, credit] of [["Kredit: Observatory", "Observatory"], ["(c) Observatory", "Observatory"], ["The telescope", undefined]]) {
+    expect(extractArticle(page(article(caption!)), url, source)).toMatchObject({ kind: "whole", original: {
+      headline: "Community telescope", paragraphs: [first, last], figures: [{ credit, lead: true, url: url.origin + "/wp-content/uploads/scope.jpg" }],
+    } });
+  }
+  expect(extractArticle(page(article("Photo") + article("Other")), url, source).kind).toBe("hold");
+});
