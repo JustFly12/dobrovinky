@@ -18,6 +18,10 @@ Final T-306 validation included 197 unit tests, typecheck, lint, four repository
 
 On 2026-11-30 at 00:41 Prague the existing server at http://127.0.0.1:3000/ returned 200 for the 43-story demo home, six-story /kategorie/priroda and /clanek/demo-02. All three returned noindex. The development-only configuration reads the ignored .local/preview-t306/visual.sqlite, with a frozen fixture clock and a separate local cursor key in ignored .env.development.local. Both files are owner-readable/writable. Keep keys, database files and reference captures out of version control. Test servers use independent disposable copies and ports. The earlier LAN preview at port 3017 had no listener on the last check. Local setup instructions are in the [database guide](docs/database/README.md).
 
+### Owner story review
+
+Open [the rating page on this Mac](http://127.0.0.1:3219/review). It runs as a separate loopback process and reads 50 real stories from 11 publishers. Scores and reasons survive restarts in the private editorial SQLite database. If the computer restarts, run `npm run editorial:review` from the checkout. The routine queue, the source captures and the reader demo have separate storage. [Review runbook](docs/tasks/T-401-review-web.md) · [Corpus provenance](docs/tasks/T-401-story-examples.md)
+
 ## What can proceed next
 
 - The owner closed T-103 on November 30. The hub verified and stopped the original collector at 08:54 Prague. Its 53 saved runs and the separately dated Reddit retrospective remain available. Leave the collector stopped. [Sampling record](docs/sampling/README.md)
