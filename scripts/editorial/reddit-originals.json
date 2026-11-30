@@ -42,11 +42,11 @@
   {
     "postId": "1y7vdq1",
     "sourceUrl": "https://grist.org/energy/the-world-doesnt-need-solar-or-wind-it-needs-solar-and-wind/",
-    "kind": "publisher-frame",
-    "recordSha256": "a25397e2b55b9ce89e46cd04c611b0b13f6e3059f0f03813b71e0ee5d080a871",
-    "paragraphCount": 10,
-    "sourceBodySha256": "8be66a1891b3cf7b47d7a9728d0049e30eaffd1ee7b79e3a76fc16fcbac0a24f",
-    "firstParagraphSha256": "f6d7100eb3cdf5be18c1bec51a1bf9f309f4dacecc1f62a5ae4f6dc6cb3e5d3f",
-    "lastParagraphSha256": "2f2a4310d9ead513f304f116f0c5a1cc1a2259a5b9f2987cd26514254272ed33"
+    "kind": "local-original",
+    "recordSha256": "57fdf2c78feb3d8c736e2a33dbba2f6618a5fb494897b84d5f795b3463a13b22",
+    "paragraphCount": 13,
+    "sourceBodySha256": "8ea92eb2510f3fcce18308b81ab6310b7adb320fe451d4c942d0f6b6cef2d698",
+    "firstParagraphSha256": "837cda7e2c4c81d475cddaf51aa10121fdc64deb6530cdf894df6744e4e4b6d7",
+    "lastParagraphSha256": "a1039d50ff86c16d5cc9db3800154b52b264ea10687d21cf8e7a160d7b394436"
   }
 ]

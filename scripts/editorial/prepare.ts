@@ -51,12 +51,9 @@ function redditStories(useOriginals: boolean) {
     };
     const parsed = parseStory(story);
     if (!parsed.intro) throw new Error("Missing article introduction: " + postId);
-    if (record.kind === "local-original" && (parsed.body.length !== record.paragraphCount ||
-        digest(JSON.stringify(parsed.body)) !== record.sourceBodySha256)) {
+    if (parsed.body.length !== record.paragraphCount ||
+        digest(JSON.stringify(parsed.body)) !== record.sourceBodySha256) {
       throw new Error("Original article body differs from verified paragraphs: " + postId);
-    }
-    if (record.kind === "publisher-frame" && parsed.hostedArticle?.textSha256 !== record.sourceBodySha256) {
-      throw new Error("Publisher frame differs from verified source: " + postId);
     }
     return story;
   });
