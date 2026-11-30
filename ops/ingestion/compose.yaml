@@ -1,0 +1,24 @@
+name: dobrovinky-ingestion
+services:
+  ingestion:
+    build:
+      context: ../..
+      dockerfile: ops/ingestion/Dockerfile
+    image: dobrovinky-ingestion:local
+    env_file:
+      - path: ${DOBROVINKY_INGESTION_ENV_FILE:-/srv/dobrovinky-ingestion/writer.env}
+        format: raw
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    cpus: 1.0
+    mem_limit: 768m
+    pids_limit: 64
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'

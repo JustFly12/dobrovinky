@@ -1,0 +1,11 @@
+[Unit]
+Description=Run Dobrovinky article ingestion every 15 minutes
+
+[Timer]
+OnCalendar=*-*-* *:00,15,30,45:10 UTC
+AccuracySec=1s
+Persistent=true
+Unit=dobrovinky-ingestion.service
+
+[Install]
+WantedBy=timers.target

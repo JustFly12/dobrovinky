@@ -1,0 +1,18 @@
+[Unit]
+Description=Dobrovinky scheduled article ingestion
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=dobrovinky-ingestion
+Group=dobrovinky-ingestion
+WorkingDirectory=/srv/dobrovinky-ingestion/package
+UnsetEnvironment=DOCKER_CONTEXT DOCKER_HOST COMPOSE_FILE COMPOSE_PROJECT_NAME DOBROVINKY_INGESTION_ENV_FILE
+ExecStartPre=/usr/bin/test -S /srv/dobrovinky-ingestion/docker/docker.sock
+ExecStart=/usr/bin/docker --host unix:///srv/dobrovinky-ingestion/docker/docker.sock compose --env-file /dev/null --project-name dobrovinky-ingestion -f ops/ingestion/compose.yaml up --no-build --pull never --exit-code-from ingestion ingestion
+ExecStopPost=/usr/bin/docker --host unix:///srv/dobrovinky-ingestion/docker/docker.sock compose --env-file /dev/null --project-name dobrovinky-ingestion -f ops/ingestion/compose.yaml stop --timeout 10 ingestion
+TimeoutStartSec=14min
+TimeoutStopSec=30s
+NoNewPrivileges=true
+UMask=0077

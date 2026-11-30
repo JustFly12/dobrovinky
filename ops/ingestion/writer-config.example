@@ -1,0 +1,3 @@
+# Copy to writer.env outside the checkout with mode 0600. Fill only after G4 approval.
+DOBROVINKY_WRITER_PRIMARY_URL=
+DOBROVINKY_WRITER_TOKEN=

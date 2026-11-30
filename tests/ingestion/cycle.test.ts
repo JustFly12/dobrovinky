@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { afterEach, expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
 import { computeExtractionDigest, createWriter } from "../../lib/db/writer";
-import { pilots } from "../../lib/ingestion/sources";
+import { pilots, unavailableReddit } from "../../lib/ingestion/sources";
 import type { Dispatch } from "../../lib/ingestion/fetch";
 import { createIngestion, seedSources } from "../../worker/ingestion/cycle";
 
@@ -134,6 +134,41 @@ it("fetches only passed summaries, persists figures, and holds partial text with
     db.advance(15 * minute);
     await db.tick(fixture);
     expect(articles).toHaveLength(2);
+  } finally { db.writer.close(); }
+});
+
+it("holds queued links on unsupported publisher or discovery routes without an article request", async () => {
+  const db = await setup();
+  try {
+    await db.enable(science);
+    await db.writer.putSource({ ...unavailableReddit, enabled: true });
+    const fence = (await db.writer.claim({ job: "fixture-link-queue", owner: "tests", ttlMs: minute, dueAt: db.clock.now() }))!;
+    const items = [
+      { id: "fixture-unsupported-publisher", sourceId: science.source.id, url: "https://publisher.invalid/story" },
+      { id: "fixture-unsupported-discovery", sourceId: unavailableReddit.id, url: scienceUrl },
+    ];
+    for (const { id, sourceId, url } of items) {
+      const digest = "1".repeat(64);
+      const queued = await db.writer.upsertItem(fence, sourceId, {
+        id, canonicalUrl: url, publisherId: science.publisher.id, headline: "Fixture story", language: "cs",
+        observedAt: db.clock.now(), contentDigest: digest, cluster: { id, fingerprint: digest, headlineTokens: "fixture story" },
+      });
+      await db.writer.commitStage(fence, { itemId: id, expectedStage: queued.stage, expectedRevision: queued.revision,
+        inputDigest: queued.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+    }
+    await db.writer.finishClaim(fence, "success", items.length);
+    await db.accepted();
+    const requests: string[] = [];
+    expect(await db.tick(({ url }) => {
+      requests.push(url.href);
+      return url.pathname === "/robots.txt" ? ok("text/plain", "") : ok("text/xml", rss(""));
+    })).toMatchObject({ polled: 1, pollFailures: 1, extracted: 0, held: 2 });
+    expect(await db.writer.getPollState(unavailableReddit.id)).toMatchObject({ failures: 1, watermark: 0 });
+    expect(requests).toEqual(["https://sciencemag.cz/robots.txt", science.source.url]);
+    expect(await db.writer.listStageItems("held", db.clock.now())).toMatchObject([
+      { reason: "article-route" }, { reason: "article-route" },
+    ]);
+    for (const { id } of items) expect(await db.writer.getArticleFetchAttempt(id)).toBeNull();
   } finally { db.writer.close(); }
 });
 

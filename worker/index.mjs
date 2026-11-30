@@ -1,5 +1,6 @@
 if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("Usage: npm run worker -- ingestion-seed|ingestion-tick|jokes-seed|jokes-import [--file FILE] [--manifest FILE]");
+  console.log("       npm run worker -- ingestion-tick --hosted");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
 } else {
   try {
@@ -14,10 +15,11 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
       await runIngestionCli(process.argv.slice(2));
     }
   } catch (error) {
-    if (error instanceof Error && ["Unknown worker command", "Invalid fetch timeout", "Release tick requires --policy-version", "Invalid refresh configuration"].includes(error.message)) {
+    if (error instanceof Error && ["Unknown worker command", "Invalid fetch timeout", "Invalid hosted ingestion configuration",
+      "Release tick requires --policy-version", "Invalid refresh configuration"].includes(error.message)) {
       console.error(error.message);
     } else {
-      console.error("Worker failed. Verify the local database migration and configured route.");
+      console.error("Worker failed. Verify the database, schema and configured route.");
     }
     process.exitCode = 1;
   }
