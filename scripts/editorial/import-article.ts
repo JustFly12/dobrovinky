@@ -35,6 +35,7 @@ export type ImportTarget = typeof importTargets[keyof typeof importTargets];
 type Element = ReturnType<typeof DomUtils.findAll>[number];
 type Node = Element["children"][number];
 interface Block { text: string; tag: string }
+interface TextLine { text: string; index: number }
 
 const normalize = (value: string) => value.replace(/\s+/gu, " ").trim();
 const bylinePattern = /^By(?:\s+(?:\p{Lu}[\p{L}.'’\-]*|and|the|of|for)){1,12}$/u;
@@ -194,7 +195,7 @@ function readHtml(input: string, target: ImportTarget) {
   return { title, intro, byline, endCredit, blocks };
 }
 
-function publicationDatePattern(publishedAt: string) {
+function headerDateMatcher(publishedAt: string) {
   const iso = publishedAt.slice(0, 10);
   const [year, , day] = iso.split("-");
   const date = new Date(publishedAt);
@@ -203,35 +204,77 @@ function publicationDatePattern(publishedAt: string) {
   const dayNumber = day.replace(/^0/u, "0?");
   const weekday = "(?:(?:Mon(?:day)?|Tue(?:sday)?|Wed(?:nesday)?|Thu(?:rsday)?|Fri(?:day)?|Sat(?:urday)?|Sun(?:day)?)\\.?,? )?";
   const time = "(?: (?:at )?\\d{1,2}[.:]\\d{2}(?: (?:[AP]M|[A-Z]{2,5}))?)?";
-  return new RegExp(
+  const publication = new RegExp(
     `^(?:Published(?: on)?[: ]+)?${weekday}(?:${iso}|${dayNumber} ${monthName} ${year}|${monthName} ${dayNumber},? ${year})${time}$`,
     "iu",
   );
+  const calendar = "(?:\\d{4}-\\d{2}-\\d{2}|\\d{1,2} [A-Z]{3,9}\\.? \\d{4}|[A-Z]{3,9}\\.? \\d{1,2},? \\d{4})";
+  const modification = new RegExp(`^Last modified(?: on)?[: ]+${weekday}${calendar}${time}$`, "iu");
+  return (value: string) => publication.test(value) || modification.test(value);
+}
+
+function findSourceHeadline(lines: TextLine[], publisherHeadline: string) {
+  const key = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
+  const expected = key(publisherHeadline);
+  for (let start = 0; start < Math.min(8, lines.length); start++) {
+    let text = lines[start].text;
+    for (let end = start; end < Math.min(start + 4, lines.length); end++) {
+      if (end > start) {
+        if (lines[end].index !== lines[end - 1].index + 1) break;
+        text += " " + lines[end].text;
+      }
+      const candidate = key(text);
+      if (candidate === expected) return { text, count: end + 1 };
+      if (!expected.startsWith(candidate)) break;
+    }
+    // Keep preceding prose if a later paragraph happens to repeat the headline.
+    if (lines[start].text.length > 100 || sentenceEnd.test(lines[start].text)) break;
+  }
+}
+
+function textBlocks(lines: TextLine[]) {
+  const hasBlankSeparators = lines.some((line, index) => index > 0 && line.index > lines[index - 1].index + 1);
+  const blocks: Block[] = [];
+  for (const [index, line] of lines.entries()) {
+    const previous = lines[index - 1];
+    if (hasBlankSeparators && previous && line.index === previous.index + 1 &&
+        previous.text.length >= 40 && !sentenceEnd.test(previous.text) && /^\p{Ll}/u.test(line.text)) {
+      blocks[blocks.length - 1].text += " " + line.text;
+    } else {
+      blocks.push({ text: line.text, tag: "p" });
+    }
+  }
+  return blocks;
 }
 
 function readText(input: string, target: ImportTarget) {
-  const lines = input.split(/\r\n?|\n/u).map(normalize).filter(Boolean);
-  const firstLine = lines[0];
+  const lines = input.split(/\r\n?|\n/u).map((text, index) => ({ text: normalize(text), index })).filter(line => line.text);
+  const firstLine = lines[0]?.text ?? "";
   const leadingUrl = /^https?:\/\/\S+$/iu.test(firstLine);
   if (leadingUrl && !sourceMatches(firstLine, target.brief.url)) {
     throw new Error("The supplied URL identifies a different source article.");
   }
   if (leadingUrl) lines.shift();
-  const headlineKey = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, "");
-  const publisherHeadlineKey = headlineKey(target.publisherHeadline);
-  const isByline = (text: string) => bylinePattern.test(text) || text === target.publisherByline;
-  const publicationDate = publicationDatePattern(target.brief.publishedAt);
-  const [first] = lines;
+  const isByline = ({ text }: TextLine) => bylinePattern.test(text) || text === target.publisherByline;
+  const isHeaderDate = headerDateMatcher(target.brief.publishedAt);
+  const verified = findSourceHeadline(lines, target.publisherHeadline);
+  const first = lines[0]?.text;
   const authorAfterHeading = lines.slice(1, 3).some(isByline);
-  const title = first && lines.length > 2 && first.length <= 240 &&
-    (headlineKey(first) === publisherHeadlineKey || authorAfterHeading) &&
-    !isByline(first) && !boilerplate.test(first) && !truncated.test(first) ? lines.shift() : undefined;
+  let title = verified?.text;
+  if (verified) {
+    lines.splice(0, verified.count);
+  } else if (first && lines.length > 2 && first.length <= 240 && authorAfterHeading &&
+      !isByline(lines[0]) && !boilerplate.test(first) && !truncated.test(first)) {
+    title = lines.shift()?.text;
+  }
   const bylineIndex = lines.slice(0, title ? 3 : 1).findIndex(isByline);
-  const beforeByline = lines.slice(0, Math.max(0, bylineIndex)).filter(line => !publicationDate.test(line));
-  const byline = bylineIndex >= 0 && beforeByline.length <= 1 ? lines.splice(0, bylineIndex + 1).at(-1) : undefined;
-  const intro = title && byline ? beforeByline[0] : undefined;
-  if (title || byline) while (publicationDate.test(lines[0] ?? "")) lines.shift();
-  return { title, intro, byline, endCredit: undefined, blocks: lines.map(text => ({ text, tag: "p" })) };
+  const beforeByline = lines.slice(0, Math.max(0, bylineIndex)).filter(line => !isHeaderDate(line.text));
+  const byline = bylineIndex >= 0 && beforeByline.length <= 1 ? lines.splice(0, bylineIndex + 1).at(-1)?.text : undefined;
+  const intro = title && byline ? beforeByline[0]?.text : undefined;
+  if (title || byline) {
+    while (lines[0] && isHeaderDate(lines[0].text)) lines.shift();
+  }
+  return { title, intro, byline, endCredit: undefined, blocks: textBlocks(lines) };
 }
 
 export function extractOwnerArticle(value: string, target: ImportTarget) {

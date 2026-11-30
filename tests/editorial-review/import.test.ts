@@ -75,6 +75,26 @@ test("keeps adjacent copied paragraphs separate and excludes publication metadat
   expect(extractOwnerArticle(mixed, redCross).body).toEqual(redCrossText.split("\n\n").slice(2));
 });
 
+test("finds the verified headline after a section label and removes both header times", () => {
+  const wrappedHeadline = guardian.publisherHeadline.replace(" on taking", "\non taking").replaceAll("’", "'");
+  const copied = [
+    "Art and design", wrappedHeadline, "Erin Feher", "Mon 23 Nov 2026 12.00 GMT", "Last modified on Tue 24 Nov 2026 13.00 GMT",
+    "", first, last,
+  ].join("\n");
+  expect(extractOwnerArticle(copied, guardian)).toMatchObject({
+    title: wrappedHeadline.replace("\n", " "), intro: guardian.editorialIntro, byline: "Erin Feher", body: [first, last],
+  });
+});
+
+test("joins obvious hard wraps within blank-separated plain text paragraphs", () => {
+  const hardWrapped = [
+    guardian.publisherHeadline,
+    first.replace("morning and", "morning\nand"),
+    last.replace("week to", "week\nto"),
+  ].join("\n\n");
+  expect(extractOwnerArticle(hardWrapped, guardian).body).toEqual([first, last]);
+});
+
 test("excludes the Guardian topic and reuse footer from a full text selection", () => {
   const copied = [guardian.publisherHeadline, first, last, "Explore more on these topics", "Art and design", "Reuse this content"].join("\n");
   expect(extractOwnerArticle(copied, guardian).body).toEqual([first, last]);
