@@ -47,8 +47,57 @@ test("extracts exact ordered article text and scoped attribution from owner HTML
 
 test("accepts plain article text with a headline and byline", () => {
   const story = extractOwnerArticle(redCrossText, redCross);
-  expect(story).toMatchObject({ title: "How Jeremiah Stepp used CPR", kind: "article", byline });
-  expect(story.body).toHaveLength(2);
+  expect(story).toMatchObject({
+    title: "How Jeremiah Stepp used CPR", kind: "article", byline, intro: redCross.editorialIntro,
+    body: redCrossText.split("\n\n").slice(2),
+  });
+});
+
+test("adds an editorial intro when HTML supplies no standfirst and keeps the original paragraphs", () => {
+  const withoutStandfirst = html.replace(`<div data-gu-name="standfirst"><p>${intro}</p></div>`, "");
+  const story = extractOwnerArticle(withoutStandfirst, guardian);
+  expect(story).toMatchObject({ title, intro: guardian.editorialIntro, body: [intro, first, section, last] });
+});
+
+test("recognizes a punctuated text headline and a separate source lead above a byline", () => {
+  const punctuatedTitle = title + "?";
+  const story = extractOwnerArticle([punctuatedTitle, intro, byline, first, last].join("\n\n"), guardian);
+  expect(story).toMatchObject({ title: punctuatedTitle, intro, byline, body: [first, last] });
+});
+
+test("keeps adjacent copied paragraphs separate and excludes publication metadata", () => {
+  const copied = [guardian.publisherHeadline, intro, "Erin Feher", "Mon 23 Nov 2026 12.00 GMT", "", first, last].join("\n");
+  expect(extractOwnerArticle(copied, guardian)).toMatchObject({
+    title: guardian.publisherHeadline, intro, byline: "Erin Feher", body: [first, last],
+  });
+  const mixed = redCrossText.replace(byline + "\n\n", byline + "\nNovember 24, 2026\n\n")
+    .replace("what to do.\n\n", "what to do.\n");
+  expect(extractOwnerArticle(mixed, redCross).body).toEqual(redCrossText.split("\n\n").slice(2));
+});
+
+test("excludes the Guardian topic and reuse footer from a full text selection", () => {
+  const copied = [guardian.publisherHeadline, first, last, "Explore more on these topics", "Art and design", "Reuse this content"].join("\n");
+  expect(extractOwnerArticle(copied, guardian).body).toEqual([first, last]);
+});
+
+test("uses a canonical-confirmed article body alongside unrelated semantic cards", () => {
+  const withRelated = html.replace("<footer>", "<article><h2>Other reporting</h2><p>Unrelated story preview.</p></article><footer>");
+  expect(extractOwnerArticle(withRelated, guardian)).toMatchObject({ title, body: [first, section, last] });
+  expect(() => extractOwnerArticle(withRelated.replace(/<link[^>]+>/u, ""), guardian)).toThrow(/multiple/u);
+  expect(() => extractOwnerArticle(withRelated.replace("<p>Unrelated story preview", '<p itemprop="articleBody">Unrelated story preview'), guardian)).toThrow(/multiple/u);
+});
+
+test("uses each publisher's verified headline for body-only text and retains the opening question", () => {
+  const openingQuestion = "What would happen to the old factory?";
+  const guard = extractOwnerArticle([openingQuestion, first, last].join("\n\n"), guardian);
+  const crossBody = redCrossText.split("\n\n").slice(2);
+  const cross = extractOwnerArticle(crossBody.join("\n\n"), redCross);
+  expect(guard).toMatchObject({
+    title: guardian.publisherHeadline, intro: guardian.editorialIntro, body: [openingQuestion, first, last],
+  });
+  expect(cross).toMatchObject({
+    title: redCross.publisherHeadline, intro: redCross.editorialIntro, body: crossBody,
+  });
 });
 
 test("rejects links, mismatched canonicals, unstructured full pages and visibly partial material", () => {
