@@ -20,7 +20,7 @@ On 2026-11-30 at 00:41 Prague the existing server at http://127.0.0.1:3000/ retu
 
 ### Owner story review
 
-Open [the rating page on this Mac](http://127.0.0.1:3219/review). It runs as a separate loopback process and reads 50 real stories from 11 publishers. Scores and reasons survive restarts in the private editorial SQLite database. If the computer restarts, run `npm run editorial:review` from the checkout. The routine queue, the source captures and the reader demo have separate storage. [Review runbook](docs/tasks/T-401-review-web.md) · [Corpus provenance](docs/tasks/T-401-story-examples.md)
+Open [the rating page on this Mac](http://127.0.0.1:3219/review). It shows 50 real stories from 11 publishers in one continuous feed. Every article ends with an optional reason and six inline scores. Tapping saves in place. The review app runs as a separate loopback process. Scores and reasons survive restarts in the private editorial SQLite database. If the computer restarts, run `npm run editorial:review` from the checkout. The routine queue, the source captures and the reader demo have separate storage. [Review runbook](docs/tasks/T-401-review-web.md) · [Corpus provenance](docs/tasks/T-401-story-examples.md)
 
 ## What can proceed next
 
