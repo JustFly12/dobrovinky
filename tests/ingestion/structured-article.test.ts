@@ -21,6 +21,15 @@ describe("articles from newly discovered publishers", () => {
     expect(run(page)).toMatchObject({ kind: "whole", original: { headline: "Library garden", language: "fr", paragraphs, figures: [{ credit: "Robin Field", lead: true }] } });
   });
 
+  it("uses the publisher's valid schema date and byline and the visible figure attribution", () => {
+    const figure = '<figure><img src="/garden.jpg"><figcaption>Garden planting. <cite><a href="/photographers/robin">Robin Field</a></cite></figcaption></figure>';
+    const metadata = '<meta property="article:published_time" content="2026-11-20T13:53:08">' +
+      schema({ datePublished: "2026-11-20T13:53:08Z", author: [{ name: "First Writer" }, { name: "Second Writer" }] });
+    const page = article(`<article><div itemprop="articleBody">${markup}${figure}</div></article>`, metadata);
+    expect(run(page)).toMatchObject({ kind: "whole", original: { byline: "First Writer, Second Writer",
+      publishedAt: Date.parse("2026-11-20T13:53:08Z"), figures: [{ credit: "Robin Field", creditUrl: url.origin + "/photographers/robin" }] } });
+  });
+
   it("uses a visible article corroborated by matching structured text", () => {
     expect(run(article(`<article>${markup}</article>`, schema({ articleBody: paragraphs.join(" ") })))).toMatchObject({kind: "whole", original: { paragraphs }});
   });

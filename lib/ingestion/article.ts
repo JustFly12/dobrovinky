@@ -211,6 +211,15 @@ function firstText(node?: Element) {
   return node ? clean(plainText(node, excluded)) : undefined;
 }
 
+function authorList(author: unknown) {
+  const values = Array.isArray(author) ? author : [author];
+  const names = values.flatMap(value => {
+    const name = typeof value === "string" ? value : value && typeof value === "object" ? value.name : undefined;
+    return typeof name === "string" && clean(name) ? [whitespace(name)] : [];
+  });
+  return names.length ? names.join(", ") : undefined;
+}
+
 function creditLabel(text?: string) {
   return clean(text?.replace(/^(?:photo credits?|credits?|image|foto|zdroj)\s*:\s*/i, "").replace(/^image:\s*/i, ""));
 }
@@ -234,7 +243,9 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
     const captionNode = descendants.find(node => node.name === "figcaption" || hasClass(node, "wp-caption-text"));
     const specificCaption = firstText(firstClass(descendants, "caption"));
     const caption = specificCaption ?? firstText(captionNode);
-    const creditNode = firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit");
+    const citedCredit = captionNode && "kind" in route && elements(captionNode, node =>
+      node.name === "cite" && !excluded(node) && !within(node, excluded))[0];
+    const creditNode = firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit") ?? (citedCredit || undefined);
     const credit = creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]);
     const links = creditNode ? elements(creditNode, node => node.name === "a") : [];
     const creditUrls = [...new Set(links.flatMap(link => attrUrl(link.attribs.href, url) ?? []))].slice(0, 10);
@@ -378,9 +389,11 @@ export function extractArticle(
   const perex = firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
   if (!headline || headline.length > 2048 || !perex || perex.length > 8192) return hold("article-metadata");
   const byline = clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
-    firstText(firstClass(visible, "news-article--author"));
-  const date = meta("article:published_time") ?? meta("datePublished") ?? visible.find(e => e.name === "time")?.attribs.datetime;
-  const publishedAt = feedDate(date) ?? fallback?.publishedAt;
+    firstText(firstClass(visible, "news-article--author")) ??
+    (discovered ? articleSchemas.map(schema => authorList(schema.author)).find(Boolean) : undefined);
+  const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
+  const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
+  const publishedAt = dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
   const figures = candidates(visible, body.inline, url, route, imageHint(meta("og:image"), url, route));
   const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
