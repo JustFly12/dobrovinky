@@ -3,15 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { chromium, devices, expect } from "@playwright/test";
 import { startReview } from "../../worker/editorial-review/server";
+import { loadStories } from "../../worker/editorial-review/story";
 
 async function verifyMobile() {
   const directory = await mkdtemp(join(tmpdir(), "dobrovinky-editorial-mobile-"));
   const dbPath = join(directory, "ratings.sqlite");
   const corpusPath = join(directory, "stories.json");
   const wrap = "An origami garden gives people a place to learn a new craft and meet their neighbours.";
-  const stories = ["Origami garden opens downtown", "Origami garden welcomes visitors", "Origami garden adds art classes"].map((title, index) => ({
-    id: `mobile-story-${index}`, title, kind: index === 0 ? "brief" : "article",
-    body: Array.from({ length: 9 }, (_, i) => `${wrap} This is paragraph ${i + 1}.`),
+  const stories = Array.from({ length: 50 }, (_, index) => ({
+    id: `mobile-story-${index}`, title: `Origami garden story ${index}`, kind: index === 0 ? "brief" : "article",
+    body: Array.from({ length: 9 }, (_, i) => `${wrap} Paragraph ${i + 1} of story ${index}.`),
     url: `https://example.org/mobile-${index}`, publisher: "Example publisher", language: "en",
     tags: ["craft", "design"], discoveryUrl: "https://example.org/discovery",
     ...(index === 0 ? { publishedAt: "2026-11-24", discoveredAt: "2026-11-28T13:20:15.000Z" } : {}),
@@ -28,73 +29,133 @@ async function verifyMobile() {
     const page = await context.newPage();
     const pageErrors: string[] = [];
     page.on("pageerror", error => pageErrors.push(error.message));
+    const cards = page.getByRole("article");
+    const first = cards.nth(0);
+    const second = cards.nth(1);
+    const third = cards.nth(2);
 
     for (const width of [360, 375, 390, 412, 430]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(review.origin);
-      await expect(page.getByText("Review brief")).toBeVisible();
-      await expect(page.getByText("Published 24 Nov 2026")).toBeVisible();
-      await expect(page.getByText("Shared 28 Nov 2026")).toBeVisible();
-      await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories[0].title);
-      await expect(page.getByRole("link", { name: "Read original" })).toHaveAttribute("href", stories[0].url);
-      await expect(page.locator("article p").last()).toContainText("paragraph 9");
-      await page.getByRole("link", { name: "Rate story" }).tap();
-      const buttons = page.getByRole("group", { name: "Save a score from zero to five" }).getByRole("button");
+      await expect(cards).toHaveCount(50);
+      await expect(first.getByText("Review brief")).toBeVisible();
+      await expect(first.getByText("Published 24 Nov 2026")).toBeVisible();
+      await expect(first.getByText("Shared 28 Nov 2026")).toBeVisible();
+      await expect(first.getByRole("link", { name: "Read original" })).toHaveAttribute("href", stories[0].url);
+      await expect(first.getByRole("list", { name: "Story tags" })).toHaveText("craftdesign");
+      await expect(cards.last().locator(".article-body p").last()).toContainText("Paragraph 9 of story 49.");
+      const buttons = first.getByRole("group", { name: "Save a score from zero to five" }).getByRole("button");
       await expect(buttons).toHaveText(["0Bad", "1Poor", "2Weak", "3Good", "4Great", "5Amazing"]);
-      for (const button of await buttons.all()) {
-        const box = await button.boundingBox();
-        expect(box?.width).toBeGreaterThanOrEqual(44);
-        expect(box?.height).toBeGreaterThanOrEqual(44);
-      }
+      const boxes = await buttons.evaluateAll(elements => elements.map(element => {
+        const { x, y, width, height } = element.getBoundingClientRect();
+        return { x, y, width, height, fitsLabel: element.scrollWidth <= element.clientWidth };
+      }));
+      expect(new Set(boxes.map(box => box.y)).size).toBe(1);
+      expect(boxes.every(box => box.x >= 0 && box.x + box.width <= width
+        && box.width >= 44 && box.height >= 44 && box.fitsLabel)).toBe(true);
       expect(await page.locator("body").evaluate(body => body.scrollWidth)).toBeLessThanOrEqual(width);
     }
 
-    await page.getByRole("link", { name: "Skip for now" }).tap();
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories[1].title);
-    await expect(page.getByText("0 of 3 reviewed")).toBeVisible();
-    await page.getByRole("link", { name: "Review", exact: true }).tap();
-    await page.getByRole("link", { name: "Rate story" }).tap();
-    await page.getByRole("button", { name: "0 Bad" }).tap();
-    await expect(page.getByRole("status")).toContainText("Saved 0 · Bad");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories[1].title);
-    await page.getByRole("link", { name: "Open previous story" }).tap();
-    await page.getByRole("link", { name: "Edit rating" }).tap();
-    await expect(page.getByText("Current rating")).toContainText("0 · Bad");
-    await page.getByRole("textbox", { name: "Reason" }).fill(reason);
-    await page.getByRole("button", { name: "5 Amazing" }).tap();
-    await expect(page.getByRole("status")).toContainText("Saved 5 · Amazing");
-    await expect(page.getByRole("textbox", { name: "Reason" })).toHaveValue(reason);
+    await page.goto(`${review.origin}/review?story=${stories[49].id}`);
+    await expect(cards.last().getByRole("heading", { name: stories[49].title })).toBeInViewport();
+    await expect(cards).toHaveCount(50);
+    await page.goto(`${review.origin}/review`);
 
-    await page.getByRole("link", { name: "Back to review" }).tap();
-    const newReason = page.getByRole("textbox", { name: "Reason" });
-    await newReason.focus();
+    await second.getByRole("textbox", { name: "Reason" }).fill("This draft belongs to the next story.");
+    await first.getByRole("textbox", { name: "Reason" }).fill(reason);
+    const zero = first.getByRole("button", { name: "0 Bad" });
+    await zero.scrollIntoViewIfNeeded();
+    const originalScroll = await page.evaluate(() => window.scrollY);
+    let releaseFirst!: () => void;
+    let firstCommitted!: () => void;
+    const holdFirst = new Promise<void>(resolve => { releaseFirst = resolve; });
+    const commitFirst = new Promise<void>(resolve => { firstCommitted = resolve; });
+    await page.route("**/rate?from=review", async route => {
+      if (new URLSearchParams(route.request().postData() ?? "").get("id") !== stories[0].id) {
+        await route.continue();
+        return;
+      }
+      const response = await route.fetch();
+      firstCommitted();
+      await holdFirst;
+      await route.fulfill({ response });
+    });
+
+    await zero.tap();
+    await expect(first.getByRole("status")).toHaveText("Saving…");
+    await expect(zero).toHaveAttribute("aria-disabled", "true");
+    expect(await page.evaluate(() => window.scrollY)).toBe(originalScroll);
+    await expect(page).toHaveURL(`${review.origin}/review`);
+    await expect(second.getByRole("textbox", { name: "Reason" })).toHaveValue("This draft belongs to the next story.");
+
+    await commitFirst;
+    await third.getByRole("button", { name: "4 Great" }).tap();
+    await expect(third.getByRole("status")).toHaveText("Saved 4 · Great");
+    const thirdScroll = await page.evaluate(() => window.scrollY);
+    await expect(page.getByText("1 of 50 reviewed")).toHaveCount(1);
+    releaseFirst();
+    await expect(first.getByRole("status")).toHaveText("Saved 0 · Bad");
+    await expect(page.getByText("2 of 50 reviewed")).toHaveCount(1);
+    await expect(second.getByRole("textbox", { name: "Reason" })).toHaveValue("This draft belongs to the next story.");
+    expect(await page.evaluate(() => window.scrollY)).toBe(thirdScroll);
+    await page.unroute("**/rate?from=review");
+
+    const otherTab = await context.newPage();
+    await otherTab.goto(`${review.origin}/review?story=${stories[0].id}`);
+    await otherTab.getByRole("article").first().getByRole("button", { name: "3 Good" }).tap();
+    await expect(otherTab.getByRole("article").first().getByRole("status")).toHaveText("Saved 3 · Good");
+    const firstReason = first.getByRole("textbox", { name: "Reason" });
+    await firstReason.fill(reason);
+    const five = first.getByRole("button", { name: "5 Amazing" });
+    await five.tap();
+    await expect(first.getByRole("status")).toContainText("changed in another tab");
+    await expect(first.getByRole("button", { name: "3 Good" })).toHaveAttribute("aria-pressed", "true");
+    await expect(firstReason).toHaveValue(reason);
+    await five.tap();
+    await expect(first.getByRole("status")).toHaveText("Saved 5 · Amazing");
+    await expect(five).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("2 of 50 reviewed")).toHaveCount(1);
+    await otherTab.close();
+
+    await page.route("**/rate?from=review", route => route.abort());
+    await second.getByRole("button", { name: "0 Bad" }).tap();
+    await expect(second.getByRole("status")).toContainText("could not be confirmed");
+    await expect(second.getByRole("textbox", { name: "Reason" })).toHaveValue("This draft belongs to the next story.");
+    await page.unroute("**/rate?from=review");
+
+    await firstReason.focus();
     await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "0 Bad" })).toBeFocused();
-    for (let i = 0; i < 4; i++) await page.keyboard.press("Tab");
-    await expect(page.getByRole("button", { name: "4 Great" })).toBeFocused();
+    await expect(zero).toBeFocused();
+    for (let i = 0; i < 5; i++) await page.keyboard.press("Tab");
+    await expect(five).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page.getByRole("status")).toContainText("Saved 4 · Great");
+    await expect(first.getByRole("status")).toHaveText("Saved 5 · Amazing");
 
     await page.getByRole("link", { name: "Taste profile" }).tap();
     await expect(page.getByRole("heading", { name: "Recurring preferences" })).toBeVisible();
     const craft = page.locator("details").filter({ has: page.locator("summary").getByText(/^craft/u) });
     await craft.locator("summary").tap();
     await expect(craft.getByText(reason, { exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Recent rating notes" })).toBeVisible();
     await expect(page.locator(".notes").getByText(reason, { exact: false })).toBeVisible();
     await expect(page.locator('img[src="x"]')).toHaveCount(0);
     await expect(page.getByText("Fewer than three related ratings are available.", { exact: false })).toBeVisible();
-
     const exportResponse = await page.request.get(`${review.origin}/profile.json`);
-    expect(await exportResponse.json()).toMatchObject({ labelCount: 2, revisionCount: 3, histogram: [0, 0, 0, 0, 1, 1] });
+    expect(await exportResponse.json()).toMatchObject({ labelCount: 2, revisionCount: 5, histogram: [0, 0, 0, 0, 1, 1] });
     expect(pageErrors).toEqual([]);
 
-    if (process.env.DOBROVINKY_EDITORIAL_SCREENSHOT) {
-      await page.goto(review.origin);
-      await page.screenshot({ path: process.env.DOBROVINKY_EDITORIAL_SCREENSHOT, fullPage: true });
-    }
+    const plainContext = await browser.newContext({ ...devices["Pixel 7"], javaScriptEnabled: false });
+    const plain = await plainContext.newPage();
+    await plain.goto(`${review.origin}/review`);
+    const plainCard = plain.getByRole("article").nth(1);
+    await plainCard.getByRole("textbox", { name: "Reason" }).fill("Saved without JavaScript.");
+    await plainCard.getByRole("button", { name: "2 Weak" }).tap();
+    await expect(plain).toHaveURL(/\/review\?saved=6#rating-/u);
+    await expect(plain.getByRole("article")).toHaveCount(50);
+    await expect(plainCard.getByRole("status")).toBeInViewport();
+    await expect(plainCard.getByRole("status")).toHaveText("Saved 2 · Weak");
+    await expect(plainCard.getByRole("textbox", { name: "Reason" })).toHaveValue("Saved without JavaScript.");
+    await plainContext.close();
 
-    // Reopen with the same database and a newly reduced corpus. A prior rating keeps its readable snapshot.
     await review.close();
     review = undefined;
     await writeFile(corpusPath, JSON.stringify(stories.slice(1)));
@@ -104,7 +165,39 @@ async function verifyMobile() {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories[0].title);
     await expect(page.getByRole("textbox", { name: "Reason" })).toHaveValue(reason);
     await expect(page.getByText("Current rating")).toContainText("5 · Amazing");
-    console.log("Editorial review passed Chromium touch checks at 360, 375, 390, 412 and 430px, keyboard rating, profile evidence and persistence after restart.");
+    await page.getByRole("button", { name: "3 Good" }).tap();
+    await expect(page.getByRole("status")).toHaveText("Saved 3 · Good");
+    await expect(page).toHaveURL(/\/rated\?revision=7/u);
+    await expect(page.getByRole("link", { name: "Previous rating" })).toHaveAttribute("href", "/rated?revision=5#rating");
+    await page.reload();
+    await expect(page.getByText("Current rating")).toContainText("3 · Good");
+    await page.getByRole("link", { name: "Previous rating" }).tap();
+    await expect(page.getByText("Recorded rating")).toContainText("5 · Amazing");
+    await expect(page.getByRole("button", { name: "0 Bad" })).toHaveCount(0);
+    await expect(page.getByRole("link", { name: "Current rating" })).toHaveCount(1);
+
+    const verificationCorpus = process.env.DOBROVINKY_EDITORIAL_TEST_CORPUS;
+    if (verificationCorpus) {
+      const expected = await loadStories(verificationCorpus);
+      expect(expected).toHaveLength(50);
+      await writeFile(corpusPath, JSON.stringify(expected));
+      await page.goto(`${review.origin}/review`);
+      await expect(cards).toHaveCount(50);
+      for (const [index, story] of expected.entries()) {
+        const card = cards.nth(index);
+        await expect(card.getByRole("heading", { level: 2 })).toHaveText(story.title);
+        expect(await card.locator(".article-body p").allTextContents()).toEqual(story.body);
+        expect(await card.locator(".tags li").allTextContents()).toEqual(story.tags.map(tag => tag.replaceAll("_", " ")));
+      }
+      console.log("Verified all paragraphs and tags for the 50 current corpus stories in the browser.");
+    }
+
+    if (process.env.DOBROVINKY_EDITORIAL_SCREENSHOT) {
+      await page.goto(`${review.origin}/review`);
+      await cards.first().getByRole("link", { name: "Rate story" }).tap();
+      await page.screenshot({ path: process.env.DOBROVINKY_EDITORIAL_SCREENSHOT });
+    }
+    console.log("Passed Chromium touch checks at 360, 375, 390, 412 and 430px, interrupted and concurrent saves, keyboard, plain form, profile, and restart.");
   } finally {
     await browser?.close();
     await review?.close();

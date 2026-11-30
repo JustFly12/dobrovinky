@@ -7,18 +7,20 @@ and uses Node.js 22.23 or later.
 
 ## Review stories
 
-- **Review** opens the next unrated story in list order. Read the publisher
-  attribution and story, or jump to the rating controls. A **Review brief**
-  label identifies an editorial brief. **Read original** opens the publisher's
-  article. **Published** identifies the publisher date. **Shared** identifies
-  the discovery-post date.
-- Add a reason if you want to record what influenced the rating. Tap any score
-  from **0 Bad** to **5 Amazing** to save your rating and move on. **Skip for
-  now** advances without saving and leaves the story in the queue.
-- Use **Open previous story** after saving or choose a story from **Ratings**
-  to review or change a score and reason. Tap the same score to save a reason
-  change. Clear the reason and tap a score to remove it from the current rating.
-  Rating history retains the earlier reason.
+- **Review** opens the full 50-story feed. Scroll to read each story and
+  its tags. A **Review brief** label identifies a brief. **Read original**
+  opens the publisher’s article. **Published** shows the publisher date,
+  and **Shared** shows the discovery-post time.
+- Enter an optional reason beneath the story and tap a score from **0 Bad**
+  to **5 Amazing**. Wait for **Saved** under the same story. Keep scrolling
+  to rate more or leave a story unrated. With JavaScript available, saving
+  keeps your scroll position and any reasons you’re drafting on other
+  stories. The plain form returns to the rating you just saved.
+- Change a rating on the feed or open a story under **Ratings**. Tap the
+  same score to save a reason change. Clear the reason and tap a score to
+  remove it. **Previous rating** opens the earlier score and reason.
+  If a newer score was saved in another tab, the card shows that score
+  and keeps your draft. Tap again to confirm your new rating.
 - **Taste profile** shows the set of current taste labels, recurring tags with
   evidence and recent notes. When the next story has enough related examples,
   the profile shows a comparison with links to the ratings behind it.

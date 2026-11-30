@@ -32,6 +32,7 @@ function layout(title: string, active: "review" | "rated" | "profile" | null, co
   <meta name="color-scheme" content="light">
   <title>${html(title)} · Dobrovinky Editorial</title>
   <link rel="stylesheet" href="/review.css">
+  <script src="/review.js" defer></script>
 </head>
 <body>
   <a class="skip" href="#main">Skip to content</a>
@@ -58,38 +59,55 @@ function scoreLabel(score: number) {
   return `${score} · ${scores[score]}`;
 }
 
-function savedNotice(saved: Rating | undefined, editing: boolean) {
-  if (!saved) return "";
-  return `<div class="saved" role="status">
-    <strong>Saved ${scoreLabel(saved.score)}</strong>
-    ${editing ? "" : `<a href="/rated?revision=${saved.revision}">Open previous story <span aria-hidden="true">↗</span></a>`}
-  </div>`;
+export function ratingSummary(rating: Rating) {
+  return {
+    revision: rating.revision,
+    supersedes: rating.supersedes,
+    score: rating.score,
+    label: scoreLabel(rating.score),
+    date: date(rating.ratedAt, true),
+  };
+}
+
+function anchor(story: Story) {
+  return Buffer.from(JSON.stringify(story.id)).toString("base64url");
 }
 
 export function reviewUrl(story: Story) {
-  return `/review?${new URLSearchParams({ story: story.id })}`;
+  return `/review#story-${anchor(story)}`;
 }
 
-export function reviewQueue({
-  story, next, total, reviewed, saved, csrf,
-}: {
-  story: Story | undefined; next: Story | undefined; total: number; reviewed: number; saved?: Rating; csrf: string;
+export function reviewRatingUrl(story: Story, saved?: number) {
+  return `/review${saved ? `?saved=${saved}` : ""}#rating-${anchor(story)}`;
+}
+
+export function reviewQueue({ items, saved, csrf }: {
+  items: { story: Story; rating: Rating | undefined }[]; saved?: Rating; csrf: string;
 }) {
-  const progress = total > 0 ? `<div class="progress">
-    <label for="progress-count">${reviewed} of ${total} reviewed</label>
-    <progress id="progress-count" value="${reviewed}" max="${total}"></progress>
-  </div>` : "";
-  if (story) return layout(story.title, "review", `${savedNotice(saved, false)}${progress}
-    ${article(story, csrf, undefined, next ? reviewUrl(next) : undefined)}`);
-  return layout("Review queue", "review", `${savedNotice(saved, false)}${progress}
-    <section class="panel empty">
-      <h1>${total ? "You’re all caught up" : "The review queue is empty"}</h1>
-      <p>${total ? "Your ratings are saved and ready to revisit." : "Stories will appear here when the local review list is available."}</p>
-      <a class="action" href="/rated">See your ratings</a>
-    </section>`);
+  if (!items.length) return layout("Review stories", "review", `<section class="panel empty">
+    <h1>The review queue is empty</h1>
+    <p>Stories will appear here when the local review list is available.</p>
+    <a class="action" href="/rated">See your ratings</a>
+  </section>`);
+  const reviewed = items.filter(item => item.rating).length;
+  return layout("Review stories", "review", `<h1 class="feed-title">Review stories</h1>
+    <div class="progress">
+      <label id="review-progress-label" for="review-progress">${reviewed} of ${items.length} reviewed</label>
+      <progress id="review-progress" value="${reviewed}" max="${items.length}"></progress>
+    </div>
+    <div class="review-feed">${items.map(({ story, rating }) => article(story, {
+      view: "review", rating, csrf, saved: Boolean(rating && rating.revision === saved?.revision),
+    })).join("")}</div>`);
 }
 
-function article(story: Story, csrf: string, rating?: Rating, nextUrl?: string) {
+function article(story: Story, { view, csrf, rating, saved = false }: {
+  view: "review" | "rated"; csrf?: string; rating?: Rating; saved?: boolean;
+}) {
+  const inFeed = view === "review";
+  const storyId = inFeed ? `story-${anchor(story)}` : "story";
+  const ratingId = inFeed ? `rating-${anchor(story)}` : "rating";
+  const heading = inFeed ? "h2" : "h1";
+  const ratingHeading = inFeed ? "h3" : "h2";
   const links = [
     `<a href="${html(story.url)}" rel="noreferrer" target="_blank">Read original <span aria-hidden="true">↗</span></a>`,
     story.discoveryUrl
@@ -104,41 +122,42 @@ function article(story: Story, csrf: string, rating?: Rating, nextUrl?: string) 
     `<li>${html(tag.replaceAll("_", " "))}</li>`
   )).join("")}</ul>` : "";
   const scale = scores.map((label, value) => `<button class="score" data-score="${value}" type="submit"
-    name="score" value="${value}"${value === rating?.score ? ' aria-describedby="current-rating" data-current="true"' : ""}>
+    name="score" value="${value}" aria-pressed="${value === rating?.score}"${value === rating?.score ? ' data-current="true"' : ""}>
     <span class="number">${value}</span><span>${label}</span>
   </button>`).join("");
-  return `<article class="article">
+  const current = rating ? ratingSummary(rating) : null;
+  return `<article id="${storyId}" class="article" aria-labelledby="${storyId}-title">
     <div class="article-top">
       <div class="byline"><span>${html(story.publisher)}</span>${dates ? `<div class="story-dates">${dates}</div>` : ""}
         ${story.kind === "brief" ? '<span class="story-kind">Review brief</span>' : ""}
       </div>
-      <h1 lang="${html(story.language)}">${html(story.title)}</h1>
+      <${heading} id="${storyId}-title" lang="${html(story.language)}">${html(story.title)}</${heading}>
       ${categories}
-      <div class="article-links">${links}<a href="#rating">${rating ? "Edit rating" : "Rate story"} <span aria-hidden="true">↓</span></a></div>
+      <div class="article-links">${links}<a href="#${ratingId}">${csrf ? (inFeed || !rating ? "Rate story" : "Edit rating") : "View rating"} <span aria-hidden="true">↓</span></a></div>
     </div>
     <div class="article-body" lang="${html(story.language)}">
       ${story.body.map(paragraph => `<p>${html(paragraph)}</p>`).join("")}
     </div>
-  </article>
-  <section id="rating" class="rating-panel" aria-labelledby="rating-title">
-    <h2 id="rating-title">${rating ? "Update your rating" : "How well does this story fit Dobrovinky?"}</h2>
-    <p id="current-rating">${rating
-      ? `Current rating <strong>${scoreLabel(rating.score)}</strong> · ${date(rating.ratedAt, true)}`
-      : "Choose a score to save and move on."}</p>
-    <form action="/rate" method="post" accept-charset="UTF-8">
-      <input type="hidden" name="csrf" value="${html(csrf)}">
-      <input type="hidden" name="id" value="${html(story.id)}">
-      <input type="hidden" name="hash" value="${html(story.contentHash)}">
-      <input type="hidden" name="previous" value="${rating?.revision ?? ""}">
-      <label for="reason">Reason <span>(optional)</span></label>
-      <textarea id="reason" name="reason" rows="2" maxlength="${maxReasonLength}" placeholder="What stood out?">${rating
-        ? `\n${html(rating.reason)}` : ""}</textarea>
-      <fieldset><legend class="visually-hidden">${rating ? "Save an updated score" : "Save a score from zero to five"}</legend>
-        <div class="scale">${scale}</div>
-      </fieldset>
-    </form>
-    ${nextUrl ? `<a class="skip-story" href="${html(nextUrl)}">Skip for now <span aria-hidden="true">→</span></a>` : ""}
-  </section>`;
+    <section id="${ratingId}" class="rating-panel" aria-labelledby="${ratingId}-title">
+      <${ratingHeading} id="${ratingId}-title">${inFeed ? "Rate story" : (csrf ? "Update your rating" : "Past rating")}</${ratingHeading}>
+      <p data-current-rating>${current
+        ? `${csrf ? "Current rating" : "Recorded rating"} ${current.label} · ${current.date}`
+        : "Choose a score to save."}</p>
+      ${csrf ? `<form action="/rate?from=${view}" method="post" accept-charset="UTF-8" data-rating-form>
+        <input type="hidden" name="csrf" value="${html(csrf)}">
+        <input type="hidden" name="id" value="${html(story.id)}">
+        <input type="hidden" name="hash" value="${html(story.contentHash)}">
+        <input type="hidden" name="previous" value="${rating?.revision ?? ""}">
+        <label for="${ratingId}-reason">Reason <span>(optional)</span></label>
+        <textarea id="${ratingId}-reason" name="reason" rows="2" maxlength="${maxReasonLength}" placeholder="What stood out?">${rating
+          ? `\n${html(rating.reason)}` : ""}</textarea>
+        <fieldset><legend class="visually-hidden">Save a score from zero to five</legend>
+          <div class="scale">${scale}</div>
+        </fieldset>
+        <p class="save-status" role="status"${saved ? ' data-state="saved"' : ""}>${saved && current ? `Saved ${current.label}` : ""}</p>
+      </form>` : `<p class="past-reason">${html(rating?.reason || "No reason recorded.")}</p>`}
+    </section>
+  </article>`;
 }
 
 export function ratedList(ratings: Rating[]) {
@@ -160,13 +179,17 @@ export function ratedList(ratings: Rating[]) {
   ${rows ? `<ul class="rated-list">${rows}</ul>` : '<a class="action" href="/review">Go to review</a>'}`);
 }
 
-export function ratedStory(rating: Rating, csrf: string, saved: Rating | undefined) {
+export function ratedStory(rating: Rating, latest: Rating, csrf: string, saved: boolean) {
+  const editable = rating.revision === latest.revision;
   return layout(rating.story.title, "rated", `<div class="story-return">
     <a href="/rated"><span aria-hidden="true">←</span> All ratings</a>
     <a href="/review">Back to review <span aria-hidden="true">→</span></a>
   </div>
-  ${savedNotice(saved, true)}
-  ${article(rating.story, csrf, rating)}`);
+  ${article(rating.story, { view: "rated", rating, csrf: editable ? csrf : undefined, saved })}
+  <div class="story-return history-links">
+    <a data-previous-rating ${rating.supersedes ? `href="/rated?revision=${rating.supersedes}#rating"` : "hidden"}>Previous rating</a>
+    ${editable ? "" : `<a href="/rated?revision=${latest.revision}#rating">Current rating</a>`}
+  </div>`);
 }
 
 const statusCopy: Record<TasteEstimate["status"], string> = {

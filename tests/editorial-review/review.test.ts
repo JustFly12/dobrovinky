@@ -235,3 +235,76 @@ test("shows publisher and discovery dates separately, then preserves both in a s
     discoveredAt: input.discoveredAt, publishedAt: input.publishedAt, discoveryUrl: input.discoveryUrl,
   }]);
 });
+
+test("keeps all 50 full stories on the review feed and its anchored deep links", async () => {
+  const stories = Array.from({ length: 50 }, (_, index) => parseStory({
+    ...story(`story-${index}`, [`Example tag ${index}`]),
+    title: `Example title ${index}`,
+    body: [`Opening paragraph ${index}.`, `Last paragraph ${index}.`],
+  }));
+  await writeFile(corpusPath, JSON.stringify(stories));
+  server = await startReview({ dbPath, corpusPath, port: 0 });
+  for (const pathname of ["/", "/review", "/review?story=story-49"]) {
+    const response = await fetch(server.origin + pathname);
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html.match(/<textarea\b/gu)).toHaveLength(50);
+    expect(html.match(/name="score"/gu)).toHaveLength(300);
+    for (const item of stories) {
+      expect(html).toContain(item.title);
+      expect(html).toContain(item.body[1]);
+      expect(html).toContain(item.tags[0]);
+    }
+  }
+  const link = await fetch(`${server.origin}/review?story=story-49`, { redirect: "manual" });
+  expect(link.headers.get("location")).toMatch(/^\/review#story-/u);
+});
+
+test("negotiates an in-place save without bypassing the plain form's validation or revision guard", async () => {
+  const first = story("first");
+  const second = story("second");
+  await writeFile(corpusPath, JSON.stringify([first, second]));
+  server = await startReview({ dbPath, corpusPath, port: 0 });
+  const { origin } = server;
+  const html = await (await fetch(origin)).text();
+  const token = html.match(/name="csrf" value="([^"]+)"/u)?.[1];
+  expect(token).toBeTruthy();
+  const values = { csrf: token!, id: first.id, hash: first.contentHash, previous: "", score: "0", reason: "First reason" };
+  const submit = (values: Record<string, string>, accept = "application/json", from = origin) => fetch(
+    `${origin}/rate?from=review`, {
+      method: "POST", headers: { Origin: from, Accept: accept }, body: new URLSearchParams(values), redirect: "manual",
+    });
+  const blocked = await submit(values, "application/json", "https://invalid.example");
+  expect(blocked.status).toBe(403);
+  expect(await blocked.json()).toHaveProperty("message");
+  expect((await submit({ ...values, csrf: "invalid" })).status).toBe(403);
+
+  const firstSave = await submit(values);
+  expect(firstSave.status).toBe(200);
+  expect(firstSave.headers.get("location")).toBeNull();
+  expect(await firstSave.json()).toMatchObject({ rating: { revision: 1, score: 0 } });
+
+  const conflict = await submit({ ...values, score: "5", reason: "Another tab" });
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toMatchObject({ rating: { revision: 1, score: 0 } });
+
+  const fallback = await submit({ ...values, previous: "1", score: "5", reason: "" }, "text/html");
+  expect(fallback.status).toBe(303);
+  const location = fallback.headers.get("location");
+  expect(location).toMatch(/^\/review\?saved=2#rating-/u);
+  expect(await (await fetch(origin + location)).text()).toContain("Saved 5 · Amazing");
+
+  const historical = await (await fetch(`${origin}/rated?revision=1`)).text();
+  expect(historical).toContain("First reason");
+  expect(historical).not.toContain('name="score"');
+  expect(historical).toContain("/rated?revision=2#rating");
+
+  const changed = parseStory({ ...first, body: ["An updated publisher story."] });
+  await writeFile(corpusPath, JSON.stringify([changed, second]));
+  const staleStory = await submit({ ...values, previous: "2", score: "1" });
+  expect(staleStory.status).toBe(409);
+  expect(await staleStory.json()).not.toHaveProperty("rating");
+  expect(await (await fetch(`${origin}/profile.json`)).json()).toMatchObject({
+    labelCount: 1, revisionCount: 2, histogram: [0, 0, 0, 0, 0, 1],
+  });
+});
