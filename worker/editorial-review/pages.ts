@@ -118,6 +118,17 @@ function article(story: Story, { view, csrf, rating, saved = false }: {
     story.publishedAt ? `<span>Published <time datetime="${html(story.publishedAt)}">${date(story.publishedAt)}</time></span>` : "",
     story.discoveredAt ? `<span>Shared <time datetime="${html(story.discoveredAt)}">${date(story.discoveredAt)}</time></span>` : "",
   ].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
+  const byline = `<div class="byline"><span>${html(story.publisher)}</span>${dates ? `<div class="story-dates">${dates}</div>` : ""}
+        ${story.kind === "brief" ? '<span class="story-kind">Review brief</span>' : ""}
+      </div>`;
+  const language = html(story.language);
+  const headline = `<${heading} id="${storyId}-title" lang="${language}">${html(story.title)}</${heading}>`;
+  const articleHeader = story.intro
+    ? `${headline}
+      <p class="article-intro" lang="${language}">${html(story.intro)}</p>
+      ${byline}`
+    : `${byline}
+      ${headline}`;
   const categories = story.tags.length ? `<ul class="tags" aria-label="Story tags">${story.tags.map(tag => (
     `<li>${html(tag.replaceAll("_", " "))}</li>`
   )).join("")}</ul>` : "";
@@ -128,14 +139,11 @@ function article(story: Story, { view, csrf, rating, saved = false }: {
   const current = rating ? ratingSummary(rating) : null;
   return `<article id="${storyId}" class="article" aria-labelledby="${storyId}-title">
     <div class="article-top">
-      <div class="byline"><span>${html(story.publisher)}</span>${dates ? `<div class="story-dates">${dates}</div>` : ""}
-        ${story.kind === "brief" ? '<span class="story-kind">Review brief</span>' : ""}
-      </div>
-      <${heading} id="${storyId}-title" lang="${html(story.language)}">${html(story.title)}</${heading}>
+      ${articleHeader}
       ${categories}
       <div class="article-links">${links}<a href="#${ratingId}">${csrf ? (inFeed || !rating ? "Rate story" : "Edit rating") : "View rating"} <span aria-hidden="true">↓</span></a></div>
     </div>
-    <div class="article-body" lang="${html(story.language)}">
+    <div class="article-body" lang="${language}">
       ${story.body.map(paragraph => `<p>${html(paragraph)}</p>`).join("")}
     </div>
     <section id="${ratingId}" class="rating-panel" aria-labelledby="${ratingId}-title">

@@ -16,6 +16,7 @@ async function verifyMobile() {
     url: `https://example.org/mobile-${index}`, publisher: "Example publisher", language: "en",
     tags: ["craft", "design"], discoveryUrl: "https://example.org/discovery",
     ...(index === 0 ? { publishedAt: "2026-11-24", discoveredAt: "2026-11-28T13:20:15.000Z" } : {}),
+    ...(index === 1 ? { intro: wrap } : {}),
   }));
   const reason = "Worth a second look. <img src=x>";
   let review: Awaited<ReturnType<typeof startReview>> | undefined;
@@ -43,6 +44,10 @@ async function verifyMobile() {
       await expect(first.getByText("Shared 28 Nov 2026")).toBeVisible();
       await expect(first.getByRole("link", { name: "Read original" })).toHaveAttribute("href", stories[0].url);
       await expect(first.getByRole("list", { name: "Story tags" })).toHaveText("craftdesign");
+      await expect(first.locator(".article-intro")).toHaveCount(0);
+      await expect(second.locator("h2 + .article-intro")).toHaveText(wrap);
+      await expect(second.locator(".article-intro + .byline")).toBeVisible();
+      await expect(second.locator(".article-intro")).toHaveCSS("font-weight", "650");
       await expect(cards.last().locator(".article-body p").last()).toContainText("Paragraph 9 of story 49.");
       const buttons = first.getByRole("group", { name: "Save a score from zero to five" }).getByRole("button");
       await expect(buttons).toHaveText(["0Bad", "1Poor", "2Weak", "3Good", "4Great", "5Amazing"]);
@@ -186,10 +191,11 @@ async function verifyMobile() {
       for (const [index, story] of expected.entries()) {
         const card = cards.nth(index);
         await expect(card.getByRole("heading", { level: 2 })).toHaveText(story.title);
+        expect(await card.locator(".article-intro").allTextContents()).toEqual(story.intro ? [story.intro] : []);
         expect(await card.locator(".article-body p").allTextContents()).toEqual(story.body);
         expect(await card.locator(".tags li").allTextContents()).toEqual(story.tags.map(tag => tag.replaceAll("_", " ")));
       }
-      console.log("Verified all paragraphs and tags for the 50 current corpus stories in the browser.");
+      console.log("Verified headlines, intros, body paragraphs and tags for all 50 corpus stories in the browser.");
     }
 
     if (process.env.DOBROVINKY_EDITORIAL_SCREENSHOT) {

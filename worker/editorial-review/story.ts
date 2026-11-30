@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 export interface Story {
   id: string;
   title: string;
+  intro?: string;
   body: string[];
   url: string;
   publisher: string;
@@ -49,6 +50,7 @@ export function parseStory(input: unknown): Story {
 
   const id = text(fields.id, "id", 200);
   const title = text(fields.title, "title", 600);
+  const intro = fields.intro === undefined ? undefined : text(fields.intro, "intro", 3_000);
   const body = list("body", 1, 500, 30_000);
   if (body.join("").length > 250_000) throw new Error("Article body exceeds the review limit");
   const url = webUrl("url");
@@ -65,7 +67,7 @@ export function parseStory(input: unknown): Story {
   if (discoveredAt && !validDiscoveryTime(discoveredAt)) throw new Error("Invalid discoveredAt timestamp");
 
   const snapshot: Omit<Story, "contentHash"> = {
-    id, title, body, url, publisher, language, tags, kind,
+    id, title, ...(intro === undefined ? {} : { intro }), body, url, publisher, language, tags, kind,
     ...(discoveryUrl ? { discoveryUrl } : {}), ...(publishedAt ? { publishedAt } : {}),
     ...(discoveredAt ? { discoveredAt } : {}),
   };

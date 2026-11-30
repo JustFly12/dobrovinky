@@ -125,6 +125,11 @@ progress::-moz-progress-bar, meter::-moz-meter-bar { background: #9e4943; }
   gap: .82rem;
   border-bottom: 1px solid var(--line);
 }
+.article-intro {
+  color: var(--muted);
+  font: 650 1.12rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
 .byline, .article-links, .tags, .story-return {
   display: flex;
   flex-wrap: wrap;

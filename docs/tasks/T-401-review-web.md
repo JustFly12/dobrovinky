@@ -8,7 +8,9 @@ and uses Node.js 22.23 or later.
 ## Review stories
 
 - **Review** opens the full 50-story feed. Scroll to read each story and
-  its tags. A **Review brief** label identifies a brief. **Read original**
+  its tags. A publisher introduction, when available, appears directly below
+  the headline, followed by source details and the full story. A **Review brief**
+  label identifies a brief in the feed or in a rated snapshot. **Read original**
   opens the publisher’s article. **Published** shows the publisher date,
   and **Shared** shows the discovery-post time.
 - Enter an optional reason beneath the story and tap a score from **0 Bad**
@@ -31,7 +33,8 @@ The default corpus is `.local/editorial/stories.json`. Supply a UTF-8 JSON
 array with unique stable story IDs. Each item has `id`, `title`, `body` (a
 nonempty array of paragraphs), `url` (the original publisher's HTTP(S) URL),
 `publisher`, `language` (a language tag) and `tags` (an array of strings).
-Optional fields are `discoveryUrl` (HTTP(S)), `publishedAt` (publisher date),
+Optional fields are `intro` (the publisher's introductory text, up to 3,000
+characters), `discoveryUrl` (HTTP(S)), `publishedAt` (publisher date),
 `discoveredAt` (discovery-post timestamp in ISO format with an explicit
 timezone), and `kind` (`article` by default or `brief`). Use briefs only for entries
 whose text is actually a brief. Replace the file atomically when working with
@@ -65,7 +68,8 @@ labels and revision history. Each revision identifies the operator role, UTC
 time, score, note, superseded revision and source snapshot with its SHA-256
 hash. The label refers to a particular normalized snapshot. A materially
 revised source, changed provenance, or changed review tags can produce a new
-snapshot to review. The historical version and its ratings remain available.
+snapshot to review. When a full article replaces a brief, it starts unrated.
+The historical brief and its ratings remain available under **Ratings**.
 Exports contain the corpus text for rated stories and private notes. Keep
 exports under ignored local storage.
 

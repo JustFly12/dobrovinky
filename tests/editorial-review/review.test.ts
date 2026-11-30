@@ -180,6 +180,68 @@ test("separates editorial briefs from full articles in rendering and rating prov
   expect(html).toContain("Review brief");
 });
 
+test("validates optional intros without changing the existing snapshot when omitted", () => {
+  const original = story("first");
+  expect(parseStory(original)).toEqual(original);
+  expect(original).not.toHaveProperty("intro");
+  const annotated = parseStory({ ...original, intro: "  Publisher's introduction.\n" });
+  expect(annotated.intro).toBe("Publisher's introduction.");
+  expect(annotated.contentHash).not.toBe(original.contentHash);
+  expect(parseStory(annotated)).toEqual(annotated);
+  for (const intro of [null, 7, "", "   ", "a\0b", "x".repeat(3001)]) {
+    expect(() => parseStory({ ...original, intro })).toThrow(/Invalid intro/u);
+  }
+});
+
+test("shows the full article inline and keeps its rating independent of the replaced brief", async () => {
+  const brief = parseStory({ ...story("first"), kind: "brief" });
+  const full = parseStory({
+    ...brief, kind: "article", title: "Original headline", intro: "Original <em>introduction</em>.",
+    body: ["Full article, first paragraph.", "Full article, last paragraph."],
+  });
+  const legacy = openRatings(dbPath);
+  try {
+    expect(legacy.save({ story: brief, score: 2, reason: "Brief only", previous: null })?.revision).toBe(1);
+  } finally {
+    legacy.close();
+  }
+
+  await writeFile(corpusPath, JSON.stringify([full, story("second")]));
+  server = await startReview({ dbPath, corpusPath, port: 0 });
+  const page = await (await fetch(server.origin)).text();
+  expect(page).toMatch(/0 of 2 reviewed/u);
+  expect(page).toMatch(/Original headline<\/h2>\s*<p class="article-intro" lang="en">Original &lt;em&gt;introduction&lt;\/em&gt;\.<\/p>\s*<div class="byline">/u);
+  expect(page).toMatch(/Full article, first paragraph\.<\/p><p>Full article, last paragraph\.<\/p>/u);
+  expect(page).not.toContain("Brief only");
+  expect(page).not.toContain("Review brief");
+  expect(page.match(/class="article-intro"/gu)).toHaveLength(1);
+  const token = page.match(/name="csrf" value="([^"]+)"/u)?.[1];
+  expect(token).toBeTruthy();
+
+  const response = await fetch(`${server.origin}/rate`, {
+    method: "POST",
+    headers: { Origin: server.origin },
+    body: new URLSearchParams({
+      csrf: token!, id: full.id, hash: full.contentHash, previous: "", score: "5", reason: "Whole article",
+    }),
+    redirect: "manual",
+  });
+  expect(response.status).toBe(303);
+  const profile = await (await fetch(`${server.origin}/profile.json`)).json();
+  expect(profile).toMatchObject({
+    labels: [{ score: 5, story: full }],
+    revisions: [
+      { score: 2, reason: "Brief only", story: brief },
+      { score: 5, reason: "Whole article", supersedes: null, story: full },
+    ],
+  });
+  const oldPage = await (await fetch(`${server.origin}/rated?revision=1`)).text();
+  expect(oldPage).toContain("Review brief");
+  expect(oldPage).not.toContain("article-intro");
+  const history = await (await fetch(`${server.origin}/rated?revision=2`)).text();
+  expect(history).toMatch(/Original headline<\/h1>\s*<p class="article-intro" lang="en">Original &lt;em&gt;introduction&lt;\/em&gt;\./u);
+});
+
 test("requires an explicit timezone and a real calendar date for discovery timestamps", () => {
   const original = story("first");
   const input = { ...original, discoveryUrl: "https://example.org/discovery", publishedAt: "2026-11-24" };
