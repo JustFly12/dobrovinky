@@ -24,6 +24,7 @@ Open [the rating page on this Mac](http://127.0.0.1:3219/review). It shows 50 re
 
 ## What can proceed next
 
+- D-018 requires unattended full-original acquisition on the server. The prepared quarter-hour timer runs ingestion against the hosted writer database. Eligible publisher routes require an enabled source and a passing summary review. The live screening producer and unattended Reddit discovery are outstanding. Deployment and activation belong to G4. [Server ingestion runbook](ops/ingestion/README.md)
 - The owner closed T-103 on November 30. The hub verified and stopped the original collector at 08:54 Prague. Its 53 saved runs and the separately dated Reddit retrospective remain available. Leave the collector stopped. [Sampling record](docs/sampling/README.md)
 - T-401 can proceed. The local editorial queue contains 50 real examples for the owner's judgments. T-402/T-403 and the end-to-end task follow their ledger prerequisites. The separate Chuck Norris candidates and Czech draft are documented in [source research](docs/research/chuck-norris.md).
 - G0 and G2 passed. G3 live API credentials/spending and G4 provisioning/deployment await explicit owner approval. The runtime API cap is $10/month. Do not push or change the unrelated bot.

@@ -5,6 +5,11 @@ From the Dobrovinky checkout, run `npm run editorial:review` and open
 server with Ctrl-C. The review tool runs separately from the Dobrovinky reader
 and uses Node.js 22.23 or later.
 
+The 50 stories form a fixed calibration set. A pasted or saved article can correct
+an individual example. Routine server collection follows the scheduled ingestion
+worker, which stores complete originals for supported publishers after summary
+screening. Owner ratings always identify the version shown in this review tool.
+
 ## Review stories
 
 - **Review** opens the full 50-story feed. Scroll to read each story and

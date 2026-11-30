@@ -803,3 +803,5 @@ D-015 extends T-405 sourcing to existing Chuck Norris material, including a fore
 D-016 changes the T-401 review interaction to one continuous feed. Put an optional reason and a single row of six score buttons beneath each story, with immediate in-place saving. Preserve the owner’s saved ratings and current reading position.
 
 D-017 requests full originals for the seven Reddit-sourced calibration examples. Display headline, short intro, complete story and local score controls in that order. A score given to an earlier brief stays with its original snapshot.
+
+D-018 confirms the server workflow for T-302 and T-402. The scheduled worker discovers new candidates and automatically retrieves full originals for supported publishers after summary screening. One-off calibration imports are optional. Verify the deployed timer, screening handoff and approved source routes together at G4.
