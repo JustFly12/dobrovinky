@@ -132,4 +132,11 @@ it("reads the current Sciencemag article body and its own credited lead figure",
     } });
   }
   expect(extractArticle(page(article("Photo") + article("Other")), url, source).kind).toBe("hold");
+  for (const extra of ['<aside>Subscribe to continue reading</aside>', '<p>Continue reading on the next page</p>',
+      '<p>Článek pokračuje na další straně</p>',
+      '<nav class="page-links"><a class="post-page-numbers" href="/garden-telescope/2/">2</a></nav>']) {
+    const incomplete = article("Photo").replace("<footer>", extra + "<footer>");
+    expect(extractArticle(page(incomplete), url, source).kind).toBe("hold");
+  }
+  expect(extractArticle(page(article("Photo") + '<nav class="post-navigation"><a rel="next" href="/different-story/">Další článek</a></nav>'), url, source).kind).toBe("whole");
 });

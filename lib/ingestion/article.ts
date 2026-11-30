@@ -43,11 +43,12 @@ function discoveredFurniture(element: Element) {
 
 const continuationNotice = /(?:unlock|(?:create|register for) (?:a |an )?(?:free )?account to (?:access|read|unlock)) (?:the |this )?(?:full|rest of (?:this|the)) (?:story|article|report)|(?:continue(?: reading)? (?:on |to )?(?:the )?(?:next page|page \d+)|read (?:the )?(?:rest|remainder) (?:of (?:this|the) (?:story|article))?\s*(?:on|at))/i;
 
-function genericAccessNotice(html: Element) {
+function accessNotice(region: Element) {
   // Notices can be outside the body marker, including in an aside or a button.
-  const text = plainText(html, node => visuallyHidden(node) ||
+  const text = plainText(region, node => visuallyHidden(node) ||
     (hidden(node) && !["aside", "nav", "form", "button"].includes(node.name)));
-  return teaser.test(text) || continuationNotice.test(text);
+  return teaser.test(text) || continuationNotice.test(text) ||
+    /(?:článek pokračuje|pokračování článku) na (?:další|druhé) straně|(?:přihlaste se|předplaťte si).{0,55}(?:celý článek|celého článku)/i.test(text);
 }
 
 function pageIdentity(value: unknown): string | undefined {
@@ -362,6 +363,14 @@ export function extractArticle(
     ? (marked.length ? marked : visible.filter(node => node.name === "article"))
     : visible.filter(e => rootMatches(e, id));
   if (roots.length === 0) return hold("article-template");
+  if (newScienceBody?.parent && isElement(newScienceBody.parent)) {
+    const post = newScienceBody.parent;
+    if (accessNotice(post) || elements(post, node => node.name === "a" &&
+        !visuallyHidden(node) && !within(node, visuallyHidden) &&
+        (hasClass(node, "post-page-numbers") || within(node, parent => hasClass(parent, "page-links")))).length) {
+      return hold("partial-extraction");
+    }
+  }
   if (subscriberForm(nodes, roots)) return hold("paywall");
   if (!html || !closed(html, raw) || roots.some(root => !closed(root, raw)) ||
       (id !== "mit-news" && roots.length !== 1) ||
@@ -387,7 +396,7 @@ export function extractArticle(
     if (identities.map(pageIdentity).some(identity => identity && normalizeArticleUrl(identity, route, url)?.href !== actual.href)) {
       return hold("article-canonical");
     }
-    if (genericAccessNotice(html)) return hold("partial-extraction");
+    if (accessNotice(html)) return hold("partial-extraction");
   }
   const body = contentOf(roots, discovered ? discoveredFurniture : excluded);
   if (body.incomplete) return hold("partial-extraction");
