@@ -179,3 +179,59 @@ test("separates editorial briefs from full articles in rendering and rating prov
   const html = await (await fetch(server.origin)).text();
   expect(html).toContain("Review brief");
 });
+
+test("requires an explicit timezone and a real calendar date for discovery timestamps", () => {
+  const original = story("first");
+  const input = { ...original, discoveryUrl: "https://example.org/discovery", publishedAt: "2026-11-24" };
+  const legacy = parseStory(input);
+  expect(legacy.contentHash).toBe("feb8f6a10aa8016f7e4999b1e8341d4f95338f3d9b22e485254c25f4bf7e9c9f");
+  expect(legacy).not.toHaveProperty("discoveredAt");
+
+  const shared = "2026-11-28T14:20:15+01:00";
+  const updated = parseStory({ ...input, discoveredAt: shared });
+  expect(updated.discoveredAt).toBe(shared);
+  expect(updated.contentHash).not.toBe(legacy.contentHash);
+  for (const discoveredAt of ["2026-11-28", "2026-11-28T14:20:15", "2026-02-31T14:20:15Z", "2026-11-28T24:00:00Z"]) {
+    expect(() => parseStory({ ...input, discoveredAt })).toThrow(/discoveredAt/u);
+  }
+});
+
+test("shows publisher and discovery dates separately, then preserves both in a saved profile export", async () => {
+  const input = {
+    ...story("first"),
+    discoveryUrl: "https://example.org/discovery",
+    publishedAt: "2026-11-24",
+    discoveredAt: "2026-11-28T13:20:15.000Z",
+  };
+  const published = /Published <time datetime="2026-11-24">24 Nov 2026<\/time>/u;
+  const shared = /Shared <time datetime="2026-11-28T13:20:15\.000Z">28 Nov 2026<\/time>/u;
+  await writeFile(corpusPath, JSON.stringify([input]));
+  server = await startReview({ dbPath, corpusPath, port: 0 });
+  const page = await (await fetch(server.origin)).text();
+  expect(page).toMatch(published);
+  expect(page).toMatch(shared);
+
+  const token = page.match(/name="csrf" value="([^"]+)"/u)?.[1];
+  expect(token).toBeTruthy();
+  const response = await fetch(`${server.origin}/rate`, {
+    method: "POST",
+    headers: { Origin: server.origin },
+    body: new URLSearchParams({
+      csrf: token!, id: input.id, hash: parseStory(input).contentHash, previous: "", score: "4", reason: "",
+    }),
+    redirect: "manual",
+  });
+  expect(response.status).toBe(303);
+  await writeFile(corpusPath, "[]");
+  const rated = await (await fetch(`${server.origin}/rated?revision=1`)).text();
+  expect(rated).toMatch(published);
+  expect(rated).toMatch(shared);
+  const profile = await (await fetch(`${server.origin}/profile.json`)).json();
+  expect(profile).toMatchObject({
+    labels: [{ story: { discoveredAt: input.discoveredAt, publishedAt: input.publishedAt } }],
+    revisions: [{ story: { discoveredAt: input.discoveredAt, publishedAt: input.publishedAt } }],
+  });
+  expect(scoreStory(profile, story("new")).evidence).toMatchObject([{
+    discoveredAt: input.discoveredAt, publishedAt: input.publishedAt, discoveryUrl: input.discoveryUrl,
+  }]);
+});

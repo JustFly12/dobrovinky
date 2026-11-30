@@ -22,9 +22,12 @@ function sourceKey(url: string) {
 }
 
 function example(rating: Rating) {
+  const { discoveryUrl, publishedAt, discoveredAt } = rating.story;
   return {
     revision: rating.revision, storyId: rating.story.id, contentHash: rating.story.contentHash,
     title: rating.story.title, url: rating.story.url, score: rating.score, reason: rating.reason,
+    ...(discoveryUrl ? { discoveryUrl } : {}), ...(publishedAt ? { publishedAt } : {}),
+    ...(discoveredAt ? { discoveredAt } : {}),
   };
 }
 

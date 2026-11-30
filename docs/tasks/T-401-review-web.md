@@ -10,7 +10,8 @@ and uses Node.js 22.23 or later.
 - **Review** opens the next unrated story in list order. Read the publisher
   attribution and story, or jump to the rating controls. A **Review brief**
   label identifies an editorial brief. **Read original** opens the publisher's
-  article.
+  article. **Published** identifies the publisher date. **Shared** identifies
+  the discovery-post date.
 - Add a reason if you want to record what influenced the rating. Tap any score
   from **0 Bad** to **5 Amazing** to save your rating and move on. **Skip for
   now** advances without saving and leaves the story in the queue.
@@ -28,8 +29,9 @@ The default corpus is `.local/editorial/stories.json`. Supply a UTF-8 JSON
 array with unique stable story IDs. Each item has `id`, `title`, `body` (a
 nonempty array of paragraphs), `url` (the original publisher's HTTP(S) URL),
 `publisher`, `language` (a language tag) and `tags` (an array of strings).
-Optional fields are `discoveryUrl` (HTTP(S)), `publishedAt` (parseable date),
-and `kind` (`article` by default or `brief`). Use briefs only for entries
+Optional fields are `discoveryUrl` (HTTP(S)), `publishedAt` (publisher date),
+`discoveredAt` (discovery-post timestamp in ISO format with an explicit
+timezone), and `kind` (`article` by default or `brief`). Use briefs only for entries
 whose text is actually a brief. Replace the file atomically when working with
 a running server. A missing file leaves an empty queue. Malformed files show
 an error on Review. Saved ratings and their profile remain readable.

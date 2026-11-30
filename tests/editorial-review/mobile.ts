@@ -14,6 +14,7 @@ async function verifyMobile() {
     body: Array.from({ length: 9 }, (_, i) => `${wrap} This is paragraph ${i + 1}.`),
     url: `https://example.org/mobile-${index}`, publisher: "Example publisher", language: "en",
     tags: ["craft", "design"], discoveryUrl: "https://example.org/discovery",
+    ...(index === 0 ? { publishedAt: "2026-11-24", discoveredAt: "2026-11-28T13:20:15.000Z" } : {}),
   }));
   const reason = "Worth a second look. <img src=x>";
   let review: Awaited<ReturnType<typeof startReview>> | undefined;
@@ -32,6 +33,8 @@ async function verifyMobile() {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(review.origin);
       await expect(page.getByText("Review brief")).toBeVisible();
+      await expect(page.getByText("Published 24 Nov 2026")).toBeVisible();
+      await expect(page.getByText("Shared 28 Nov 2026")).toBeVisible();
       await expect(page.getByRole("heading", { level: 1 })).toHaveText(stories[0].title);
       await expect(page.getByRole("link", { name: "Read original" })).toHaveAttribute("href", stories[0].url);
       await expect(page.locator("article p").last()).toContainText("paragraph 9");

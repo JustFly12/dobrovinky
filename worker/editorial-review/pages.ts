@@ -96,7 +96,10 @@ function article(story: Story, csrf: string, rating?: Rating, nextUrl?: string) 
       ? `<a href="${html(story.discoveryUrl)}" rel="noreferrer" target="_blank">Discovery post <span aria-hidden="true">↗</span></a>`
       : "",
   ].join("");
-  const published = story.publishedAt ? `<time datetime="${html(story.publishedAt)}">${date(story.publishedAt)}</time>` : "";
+  const dates = [
+    story.publishedAt ? `<span>Published <time datetime="${html(story.publishedAt)}">${date(story.publishedAt)}</time></span>` : "",
+    story.discoveredAt ? `<span>Shared <time datetime="${html(story.discoveredAt)}">${date(story.discoveredAt)}</time></span>` : "",
+  ].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
   const categories = story.tags.length ? `<ul class="tags" aria-label="Story tags">${story.tags.map(tag => (
     `<li>${html(tag.replaceAll("_", " "))}</li>`
   )).join("")}</ul>` : "";
@@ -106,7 +109,7 @@ function article(story: Story, csrf: string, rating?: Rating, nextUrl?: string) 
   </button>`).join("");
   return `<article class="article">
     <div class="article-top">
-      <div class="byline"><span>${html(story.publisher)}</span>${published}
+      <div class="byline"><span>${html(story.publisher)}</span>${dates ? `<div class="story-dates">${dates}</div>` : ""}
         ${story.kind === "brief" ? '<span class="story-kind">Review brief</span>' : ""}
       </div>
       <h1 lang="${html(story.language)}">${html(story.title)}</h1>

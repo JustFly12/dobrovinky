@@ -129,6 +129,7 @@ progress::-moz-progress-bar, meter::-moz-meter-bar { background: #9e4943; }
 }
 .byline { color: var(--muted); font-size: .82rem; }
 .byline > span:first-child { color: var(--dark-red); font-weight: 750; }
+.story-dates { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .35rem; }
 .byline .story-kind { font-weight: 650; color: var(--muted); }
 .article-links { margin-block: -.15rem -.45rem; }
 .article-links a, .story-return a, .inline-link, .skip-story, .saved a {

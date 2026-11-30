@@ -12,7 +12,17 @@ export interface Story {
   kind: "article" | "brief";
   discoveryUrl?: string;
   publishedAt?: string;
+  discoveredAt?: string;
   contentHash: string;
+}
+
+function validDiscoveryTime(value: string) {
+  if (!/^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,9})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u.test(value)) {
+    return false;
+  }
+  const day = value.slice(0, 10);
+  const calendar = new Date(`${day}T00:00:00Z`);
+  return Number.isFinite(Date.parse(value)) && Number.isFinite(calendar.getTime()) && calendar.toISOString().startsWith(day);
 }
 
 export function parseStory(input: unknown): Story {
@@ -51,10 +61,13 @@ export function parseStory(input: unknown): Story {
   const discoveryUrl = fields.discoveryUrl == null ? undefined : webUrl("discoveryUrl");
   const publishedAt = fields.publishedAt == null ? undefined : text(fields.publishedAt, "publishedAt", 100);
   if (publishedAt && !Number.isFinite(Date.parse(publishedAt))) throw new Error("Invalid publishedAt date");
+  const discoveredAt = fields.discoveredAt === undefined ? undefined : text(fields.discoveredAt, "discoveredAt", 40);
+  if (discoveredAt && !validDiscoveryTime(discoveredAt)) throw new Error("Invalid discoveredAt timestamp");
 
   const snapshot: Omit<Story, "contentHash"> = {
     id, title, body, url, publisher, language, tags, kind,
     ...(discoveryUrl ? { discoveryUrl } : {}), ...(publishedAt ? { publishedAt } : {}),
+    ...(discoveredAt ? { discoveredAt } : {}),
   };
   const contentHash = createHash("sha256").update(JSON.stringify(snapshot)).digest("hex");
   return { ...snapshot, contentHash };
