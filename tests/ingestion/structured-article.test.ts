@@ -1,0 +1,36 @@
+import { describe, expect, it } from "vitest";
+import { extractArticle } from "../../lib/ingestion/article";
+
+const url = new URL("https://journal.example.org/news/library-garden");
+const route = { kind: "discovered" as const, canonicalUrl: url.href,
+  publisher: { id: "fixture", name: "Local journal", domain: url.hostname, revision: 1, language: "und" } };
+const paragraphs = [
+  "The volunteers who tend the library garden counted each new seedling at the start of the week. They recorded their observations in a notebook and left it beside the tools so other gardeners could add their own notes.",
+  "When the students returned the following month, they used the notebook to plan the autumn harvest. Every visitor could take home a basket and learn how the different varieties had grown.",
+];
+const markup = paragraphs.map(text => `<p>${text}</p>`).join("");
+const article = (body: string, head = "", canonical = url.href) =>
+  Buffer.from(`<html lang="fr"><head><link rel="canonical" href="${canonical}">${head}</head><body><main><h1>Library garden</h1>${body}</main></body></html>`);
+const schema = (body: object) => `<script type="application/ld+json">${JSON.stringify({ "@type": "NewsArticle", headline: "Library garden", ...body })}</script>`;
+const run = (page: Buffer) => extractArticle(page, url, route);
+
+describe("articles from newly discovered publishers", () => {
+  it.each(['itemprop="articleBody"', 'class="ArticlePage-articleBody"', 'class="article-body"'])("reads visible story boundaries marked by %s", marker => {
+    const figure = '<figure><img src="/library.jpg"><figcaption>Garden at harvest. Photo: Robin Field</figcaption></figure>';
+    const page = article(`<article><div ${marker}><header>Share this</header>${markup}${figure}<aside>Subscribe</aside><footer>Related news</footer></div></article>`, '<meta property="og:image" content="/library.jpg">');
+    expect(run(page)).toMatchObject({ kind: "whole", original: { headline: "Library garden", language: "fr", paragraphs, figures: [{ credit: "Robin Field", lead: true }] } });
+  });
+
+  it("uses a visible article corroborated by matching structured text", () => {
+    expect(run(article(`<article>${markup}</article>`, schema({ articleBody: paragraphs.join(" ") })))).toMatchObject({kind: "whole", original: { paragraphs }});
+  });
+
+  it.each([
+    article("", schema({ articleBody: paragraphs.join(" ") })),
+    article(`<article itemprop="articleBody">${markup}</article>`, schema({ wordCount: "500" })),
+    article(`<article>${markup}</article>`, schema({ articleBody: paragraphs.join(" ") + " The rest of the report follows here." })),
+    article(`<div itemprop="articleBody">${markup}<button>Sign in to continue reading</button></div>`),
+    article(`<div itemprop="articleBody">${markup}</div><div itemprop="articleBody">${markup}</div>`),
+    article(`<div itemprop="articleBody">${markup}</div>`, "", "https://other.example.org/original"),
+  ])("holds ambiguous, gated or partial text", page => { expect(run(page).kind).toBe("hold"); });
+});

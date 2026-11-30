@@ -4,7 +4,7 @@ import { classes, elements, hasClass, hidden, isElement, parseHtml, plainText, s
 import type { Element } from "./html";
 import { httpsUrl } from "./network-policy";
 import { imageHint, normalizeArticleUrl } from "./sources";
-import type { Pilot } from "./sources";
+import type { ArticleRoute } from "./sources";
 
 export interface WholeOriginal extends TextVersion {
   sourceUrl: string;
@@ -27,6 +27,18 @@ const nonArticleClasses = new Set([
 
 function excluded(e: Element) {
   return hidden(e) || nonArticleClasses.has(e.attribs.id) || classes(e).some(value => nonArticleClasses.has(value));
+}
+
+// A body marker must describe the article itself, independently of the publisher's hostname.
+function markedBody(element: Element) {
+  return (element.attribs.itemprop ?? "").split(/\s+/).includes("articleBody") ||
+    [element.attribs.id, ...classes(element)].some(value => value && /^(?:article[-_]?body|articlepage-articlebody|story[-_]body)$/i.test(value));
+}
+
+function discoveredFurniture(element: Element) {
+  return excluded(element) || ["header", "footer", "h1"].includes(element.name) ||
+    classes(element).some(value => /^(?:Enhancement|AudioEnhancement|byline|social-share|related-articles|article-tools)$/i.test(value) ||
+      /(?:^|[-_])(?:ad|ads|advertisement)(?:$|[-_])/.test(value));
 }
 
 function rootMatches(element: Element, id: string): boolean {
@@ -104,12 +116,12 @@ function subscriberForm(nodes: Element[], roots: Element[]) {
   }
   // Forms and buttons are excluded from the extracted text, but their visible access notices count.
   const inaccessible = (node: Element) => node.name === "form" || node.name === "button" ? visuallyHidden(node) : hidden(node);
-  return nodes.some(node => node.name === "form" && !inaccessible(node) &&
+  return nodes.some(node => (node.name === "form" || node.name === "button") && !inaccessible(node) &&
     !within(node, inaccessible) && within(node, parent => region.has(parent)) && teaser.test(plainText(node, inaccessible)));
 }
 
 type Content = { paragraphs: string[]; captions: string[]; inline: Element[]; incomplete: boolean };
-function contentOf(roots: Element[]): Content {
+function contentOf(roots: Element[], omit = excluded): Content {
   const paragraphs: string[] = [];
   const captions: string[] = [];
   const inline: Element[] = [];
@@ -117,10 +129,10 @@ function contentOf(roots: Element[]): Content {
   while (pending.length) {
     const node = pending.pop()!;
     if (typeof node === "string") { paragraphs.push(node); continue; }
-    if (excluded(node)) continue;
+    if (omit(node)) continue;
     if (node.name === "figure") inline.push(node);
     if (node.name === "figcaption" || hasClass(node, "wp-caption-text")) {
-      const text = plainText(node, excluded);
+      const text = plainText(node, omit);
       if (text) captions.push(text);
       continue;
     }
@@ -128,14 +140,14 @@ function contentOf(roots: Element[]): Content {
     if (node.name === "div" && node.attribs.style?.includes("font-family") &&
         node.children.some(child => isElement(child) && child.name === "a" &&
           /^https:\/\/soundcloud\.com\//.test(child.attribs.href ?? ""))) {
-      const label = plainText(node, excluded);
+      const label = plainText(node, omit);
       if (label) captions.push(label);
       continue;
     }
-    const childBlocks = node.children.some(child => isElement(child) && !excluded(child) &&
+    const childBlocks = node.children.some(child => isElement(child) && !omit(child) &&
       (blockTags.has(child.name) || wrapperTags.has(child.name)));
     if (blockTags.has(node.name) && !childBlocks) {
-      const line = plainText(node, excluded);
+      const line = plainText(node, omit);
       if (line) paragraphs.push(line);
       continue;
     }
@@ -151,7 +163,7 @@ function contentOf(roots: Element[]): Content {
     };
     for (const child of node.children) {
       if (child.type === "text") text += child.data;
-      else if (isElement(child) && !excluded(child)) {
+      else if (isElement(child) && !omit(child)) {
         if (child.name === "img" || child.name === "figcaption" || blockTags.has(child.name) ||
             wrapperTags.has(child.name) || hasClass(child, "wp-caption-text")) {
           flush();
@@ -159,7 +171,7 @@ function contentOf(roots: Element[]): Content {
         } else if (child.name === "br") text += " ";
         else {
           // Inline markup contributes its visible text only.
-          const value = plainText(child, excluded);
+          const value = plainText(child, omit);
           if (value && (child.name === "a" || child.name === "span" || child.name === "em" ||
               child.name === "i" || child.name === "b" || child.name === "strong" || child.name === "small")) text += value;
           else if (value) {
@@ -189,7 +201,7 @@ function creditLabel(text?: string) {
   return clean(text?.replace(/^(?:photo credits?|credits?|image|foto|zdroj)\s*:\s*/i, "").replace(/^image:\s*/i, ""));
 }
 
-function candidates(nodes: Element[], inline: Element[], url: URL, pilot: Pilot, metaImage?: string): ExtractionMedia[] {
+function candidates(nodes: Element[], inline: Element[], url: URL, route: ArticleRoute, metaImage?: string): ExtractionMedia[] {
   const figures: ExtractionMedia[] = [];
   const add = (image: ExtractionMedia) => {
     if (figures.length < 40 && !figures.some(other => other.url === image.url &&
@@ -198,7 +210,7 @@ function candidates(nodes: Element[], inline: Element[], url: URL, pilot: Pilot,
   const extractImage = (e?: Element) => {
     if (!e) return undefined;
     return [e.attribs["data-src"], e.attribs["data-lazy-src"], e.attribs.src]
-      .map(candidate => imageHint(candidate, url, pilot)).find(Boolean);
+      .map(candidate => imageHint(candidate, url, route)).find(Boolean);
   };
   const figure = (root: Element | undefined, lead: boolean, fallback?: string) => {
     if (!root) return;
@@ -215,7 +227,7 @@ function candidates(nodes: Element[], inline: Element[], url: URL, pilot: Pilot,
     if (imageUrl || caption) add({ url: imageUrl, caption, credit, creditUrl: creditUrls.length === 1 ? creditUrls[0] : undefined,
       creditUrls: creditUrls.length > 1 ? creditUrls : undefined, alt: clean(img?.attribs.alt), lead });
   };
-  switch (pilot.source.id) {
+  switch ("kind" in route ? "discovered" : route.source.id) {
     case "sciencemag-cz": {
       const root = firstClass(nodes, "single-post-thumb");
       const credit = creditLabel(firstText(firstClass(nodes, "single-post-caption")));
@@ -243,7 +255,7 @@ function candidates(nodes: Element[], inline: Element[], url: URL, pilot: Pilot,
     case "reasons-to-be-cheerful": {
       const lead = firstClass(nodes, "article-img");
       const background = lead?.attribs.style?.match(/url\((?:["'])?([^'")]+)(?:["'])?\)/)?.[1];
-      const asset = imageHint(background, url, pilot) ?? metaImage;
+      const asset = imageHint(background, url, route) ?? metaImage;
       const credit = creditLabel(firstText(firstClass(nodes, "image-credit")));
       if (asset) add({ url: asset, credit, lead: true });
       break;
@@ -260,20 +272,27 @@ function candidates(nodes: Element[], inline: Element[], url: URL, pilot: Pilot,
       break;
     }
   }
+  if ("kind" in route) {
+    for (const item of inline) {
+      const img = elements(item, node => node.name === "img" && !excluded(node) && !within(node, excluded))[0];
+      figure(item, !!metaImage && extractImage(img) === metaImage);
+    }
+  }
   if (!figures.some(image => image.lead && image.url) && metaImage) add({ url: metaImage, lead: true });
-  for (const item of inline) figure(item, false);
+  if (!("kind" in route)) for (const item of inline) figure(item, false);
   return figures;
 }
 
 export function extractArticle(
-  bytes: Buffer, url: URL, pilot: Pilot, fallback?: { publishedAt?: number },
+  bytes: Buffer, url: URL, route: ArticleRoute, fallback?: { publishedAt?: number },
 ): Result {
   const hold = (reason: string): Result => ({ kind: "hold", reason });
   let raw: string;
   try { raw = new TextDecoder("utf-8", { fatal: true }).decode(bytes); }
   catch { return hold("html-encoding"); }
-  if (!normalizeArticleUrl(url.href, pilot)) return hold("article-route");
-  const id = pilot.source.id;
+  if (!normalizeArticleUrl(url.href, route)) return hold("article-route");
+  const id = "kind" in route ? "discovered" : route.source.id;
+  const discovered = id === "discovered";
   const doc = parseHtml(raw);
   let nodes: Element[];
   try { nodes = elements(doc, () => true); } catch { return hold("article-structure"); }
@@ -283,7 +302,13 @@ export function extractArticle(
   const schemas = schemaData(nodes);
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
-  const roots = visible.filter(e => rootMatches(e, id));
+  const headlines = visible.filter(node => node.name === "h1");
+  const headline = firstText(headlines[0]) ?? clean(meta("og:title"));
+  const articleSchemas = schemas.filter(schema => typeof schema.headline === "string" && clean(schema.headline) === headline);
+  const marked = discovered ? visible.filter(markedBody) : [];
+  const roots = discovered
+    ? (marked.length ? marked : visible.filter(node => node.name === "article"))
+    : visible.filter(e => rootMatches(e, id));
   if (roots.length === 0) return hold("article-template");
   if (subscriberForm(nodes, roots)) return hold("paywall");
   if (!html || !closed(html, raw) || roots.some(root => !closed(root, raw)) ||
@@ -291,23 +316,41 @@ export function extractArticle(
       roots.some(root => within(root, p => roots.includes(p)))) return hold("partial-extraction");
   if ((id === "reasons-to-be-cheerful" && hasClass(roots[0], "article-text-replace")) ||
       (id === "the-optimist-daily" && /\/podcast-(?:transcript|episode)/i.test(url.pathname))) return hold("article-variant");
-  const canonical = nodes.find(e => e.name === "link" && e.attribs.rel?.toLowerCase() === "canonical")?.attribs.href;
-  const actual = normalizeArticleUrl(url.href, pilot)!;
-  if (canonical && normalizeArticleUrl(canonical, pilot, url)?.href !== actual.href) return hold("article-canonical");
+  const canonicals = nodes.filter(e => e.name === "link" && e.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  const canonical = canonicals[0]?.attribs.href;
+  const actual = normalizeArticleUrl(url.href, route)!;
+  if (canonicals.some(e => !e.attribs.href || normalizeArticleUrl(e.attribs.href, route, url)?.href !== actual.href)) {
+    return hold("article-canonical");
+  }
   const language = clean(html.attribs.lang)?.split("-")[0].toLowerCase();
-  if (language !== pilot.source.language) return hold("article-language");
+  if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
+      (!("kind" in route) && language !== route.source.language)) return hold("article-language");
+  if (discovered && (!headline || headlines.length !== 1 || (!canonical && !meta("og:url")) ||
+      (meta("og:url") && normalizeArticleUrl(meta("og:url")!, route, url)?.href !== actual.href))) return hold("article-metadata");
 
-  const body = contentOf(roots);
+  const body = contentOf(roots, discovered ? discoveredFurniture : excluded);
   if (body.incomplete) return hold("partial-extraction");
   const paragraphs = id === "the-optimist-daily"
     ? body.paragraphs.filter(text => !/^BY THE OPTIMIST DAILY EDITORIAL TEAM$/i.test(text) &&
       !/^Did this solution stand out\? Share it with a friend or support our mission by becoming an Emissary\.$/i.test(text))
     : body.paragraphs;
   if (paragraphs.filter(p => p.length >= 50).length < 2 || paragraphs.join(" ").length < 300) return hold("article-too-short");
+  if (discovered) {
+    const structured = articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [whitespace(schema.articleBody)] : []);
+    if (structured.some(text => text !== paragraphs.join(" "))) return hold("partial-extraction");
+    const counts = articleSchemas.flatMap(({ wordCount }) => {
+      if (typeof wordCount !== "number" && typeof wordCount !== "string") return [];
+      const count = Number(wordCount);
+      return Number.isSafeInteger(count) && count > 0 ? [count] : [];
+    });
+    if (!marked.length && !structured.length && !counts.length) return hold("partial-extraction");
+    const words = paragraphs.join(" ").split(/\s+/).length;
+    if (counts.some(count => Math.abs(words - count) > Math.max(3, count * 0.1))) return hold("partial-extraction");
+    if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next"))) return hold("partial-extraction");
+  }
   const declaredLength = schemas.map(s => typeof s.wordCount === "number" ? s.wordCount : 0).reduce((max, count) => Math.max(max, count), 0);
   if (declaredLength > 0 && paragraphs.join(" ").split(/\s+/).length < 0.82 * declaredLength) return hold("partial-extraction");
 
-  const headline = firstText(visible.find(e => e.name === "h1")) ?? clean(meta("og:title"));
   const perexClass = id === "mit-news" ? "news-article--dek" : id === "reasons-to-be-cheerful" ? "subcaption" : "";
   const perex = firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
   if (!headline || headline.length > 2048 || !perex || perex.length > 8192) return hold("article-metadata");
@@ -315,7 +358,7 @@ export function extractArticle(
     firstText(firstClass(visible, "news-article--author"));
   const date = meta("article:published_time") ?? meta("datePublished") ?? visible.find(e => e.name === "time")?.attribs.datetime;
   const publishedAt = feedDate(date) ?? fallback?.publishedAt;
-  const figures = candidates(visible, body.inline, url, pilot, imageHint(meta("og:image"), url, pilot));
+  const figures = candidates(visible, body.inline, url, route, imageHint(meta("og:image"), url, route));
   const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
