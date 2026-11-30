@@ -34,7 +34,7 @@ export function createNewsWorker(options: {
     const original = stage === "full" ? await writer.getCurrentExtraction(item.id, item.inputDigest) : null;
     if (stage === "full" && !original) throw new Error("Missing current original");
     const input: ScreeningInput = { stage, subjectId: item.id, inputDigest: item.inputDigest,
-      publisher: context.publisher, sourceUrl: item.canonicalUrl, language: item.language,
+      publisher: context.publisher, sourceUrl: item.canonicalUrl, language: original?.language ?? item.language,
       headline: original?.headline ?? item.headline, perex: original?.perex ?? item.description ?? item.headline,
       paragraphs: original?.paragraphs, captions: original?.captions, recentHeadlines: context.recent,
       ownerEvidence: options.ownerEvidence };

@@ -408,6 +408,7 @@ export interface WithdrawalIntent {
   actor: string;
   targetKind: "article" | "source" | "publisher";
   targetId: string;
+  publisherDomain?: string;
   reason: string;
 }
 export interface WithdrawalReceipt extends WithdrawalIntent {

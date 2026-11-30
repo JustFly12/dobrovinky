@@ -4,6 +4,7 @@ import {
   pragueDay, releaseGapMs, seniorTopic, seniorTopInterest,
 } from "../feed/release-clock";
 import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
+import { httpsUrl } from "../ingestion/network-policy";
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
 import { assertCurrentItem, computeExtractionDigest, itemRow, recordReview } from "./discovery";
@@ -608,26 +609,43 @@ async function removeProjection(tx: Session, articleId: string) {
 }
 
 export async function withdraw(tx: Session, now: number, input: WithdrawalIntent, replay = false): Promise<WithdrawalReceipt> {
-  const { requestId, actor, targetKind, targetId, reason } = input;
+  const { requestId, actor, targetKind, targetId, reason, publisherDomain } = input;
   nonempty(requestId, "withdrawal request ID");
   nonempty(actor, "operator identity");
   nonempty(targetId, "withdrawal target ID");
   nonempty(reason, "withdrawal reason", 1024);
   if (!["article", "publisher", "source"].includes(targetKind)) throw new DbError("Invalid withdrawal target", 400);
+  if (publisherDomain !== undefined) {
+    try {
+      if (targetKind !== "publisher" || httpsUrl("https://" + publisherDomain + "/").hostname !== publisherDomain) {
+        throw new Error("domain");
+      }
+    } catch { throw new DbError("Invalid withdrawal publisher domain", 400); }
+  }
   const payload = digest([actor, targetKind, targetId, reason]);
   const prior = await first(tx, "SELECT payload_digest,receipt FROM admin_action WHERE request_id=?", [requestId]);
   if (prior) {
     if (prior.payload_digest !== payload) throw new DbError("Withdrawal idempotency key conflicts");
-    return parse(prior, "receipt");
+    const receipt = parse<WithdrawalReceipt>(prior, "receipt");
+    if (publisherDomain !== undefined && receipt.publisherDomain !== publisherDomain) throw new DbError("Withdrawal idempotency key conflicts");
+    return receipt;
   }
-  if (!replay && !await first(tx, `SELECT 1 FROM ${targetKind} WHERE id=?`, [targetId])) throw new DbError("Unknown withdrawal target");
+  const publisher = targetKind === "publisher" ? await first(tx, "SELECT id,domain FROM publisher WHERE id=?", [targetId]) : undefined;
+  if (!replay && !(targetKind === "publisher" ? publisher :
+    await first(tx, `SELECT 1 FROM ${targetKind} WHERE id=?`, [targetId]))) throw new DbError("Unknown withdrawal target");
+  if (publisher && publisherDomain !== undefined && publisher.domain !== publisherDomain) {
+    throw new DbError("Withdrawal publisher domain mismatch", 400);
+  }
+  const domain = publisher ? str(publisher, "domain") : publisherDomain;
   let articles: Row[];
   if (targetKind === "article") {
     articles = await tx.query("SELECT id,slug,category_id FROM article WHERE id=? AND state<>'withdrawn'", [targetId]);
   } else if (targetKind === "publisher") {
-    await tx.run("UPDATE publisher SET enabled=0 WHERE id=?", [targetId]);
-    await tx.run("UPDATE source_item SET stage='blocked',reason='publisher-off',revision=revision+1 WHERE publisher_id=? AND stage<>'blocked'", [targetId]);
-    articles = await tx.query("SELECT id,slug,category_id FROM article WHERE publisher_id=? AND state<>'withdrawn'", [targetId]);
+    const restored = !publisher && domain ? await first(tx, "SELECT id FROM publisher WHERE domain=?", [domain]) : undefined;
+    const affectedId = restored ? str(restored, "id") : targetId;
+    await tx.run("UPDATE publisher SET enabled=0 WHERE id=?", [affectedId]);
+    await tx.run("UPDATE source_item SET stage='blocked',reason='publisher-off',revision=revision+1 WHERE publisher_id=? AND stage<>'blocked'", [affectedId]);
+    articles = await tx.query("SELECT id,slug,category_id FROM article WHERE publisher_id=? AND state<>'withdrawn'", [affectedId]);
   } else {
     await tx.run("UPDATE source SET enabled=0 WHERE id=?", [targetId]);
     await tx.run("UPDATE source_item SET stage='blocked',reason='source-off',revision=revision+1 WHERE source_id=? AND stage<>'blocked'", [targetId]);
@@ -649,7 +667,8 @@ export async function withdraw(tx: Session, now: number, input: WithdrawalIntent
   const change = await emitChange(tx, now, targetKind === "article" ? "withdraw" : targetKind === "source" ? "source-off" : "publisher-off", {
     visibility: true, slugs: targetKind === "article" && articles[0] ? [str(articles[0], "slug")] : [], categoryIds,
   });
-  const receipt: WithdrawalReceipt = { ...input, affectedArticles: affected, at: now, revision: change.revision,
+  const receipt: WithdrawalReceipt = { ...input, ...(domain ? { publisherDomain: domain } : {}),
+    affectedArticles: affected, at: now, revision: change.revision,
     incarnation: change.incarnation, eventId: change.id };
   await tx.run("INSERT INTO admin_action VALUES (?,?,?,?,?,?,?,?)",
     [requestId, payload, actor, targetKind, targetId, reason, now, JSON.stringify(receipt)]);

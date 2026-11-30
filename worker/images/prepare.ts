@@ -13,7 +13,8 @@ import type { FocalPoint } from "../../lib/images/raster";
 import { scopeFor } from "../../lib/ingestion/discovery";
 import { createSafeFetch } from "../../lib/ingestion/fetch";
 import type { Dispatch, FetchClock } from "../../lib/ingestion/fetch";
-import { articlePilot, imageFetchScope } from "../../lib/ingestion/sources";
+import { articleRouteFor, imageFetchScope } from "../../lib/ingestion/sources";
+import type { GatewayScope } from "../../lib/ingestion/fetch";
 import { decodeRaster } from "./decode";
 
 const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
@@ -143,8 +144,8 @@ export function createImageWorker(options: {
       const lookup = indexed ? writer.getEnabledMediaSource : writer.getEnabledDiscoverySource;
       const source = await lookup(candidate.sourceId);
       if (!source) continue;
-      const pilot = indexed ? undefined : articlePilot(source, subject.publisherId, extraction.sourceUrl);
-      if (!indexed && !pilot) continue;
+      const route = indexed ? undefined : articleRouteFor(source, subject.publisherId, subject.canonicalUrl, subject.publisherDomain);
+      if (!indexed && (!route || ("kind" in route && extraction.sourceUrl !== subject.canonicalUrl))) continue;
       const visitKey = candidate.sourceId + "\0" + normalizeImageUrl(requestedUrl);
       if (visited.has(visitKey)) continue;
       visited.add(visitKey);
@@ -165,13 +166,13 @@ export function createImageWorker(options: {
           finish: (origin, retryAt) => writer.finishIngestionRequest(fence, origin, retryAt),
         },
       });
-      const scope = pilot ? imageFetchScope(pilot, scopeFor(source)) : scopeFor(source);
+      const scope: GatewayScope = route ? imageFetchScope(route, scopeFor(source), requestedUrl) : scopeFor(source);
       let body: Buffer;
       try {
         const response = await fetch(provenance.assetUrl, "raster", {
           ...scope,
           allows: url => {
-            try { return publicProvenanceUrl(url.href) === url.href; } catch { return false; }
+            try { return publicProvenanceUrl(url.href) === url.href && (scope.allows?.(url) ?? true); } catch { return false; }
           },
         });
         body = response.body;

@@ -1,6 +1,8 @@
 import { isPreviousJokeAdapter, JOKE_ADAPTER_VERSION } from "../jokes/adapters";
 import { randomUUID } from "node:crypto";
 import { httpsUrl } from "../ingestion/network-policy";
+import { redditPermalink } from "../ingestion/reddit-policy";
+import { articleRouteFor, isRedditOAuthSource, linkPublisher, redditOAuthSource } from "../ingestion/sources";
 import type { Session, Row, Value } from "./connection";
 import {
   array, checkDigest, completeText, DbError, digest, expectChange, first, https,
@@ -11,11 +13,17 @@ import type {
   SourceInput, SourceItemInput, SourceItemState, SourceKind, StageCommitInput,
 } from "./types";
 
+function configurationWithdrawal(tx: Session, kind: "source" | "publisher", id: string, publisherDomain?: string) {
+  return first(tx, `SELECT target_id FROM admin_action WHERE target_kind=? AND
+    (target_id=? OR json_extract(receipt,'$.publisherDomain')=?) ORDER BY occurred_at DESC,request_id LIMIT 1`,
+    [kind, id, publisherDomain ?? null]);
+}
+
 async function configuredEnabled(tx: Session, kind: "source" | "publisher", id: string,
-  existing: Row | undefined, next?: boolean) {
+  existing: Row | undefined, next?: boolean, publisherDomain?: string) {
   if (existing?.enabled === 1 && next === false) throw new DbError(`Use a trusted withdrawal to disable a ${kind}`);
   if (existing?.enabled !== 1 && next === true &&
-      await first(tx, "SELECT 1 FROM admin_action WHERE target_kind=? AND target_id=? LIMIT 1", [kind, id])) {
+      await configurationWithdrawal(tx, kind, id, publisherDomain)) {
     throw new DbError(`Withdrawn ${kind} requires an explicit reinstatement decision`);
   }
   return next === undefined ? (existing ? num(existing, "enabled") : 0) : Number(next);
@@ -27,7 +35,7 @@ export async function putPublisher(tx: Session, input: PublisherInput) {
   if (!/^[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?\.[a-z]{2,63}$/.test(domain)) throw new DbError("Invalid publisher domain", 400);
   const current = await first(tx, "SELECT domain,enabled FROM publisher WHERE id=?", [id]);
   if (current && current.domain !== domain) throw new DbError("Publisher domain is immutable");
-  const active = await configuredEnabled(tx, "publisher", id, current, enabled);
+  const active = await configuredEnabled(tx, "publisher", id, current, enabled, domain);
   return (await tx.run(`INSERT INTO publisher (id,domain,name,language,enabled,notes,config_revision)
     VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET name=excluded.name,domain=excluded.domain,
     language=excluded.language,notes=excluded.notes,enabled=excluded.enabled,config_revision=excluded.config_revision
@@ -88,7 +96,7 @@ export function mapItem(row: Row): SourceItemState {
 
 export async function itemRow(tx: Session, id: string) {
   return required(await first(tx, `SELECT i.*,s.enabled AS source_enabled,s.adapter_version AS current_adapter,s.config_revision AS source_revision,
-    p.enabled AS publisher_enabled FROM source_item i JOIN source s ON s.id=i.source_id
+    p.enabled AS publisher_enabled,p.domain AS publisher_domain FROM source_item i JOIN source s ON s.id=i.source_id
     JOIN publisher p ON p.id=i.publisher_id WHERE i.id=?`, [id]), "Unknown source item");
 }
 
@@ -100,8 +108,12 @@ export function assertCurrentItem(row: Row, expected: Pick<SourceItemState, "id"
 }
 
 export async function upsertItem(tx: Session, sourceId: string, input: SourceItemInput): Promise<SourceItemState> {
+  return storeItem(tx, sourceId, input);
+}
+
+async function storeItem(tx: Session, sourceId: string, input: SourceItemInput, retainDisabled = false): Promise<SourceItemState> {
   const source = await first(tx, "SELECT kind FROM source WHERE id=? AND enabled=1 AND kind IN ('news','link')", [sourceId]);
-  if (!source || !await first(tx, "SELECT 1 FROM publisher WHERE id=? AND enabled=1", [input.publisherId])) {
+  if (!source || !await first(tx, "SELECT 1 FROM publisher WHERE id=? AND (enabled=1 OR ?=1)", [input.publisherId, Number(retainDisabled)])) {
     throw new DbError("Discovery source or publisher is disabled");
   }
   const canonical = https(input.canonicalUrl, "canonical URL");
@@ -174,13 +186,34 @@ function mapPoll(row: Row): PollState {
     etag: optionalStr(row, "etag"), lastModified: optionalStr(row, "last_modified") };
 }
 
+async function redditPollPublisher(tx: Session, item: SourceItemInput) {
+  const linked = linkPublisher(item.canonicalUrl);
+  if (!linked || linked.canonical.href !== item.canonicalUrl || linked.route.publisher.id !== item.publisherId ||
+      linked.route.publisher.language !== item.language || item.discoveryPublishedAt === undefined ||
+      !item.discoveryUrl || !item.externalId || !redditPermalink(item.discoveryUrl, item.externalId)) return undefined;
+  const { publisher } = linked.route;
+  const lookup = "SELECT id,enabled FROM publisher WHERE domain=?";
+  const existing = await first(tx, lookup, [publisher.domain]);
+  if (existing) return existing;
+  // The enabled link source admits new host identities. Seeded publisher
+  // routes still require their explicit operator enablement.
+  const discovered = "kind" in linked.route;
+  const withdrawn = discovered && await configurationWithdrawal(tx, "publisher", publisher.id, publisher.domain);
+  await tx.run(`INSERT INTO publisher (id,domain,name,language,enabled,config_revision)
+    VALUES (?,?,?,?,?,?) ON CONFLICT(domain) DO NOTHING`,
+    [withdrawn ? str(withdrawn, "target_id") : publisher.id, publisher.domain, publisher.name, publisher.language,
+      Number(discovered && !withdrawn), publisher.revision]);
+  return first(tx, lookup, [publisher.domain]);
+}
+
 export async function pollState(tx: Session, sourceId: string) {
   const result = await first(tx, "SELECT * FROM poll_state WHERE source_id=?", [sourceId]);
   return result ? mapPoll(result) : null;
 }
 
 export async function commitPoll(tx: Session, now: number, input: PollCommitInput): Promise<PollState> {
-  const row = required(await first(tx, `SELECT p.*,s.config_revision FROM poll_state p JOIN source s ON s.id=p.source_id
+  const row = required(await first(tx, `SELECT p.*,s.id,s.kind,s.adapter_key,s.adapter_version,s.url,s.language,s.config_revision
+    FROM poll_state p JOIN source s ON s.id=p.source_id
     WHERE s.enabled=1 AND p.source_id=?`, [input.sourceId]), "Source is disabled or unknown");
   if (num(row, "watermark") !== input.expectedWatermark) throw new DbError("Stale poll watermark");
   if (input.expectedSourceRevision !== undefined && input.expectedSourceRevision !== num(row, "config_revision")) {
@@ -197,10 +230,22 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
   } else {
     if (result.kind === "items") {
       if (result.items.length > 1000) throw new DbError("Poll snapshot exceeds bound");
+      const reddit = isRedditOAuthSource({ id: str(row, "id"), kind: str(row, "kind") as SourceKind,
+        adapterKey: str(row, "adapter_key"), adapterVersion: str(row, "adapter_version"), url: str(row, "url"), language: str(row, "language") });
       for (const item of result.items) {
-        const publisher = await first(tx, "SELECT enabled FROM publisher WHERE id=?", [item.publisherId]);
+        const publisher = reddit ? await redditPollPublisher(tx, item)
+          : await first(tx, "SELECT id,enabled FROM publisher WHERE id=?", [item.publisherId]);
+        if (reddit && !publisher) throw new DbError("Invalid Reddit discovery provenance or publisher");
+        if (reddit && publisher?.enabled === 0) {
+          const current = await storeItem(tx, input.sourceId, { ...item, publisherId: str(publisher, "id") }, true);
+          if (current.stage === "discovered" && current.inputDigest === item.contentDigest) {
+            await tx.run("UPDATE source_item SET stage='held',reason='discovery-publisher-disabled',revision=revision+1 WHERE id=?", [current.id]);
+          }
+          continue;
+        }
         if (publisher?.enabled === 0) continue;
-        const current = await upsertItem(tx, input.sourceId, item);
+        const current = await upsertItem(tx, input.sourceId, publisher && publisher.id !== item.publisherId
+          ? { ...item, publisherId: str(publisher, "id") } : item);
         if (current.stage === "discovered" && item.prefilter &&
             (item.discoveryPublishedAt === undefined || current.inputDigest === item.contentDigest)) {
           await commitStage(tx, now, { itemId: current.id, expectedStage: current.stage, expectedRevision: current.revision,
@@ -304,8 +349,14 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
     case "extraction": {
       if (input.expectedStage !== "summary-passed") throw new DbError("Extraction requires an accepted summary");
       const e = result.extraction;
+      const differentLanguage = e.outcome === "clean" && e.language.toLowerCase() !== str(row, "language").toLowerCase();
+      const discovered = requiresRedditBinding(row);
+      const reddit = discovered
+        ? await getEnabledDiscoverySource(tx, redditOAuthSource.id) : null;
       if (e.adapterVersion !== row.current_adapter ||
-          (e.outcome === "clean" && e.language.toLowerCase() !== str(row, "language").toLowerCase()) ||
+          (discovered && (!reddit || !boundRedditRoute(reddit, row) || e.sourceUrl !== row.canonical_url ||
+            row.language !== "und" || e.language.toLowerCase() === "und")) ||
+          (differentLanguage && !discovered) ||
           computeExtractionDigest(e) !== e.extractedDigest) throw new DbError("Extraction inputs or output digest do not match");
       const fetched = await first(tx, `SELECT 1 FROM article_fetch WHERE id=? AND item_id=? AND input_digest=?
         AND item_revision=? AND adapter_version=? AND status='received' AND body_digest=?`,
@@ -383,7 +434,22 @@ export async function getEnabledMediaSource(tx: Session, sourceId: string) {
 export async function getImageSubject(tx: Session, item: SourceItemState) {
   const row = await itemRow(tx, item.id);
   assertCurrentItem(row, item);
-  return { sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id") };
+  return { sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"),
+    canonicalUrl: str(row, "canonical_url"), publisherDomain: str(row, "publisher_domain") };
+}
+
+function requiresRedditBinding(row: Row) {
+  if (row.source_id !== redditOAuthSource.id) return false;
+  const route = linkPublisher(str(row, "canonical_url"))?.route;
+  return !route || "kind" in route;
+}
+
+function boundRedditRoute(source: Parameters<typeof isRedditOAuthSource>[0], row: Row) {
+  const url = optionalStr(row, "discovery_url");
+  const externalId = optionalStr(row, "external_id");
+  if (!isRedditOAuthSource(source) || !url || !externalId || optionalNum(row, "discovery_published_at") === null ||
+      !redditPermalink(url, externalId)) return undefined;
+  return articleRouteFor(source, str(row, "publisher_id"), str(row, "canonical_url"), str(row, "publisher_domain"));
 }
 
 export async function listDueSources(tx: Session, now: number, limit: number) {
@@ -455,6 +521,9 @@ export async function beginIngestionRequest(tx: Session, now: number, origin: st
       const row = await itemRow(tx, authority.item.id);
       assertCurrentItem(row, authority.item);
       if (!authority.indexedMedia && row.source_id !== authority.sourceId) throw new DbError("Article request source mismatch");
+      if (!authority.indexedMedia && requiresRedditBinding(row) &&
+          (!boundRedditRoute(source, row) || new URL(str(row, "canonical_url")).origin !== origin ||
+            row.publisher_id !== authority.publisherId)) throw new DbError("Reddit request publisher origin mismatch");
     }
   }
   const delay = integer(delayMs, "origin delay", 3000);
@@ -506,13 +575,14 @@ export async function listStageItems(tx: Session, stage: ItemStage, now: number,
   const preference = extraction ? `JOIN source_item preferred ON preferred.id=(${preferredExtractionId("queued.cluster_id")})` : "";
   const eligibility = extraction === "early" ? "AND preferred.id=queued.id AND queued.reason='origin-delay'"
     : extraction === "late" ? "AND (preferred.id=queued.id OR preferred.stage='ready')" : "";
-  const rows = await tx.query(`SELECT queued.* FROM source_item queued JOIN source s ON s.id=queued.source_id
+  const rows = await tx.query(`SELECT queued.*,p.domain AS publisher_domain FROM source_item queued JOIN source s ON s.id=queued.source_id
     JOIN publisher p ON p.id=queued.publisher_id ${preference}
     WHERE queued.stage=? AND s.enabled=1 AND p.enabled=1
     AND (queued.next_eligible_at IS NULL OR queued.next_eligible_at<=?) ${eligibility}
     ORDER BY queued.observed_at,queued.id LIMIT ?`, [stage, integer(now, "queue time"), integer(limit, "queue limit", 1, 500)]);
   return rows.map(row => ({
     ...mapItem(row), sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), canonicalUrl: str(row, "canonical_url"),
+    publisherDomain: str(row, "publisher_domain"),
     language: str(row, "language"), headline: str(row, "headline"), description: optionalStr(row, "description"),
     leadUrl: optionalStr(row, "lead_url"), publishedAt: optionalNum(row, "published_at"), reason: optionalStr(row, "reason"),
     externalId: optionalStr(row, "external_id"), discoveryUrl: optionalStr(row, "discovery_url"),

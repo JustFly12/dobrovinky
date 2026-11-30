@@ -6,8 +6,8 @@ import type { SafeFetch } from "./fetch";
 import { parseFeed } from "./feed";
 import type { FeedItem } from "./feed";
 import { FetchError, permitted } from "./network-policy";
-import { imageFetchScope, imageHint, normalizeArticleUrl, sourcePilot } from "./sources";
-import type { Pilot } from "./sources";
+import { articleFetchScope, imageFetchScope, imageHint, normalizeArticleUrl, sourcePilot } from "./sources";
+import type { ArticleRoute, Pilot } from "./sources";
 
 export type DueSource = Awaited<ReturnType<PublicationWriter["listDueSources"]>>[number];
 type Cluster = Awaited<ReturnType<PublicationWriter["findRecentClusters"]>>[number];
@@ -66,11 +66,13 @@ export function blockedArticlePath(url: URL) {
     /\/podcast-(?:transcript|episode)/i.test(url.pathname);
 }
 
-export function linkPrefilter(title: string, pilot: Pilot, source: DueSource, canonical: URL): SourceItemInput["prefilter"] {
+export function linkPrefilter(title: string, route: ArticleRoute, source: DueSource, canonical: URL, supported: boolean): SourceItemInput["prefilter"] {
+  if (!supported || blockedArticlePath(canonical)) return { decision: "hold", reason: "discovery-nonarticle" };
   if (!source.categories.includes("UpliftingNews")) return { decision: "hold", reason: "discovery-category" };
   if (obviousExclusion.test(title)) return { decision: "reject", reason: "discovery-keyword" };
-  if (!permitted(canonical, scopeFor(source))) return { decision: "hold", reason: "discovery-route" };
-  if (!imageFetchScope(pilot, scopeFor(source)).paths.length) return { decision: "hold", reason: "discovery-image-route" };
+  const configured = scopeFor(source);
+  if (!permitted(canonical, articleFetchScope(route, configured, canonical))) return { decision: "hold", reason: "discovery-route" };
+  if (!("kind" in route) && !imageFetchScope(route, configured).paths.length) return { decision: "hold", reason: "discovery-image-route" };
   return { decision: "pass" };
 }
 

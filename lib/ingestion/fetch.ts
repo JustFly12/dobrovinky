@@ -11,7 +11,10 @@ import { redditListingUrl, redditTokenUrl, validRedditCredentials } from "./redd
 import type { RedditOAuthConfig } from "./reddit-policy";
 
 export type FetchKind = "feed" | "article" | "raster";
-export interface GatewayScope extends FetchScope { allows?: (url: URL) => boolean }
+export interface GatewayScope extends FetchScope {
+  allows?: (url: URL) => boolean;
+  conventionalRobotsOnly?: true;
+}
 type Kind = FetchKind | "robots" | "reddit-token" | "reddit-listing";
 type Headers = Record<string, string | undefined>;
 type RequestOptions = { authorization: string; userAgent: string; method?: "POST"; body?: string; contentType?: string };
@@ -259,7 +262,7 @@ export function createSafeFetch(options: {
     return state.robots;
   }
 
-  async function robots(url: URL, scope: FetchScope) {
+  async function robots(url: URL, scope: GatewayScope) {
     const state = forOrigin(url.origin);
     if (state.robots && state.robots.expiry > clock.now()) return state.robots.value;
     state.loadingRobots ??= (async () => {
@@ -273,7 +276,7 @@ export function createSafeFetch(options: {
           if (redirects.has(result.status) && result.headers.location && count < 3) {
             const target = httpsUrl(result.headers.location, next);
             const conventional = target.pathname === "/robots.txt" && !target.search;
-            if (target.origin !== url.origin || (!conventional && !permitted(target, scope))) {
+            if (target.origin !== url.origin || (!conventional && (scope.conventionalRobotsOnly || !permitted(target, scope)))) {
               throw new FetchError("robots-unavailable");
             }
             next = target;

@@ -1,4 +1,5 @@
 import type { PublisherInput, SourceInput } from "../db/types";
+import type { GatewayScope } from "./fetch";
 import { httpsUrl, matchesPath, permitted } from "./network-policy";
 import type { FetchScope } from "./network-policy";
 import { redditListingPath, redditListingUrl } from "./reddit-policy";
@@ -9,6 +10,14 @@ export interface Pilot {
   articlePath: RegExp;
   imagePaths: readonly string[];
 }
+
+export interface DiscoveredArticleRoute {
+  kind: "discovered";
+  canonicalUrl: string;
+  publisher: PublisherInput;
+}
+
+export type ArticleRoute = Pilot | DiscoveredArticleRoute;
 
 const singlePost = /^\/[\p{L}\p{N}-]+\/$/u;
 function route(id: string, name: string, domain: string, language: string, feedPath: string, rank: number,
@@ -66,12 +75,41 @@ export function isRedditOAuthSource(source: SourceIdentity) {
     source.url === redditOAuthSource.url && source.language === redditOAuthSource.language;
 }
 
-export function linkPublisher(value: string) {
+const redditDomain = /(?:^|\.)(?:reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com)$/;
+const nonArticleDomain = /(?:^|\.)(?:youtube\.com|youtu\.be|tiktok\.com|facebook\.com|instagram\.com|x\.com|twitter\.com|vimeo\.com|imgur\.com)$/;
+const nonArticlePath = /(?:^\/(?:feed|login|register|subscribe|newsletter|category|tag|wp-[^/]+)\/?$|\.(?:pdf|xml|json|mp[34]|mov|webm|jpe?g|png|gif|webp|svgz?)(?:$|\/))/i;
+const credentialParam = /^(?:access_token|authorization|token|sig(?:nature)?|x-amz-.*|x-goog-.*|api[_-]?key)$/i;
+
+function stripTracking(url: URL) {
+  for (const key of [...url.searchParams.keys()]) {
+    if (/^(?:utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid)$/i.test(key)) url.searchParams.delete(key);
+  }
+}
+
+export function linkPublisher(value: string): { route: ArticleRoute; canonical: URL; supported: boolean } | undefined {
   let url: URL;
-  try { url = httpsUrl(value); } catch { return undefined; }
+  let path: string;
+  try {
+    if (/^http:\/\//i.test(value)) {
+      if (new URL(value).port) return undefined;
+      value = "https://" + value.slice(7).replace(/^([^/?#]+):0*80(?=[/?#]|$)/, "$1");
+    }
+    url = httpsUrl(value);
+    path = decodeURIComponent(url.pathname);
+  } catch { return undefined; }
+  if (redditDomain.test(url.hostname) || /(?:^|\.)(?:localhost|local|internal|onion|invalid|test)$/.test(url.hostname) ||
+      [...url.searchParams.keys()].some(key => credentialParam.test(key))) return undefined;
+  stripTracking(url);
   const pilot = pilots.find(candidate => candidate.publisher.domain === url.hostname);
-  const canonical = pilot && normalizeArticleUrl(url.href, pilot);
-  return pilot && canonical ? { pilot, canonical } : undefined;
+  if (pilot) {
+    const canonical = normalizeArticleUrl(url.href, pilot);
+    return { route: pilot, canonical: canonical ?? url, supported: Boolean(canonical) };
+  }
+  const domain = url.hostname;
+  const route: DiscoveredArticleRoute = { kind: "discovered", canonicalUrl: url.href,
+    publisher: { id: "reddit-host:" + domain, domain, name: domain, language: "und", revision: 0 } };
+  return { route, canonical: url, supported: !nonArticleDomain.test(domain) &&
+    !nonArticlePath.test(path) && (path !== "/" || Boolean(url.search)) };
 }
 
 export function sourcePilot(source: Omit<SourceIdentity, "kind">) {
@@ -80,45 +118,69 @@ export function sourcePilot(source: Omit<SourceIdentity, "kind">) {
     pilot.source.language === source.language);
 }
 
-export function articlePilot(source: SourceIdentity, publisherId: string, canonicalUrl: string) {
-  const pilot = isRedditOAuthSource(source) ? linkPublisher(canonicalUrl)?.pilot : sourcePilot(source);
-  return pilot?.publisher.id === publisherId ? pilot : undefined;
+export function articleRouteFor(source: SourceIdentity, publisherId: string, canonicalUrl: string, publisherDomain: string) {
+  if (!isRedditOAuthSource(source)) {
+    const pilot = sourcePilot(source);
+    return pilot?.publisher.id === publisherId ? pilot : undefined;
+  }
+  const linked = linkPublisher(canonicalUrl);
+  if (!linked?.supported || linked.canonical.href !== canonicalUrl || linked.route.publisher.domain !== publisherDomain) return undefined;
+  return linked.route;
 }
 
-export function articleRoute(url: URL, pilot: Pilot) {
+function articleRoute(url: URL, pilot: Pilot) {
   if (url.origin !== "https://" + pilot.publisher.domain || url.search) return false;
   let path: string;
   try { path = decodeURIComponent(url.pathname); } catch { return false; }
   return pilot.articlePath.test(path) && !/^\/(?:feed|login|register|subscribe|newsletter|category|tag|wp-[^/]+)\/?$/i.test(path);
 }
 
-export function normalizeArticleUrl(value: string, pilot: Pilot, base?: URL) {
+export function normalizeArticleUrl(value: string, route: ArticleRoute, base?: URL) {
   try {
     const url = httpsUrl(value, base);
-    for (const key of [...url.searchParams.keys()]) {
-      if (/^(?:utm_[a-z_]+|fbclid|gclid|mc_cid|mc_eid)$/i.test(key)) url.searchParams.delete(key);
-    }
-    if (!articleRoute(url, pilot)) return undefined;
+    stripTracking(url);
+    if ("kind" in route) return url.href === route.canonicalUrl ? url : undefined;
+    if (!articleRoute(url, route)) return undefined;
     // All cached WordPress pilot article routes end in a slash; MIT's Drupal route has no trailing slash.
-    if (pilot.source.id === "mit-news") url.pathname = url.pathname.replace(/\/$/, "");
+    if (route.source.id === "mit-news") url.pathname = url.pathname.replace(/\/$/, "");
     return url;
   } catch {
     return undefined;
   }
 }
 
-export function imageHint(value: string | undefined, base: URL, pilot: Pilot) {
+export function imageHint(value: string | undefined, base: URL, route: ArticleRoute) {
   if (!value) return undefined;
   try {
     const url = httpsUrl(value, base);
-    return permitted(url, { paths: pilot.imagePaths }) && !/\.(?:svgz?|gif)(?:$|\/)/i.test(url.pathname) ? url.href : undefined;
+    const allowed = "kind" in route ? url.origin === new URL(route.canonicalUrl).origin
+      : permitted(url, { paths: route.imagePaths });
+    return allowed && !/\.(?:svgz?|gif)(?:$|\/)/i.test(url.pathname) ? url.href : undefined;
   } catch {
     return undefined;
   }
 }
 
-export function imageFetchScope(pilot: Pilot, current: FetchScope) {
-  const paths = pilot.imagePaths.flatMap(value => {
+function discoveredScope(route: DiscoveredArticleRoute, current: FetchScope, expected: URL) {
+  // An operator path for this origin narrows admission. Legacy link sources
+  // list only pilot paths, so inherited paths for other origins are irrelevant.
+  const atOrigin = current.paths.filter(path => httpsUrl(path).origin === expected.origin);
+  const allowed = expected.origin === new URL(route.canonicalUrl).origin &&
+    (!atOrigin.length || permitted(expected, { paths: atOrigin }));
+  return { ...current, paths: allowed ? [expected.origin + expected.pathname] : [],
+    allows: (candidate: URL) => candidate.href === expected.href, conventionalRobotsOnly: true as const };
+}
+
+export function articleFetchScope(route: ArticleRoute, current: FetchScope, expected: URL): GatewayScope {
+  if ("kind" in route) return expected.href === route.canonicalUrl
+    ? discoveredScope(route, current, expected) : { ...current, paths: [] };
+  return { ...current, allows: (candidate: URL) => normalizeArticleUrl(candidate.href, route)?.href === expected.href };
+}
+
+export function imageFetchScope(route: ArticleRoute, current: FetchScope, assetUrl?: string): GatewayScope {
+  if ("kind" in route) return assetUrl && imageHint(assetUrl, new URL(route.canonicalUrl), route) === assetUrl
+    ? discoveredScope(route, current, httpsUrl(assetUrl)) : { ...current, paths: [] };
+  const paths = route.imagePaths.flatMap(value => {
     const allowed = new URL(value);
     return current.paths.flatMap(rule => {
       const configured = httpsUrl(rule);

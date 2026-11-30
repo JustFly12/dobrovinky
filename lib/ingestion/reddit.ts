@@ -1,10 +1,10 @@
 import type { SourceItemInput } from "../db/types";
-import { blockedArticlePath, linkPrefilter, pollValidators, scopeFor, sha256 } from "./discovery";
+import { linkPrefilter, pollValidators, scopeFor, sha256 } from "./discovery";
 import type { DueSource } from "./discovery";
 import type { SafeFetch } from "./fetch";
 import { whitespace } from "./html";
 import { FetchError, permitted } from "./network-policy";
-import { redditListingUrl, validRedditCredentials } from "./reddit-policy";
+import { redditListingUrl, redditPermalink, validRedditCredentials } from "./reddit-policy";
 import type { RedditOAuthConfig } from "./reddit-policy";
 import { linkPublisher } from "./sources";
 
@@ -35,24 +35,23 @@ export function redditItems(bytes: Buffer, source: DueSource, observedAt: number
         post.is_video === true || post.over_18 === true || post.stickied === true || post.promoted === true || post.removed_by_category) continue;
     if (typeof post.url !== "string") continue;
     const shared = linkPublisher(post.url);
-    if (!shared || blockedArticlePath(shared.canonical)) continue;
-    const { canonical, pilot } = shared;
-    const permalink = post.permalink.match(/^\/r\/upliftingnews\/comments\/([a-z0-9]{1,16})\/(?:[a-z0-9_-]{1,200}\/)?$/i);
+    if (!shared) continue;
+    const { canonical, route, supported } = shared;
+    const externalId = "t3_" + post.id;
+    const discoveryUrl = "https://www.reddit.com" + post.permalink;
     const discoveryPublishedAt = Math.round(post.created_utc * 1000);
-    if (permalink?.[1] !== post.id || !Number.isSafeInteger(discoveryPublishedAt) || discoveryPublishedAt <= 0 ||
+    if (!redditPermalink(discoveryUrl, externalId) || !Number.isSafeInteger(discoveryPublishedAt) || discoveryPublishedAt <= 0 ||
         discoveryPublishedAt > observedAt) continue;
     const title = whitespace(post.title);
     if (!title || title.length > 2048) continue;
-    const externalId = "t3_" + post.id;
     if (visited.has(externalId)) continue;
     visited.add(externalId);
-    const language = pilot.publisher.language;
+    const language = route.publisher.language;
     const headlineTokens = [...new Set(title.normalize("NFKC").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu))].sort().join(" ");
-    const filter = linkPrefilter(title, pilot, source, canonical);
-    const discoveryUrl = "https://www.reddit.com" + post.permalink;
+    const filter = linkPrefilter(title, route, source, canonical, supported);
     items.push({
       id: sha256(source.id + ":" + canonical.href), canonicalUrl: canonical.href,
-      publisherId: pilot.publisher.id, discoveryUrl, discoveryPublishedAt, externalId,
+      publisherId: route.publisher.id, discoveryUrl, discoveryPublishedAt, externalId,
       score: typeof post.score === "number" && Number.isSafeInteger(post.score) ? post.score : undefined,
       headline: title, language, observedAt, prefilter: filter,
       cluster: { id: sha256("cluster:" + canonical.href), fingerprint: sha256(language + ":" + headlineTokens), headlineTokens },

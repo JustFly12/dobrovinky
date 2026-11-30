@@ -9,7 +9,7 @@ import type { Dispatch, FetchClock } from "../../lib/ingestion/fetch";
 import { FetchError, permitted } from "../../lib/ingestion/network-policy";
 import { createRedditPoller } from "../../lib/ingestion/reddit";
 import type { RedditOAuthConfig } from "../../lib/ingestion/reddit-policy";
-import { articlePilot, imageFetchScope, isRedditOAuthSource, normalizeArticleUrl, pilots, redditOAuthSource, sourcePilot,
+import { articleFetchScope, articleRouteFor, imageFetchScope, isRedditOAuthSource, normalizeArticleUrl, pilots, redditOAuthSource, sourcePilot,
   unavailableReddit } from "../../lib/ingestion/sources";
 
 const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
@@ -44,9 +44,9 @@ export function createIngestion(options: {
     const commit = (result: StageCommitInput["result"]) => writer.commitStage(fence, {
       itemId: item.id, expectedStage: item.stage, expectedRevision: item.revision, inputDigest: item.inputDigest, result,
     });
-    const pilot = articlePilot(source, item.publisherId, item.canonicalUrl);
-    const url = pilot && normalizeArticleUrl(item.canonicalUrl, pilot);
-    if (!pilot || !url || item.language !== pilot.publisher.language) {
+    const route = articleRouteFor(source, item.publisherId, item.canonicalUrl, item.publisherDomain);
+    const url = route && normalizeArticleUrl(item.canonicalUrl, route);
+    if (!route || !url || item.language !== route.publisher.language) {
       await commit({ kind: "hold", reason: "article-route" });
       return "held";
     }
@@ -77,9 +77,7 @@ export function createIngestion(options: {
     let attemptId: string | undefined;
     let response;
     try {
-      response = await fetch(url.href, "article", { ...scopeFor(source), allows: candidate =>
-        normalizeArticleUrl(candidate.href, pilot)?.href === url.href,
-      }, undefined, async () => {
+      response = await fetch(url.href, "article", articleFetchScope(route, scopeFor(source), url), undefined, async () => {
         const reservation = await writer.reserveArticleFetch(fence, item, source.revision);
         if (!reservation.created) throw new FetchError("article-fetch-consumed");
         attemptId = reservation.id;
@@ -107,15 +105,14 @@ export function createIngestion(options: {
     const bodyDigest = sha256(response.body);
     await writer.finishArticleFetch(fence, attemptId, { kind: "received", bodyDigest });
     let result: ReturnType<typeof extractArticle>;
-    try { result = extractArticle(response.body, response.url, pilot, { publishedAt: item.publishedAt ?? undefined }); }
+    try { result = extractArticle(response.body, response.url, route, { publishedAt: item.publishedAt ?? undefined }); }
     catch { result = { kind: "hold", reason: "article-extractor-error" }; }
     if (result.kind === "hold") {
       await commit({ kind: "hold", reason: result.reason });
       return "held";
     }
-    const imageScope = imageFetchScope(pilot, scopeFor(source));
     const figures = result.original.figures.map(figure => {
-      if (!figure.url || permitted(new URL(figure.url), imageScope)) return figure;
+      if (!figure.url || permitted(new URL(figure.url), imageFetchScope(route, scopeFor(source), figure.url))) return figure;
       return { ...figure, url: undefined };
     }).filter(figure => figure.url || figure.caption);
     const extraction = { ...result.original, figures, id: "extraction-" + attemptId, fetchAttemptId: attemptId,

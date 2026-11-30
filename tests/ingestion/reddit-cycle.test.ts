@@ -1,11 +1,13 @@
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
 import { createWriter } from "../../lib/db/writer";
+import { createSafeFetch } from "../../lib/ingestion/fetch";
 import type { Dispatch } from "../../lib/ingestion/fetch";
-import { pilots } from "../../lib/ingestion/sources";
+import { imageFetchScope, linkPublisher, pilots, redditOAuthSource } from "../../lib/ingestion/sources";
 import { createIngestion, seedSources } from "../../worker/ingestion/cycle";
 
 const listingUrl = "https://oauth.reddit.com/r/UpliftingNews/new?limit=100&raw_json=1";
@@ -53,17 +55,187 @@ async function setup() {
   migrator.close();
   const writer = createWriter(target, { clock: clock.now });
   await seedSources(writer);
-  const enable = async (enabled = true) => {
+  const enable = async (enabled = true, extraPaths: string[] = []) => {
     await writer.putPublisher({ ...mit.publisher, revision: 2, enabled: true });
-    await writer.putSource({ id: "reddit-r-upliftingnews-oauth", adapterKey: "reddit-oauth", adapterVersion: "reddit-oauth/1",
-      kind: "link", url: listingUrl, language: "en", attribution: "r/UpliftingNews", revision: 2, enabled,
-      categories: ["UpliftingNews"], hostPaths: [new URL(listingUrl).origin + new URL(listingUrl).pathname, "https://news.mit.edu/"] });
+    await writer.putSource({ ...redditOAuthSource, revision: 2, enabled, hostPaths: [...redditOAuthSource.hostPaths!, ...extraPaths] });
   };
-  const tick = (dispatch: Dispatch, authorized = true) => createIngestion({ writer, clock, dispatch,
-    resolve: async () => ["93.184.216.34"], redditOAuth: authorized ? { clientId: "fixture-id", clientSecret: "fixture-proof", username: "fixture-user" } : undefined,
+  const tick = (dispatch: Dispatch, authorized = true, resolve: (hostname: string) => Promise<string[]> = async () => ["93.184.216.34"]) => createIngestion({ writer, clock, dispatch,
+    resolve, redditOAuth: authorized ? { clientId: "fixture-id", clientSecret: "fixture-proof", username: "fixture-user" } : undefined,
   }).tick();
-  return { writer, clock, enable, tick, advance: () => { now += 900_000; } };
+  return { writer, clock, enable, tick, target, advance: () => { now += 900_000; } };
 }
+
+const externalPost = (id: string, url: string) => post({
+  id, name: "t3_" + id, permalink: "/r/UpliftingNews/comments/" + id + "/garden/", url,
+});
+
+it("retains diverse public destinations, deduplicates tracking variants and holds unsupported or disabled publishers", async () => {
+  const db = await setup();
+  try {
+    await db.enable();
+    await db.writer.putPublisher({ id: "local-off", domain: "disabled.example.org", name: "Fixture Disabled", language: "en", revision: 1 });
+    const calls: string[] = [];
+    expect(await db.tick(({ url }) => {
+      calls.push(url.href);
+      if (url.href === tokenUrl) return json({ token_type: "bearer", access_token: "fixture-bearer", expires_in: 3600 });
+      return json(listing(
+        externalPost("garden1", "https://news.example.org/garden/?item=15&utm_source=reddit#top"),
+        externalPost("repost1", "https://news.example.org/garden/?item=15"),
+        externalPost("garden2", "https://other.example.org/post/15"),
+        externalPost("legacyhttp", "http://legacy.example.org:80/community/gardens?year=2026"),
+        externalPost("legacyport", "http://legacy.example.org:443/community/gardens"),
+        externalPost("video1", "https://www.youtube.com/watch?v=fixture"),
+        externalPost("off1", "https://disabled.example.org/garden/"),
+        externalPost("private1", "https://127.0.0.1/garden/"),
+        externalPost("social1", "https://www.reddit.com/r/UpliftingNews/"),
+      ));
+    })).toMatchObject({ polled: 1, pollFailures: 0 });
+    expect(calls).toEqual([tokenUrl, listingUrl]);
+    const sql = new DatabaseSync(db.target.filename, { readOnly: true });
+    try {
+      const rows = sql.prepare(`SELECT i.external_id,i.canonical_url,i.stage,i.reason,p.id AS publisher,p.name,p.enabled
+        FROM source_item i JOIN publisher p ON p.id=i.publisher_id ORDER BY i.external_id`).all();
+      expect(rows).toEqual([
+        { external_id: "t3_garden1", canonical_url: "https://news.example.org/garden/?item=15", stage: "prefiltered",
+          reason: null, publisher: "reddit-host:news.example.org", name: "news.example.org", enabled: 1 },
+        { external_id: "t3_garden2", canonical_url: "https://other.example.org/post/15", stage: "prefiltered",
+          reason: null, publisher: "reddit-host:other.example.org", name: "other.example.org", enabled: 1 },
+        { external_id: "t3_legacyhttp", canonical_url: "https://legacy.example.org/community/gardens?year=2026", stage: "prefiltered",
+          reason: null, publisher: "reddit-host:legacy.example.org", name: "legacy.example.org", enabled: 1 },
+        { external_id: "t3_off1", canonical_url: "https://disabled.example.org/garden/", stage: "held",
+          reason: "discovery-publisher-disabled", publisher: "local-off", name: "Fixture Disabled", enabled: 0 },
+        { external_id: "t3_video1", canonical_url: "https://www.youtube.com/watch?v=fixture", stage: "held",
+          reason: "discovery-nonarticle", publisher: "reddit-host:www.youtube.com", name: "www.youtube.com", enabled: 1 },
+      ]);
+    } finally { sql.close(); }
+  } finally { db.writer.close(); }
+});
+
+it("scopes generic article requests to their exact posted URL and holds restricted routes in the normal tick", async () => {
+  const db = await setup();
+  try {
+    const root = "https://garden.example.org";
+    const gated = "https://members.example.org";
+    const altered = "https://altered.example.org";
+    const robot = "https://robot.example.org";
+    const redirected = "https://redirected.example.org";
+    const privateOrigin = "https://private.example.org";
+    const configured = "https://configured.example.org";
+    await db.enable(true, [configured + "/permitted/"]);
+    const originRequests: string[] = [];
+    const dispatch: Dispatch = ({ url, headers, method }) => {
+      if (url.href === tokenUrl) return json({ token_type: "bearer", access_token: "fixture-bearer", expires_in: 3600 });
+      if (url.href === listingUrl) return json(listing(
+        externalPost("cross1", root + "/garden/"),
+        externalPost("login1", gated + "/garden/"),
+        externalPost("alter1", altered + "/garden/?year=2026"),
+        externalPost("robot1", robot + "/garden/"),
+        externalPost("sub1", redirected + "/garden/"),
+        externalPost("lan1", privateOrigin + "/garden/"),
+        externalPost("hostrule1", configured + "/closed/garden/"),
+      ));
+      originRequests.push(url.href);
+      expect(headers.authorization).toBeUndefined();
+      expect(method).toBeUndefined();
+      if (url.pathname === "/robots.txt") {
+        if (url.origin === redirected) return response(302, "text/plain", "", { location: "/garden/policy.txt" });
+        return response(200, "text/plain", url.origin === robot
+          ? "User-agent: *\nDisallow: /garden/" : "User-agent: *\nAllow: /");
+      }
+      if (url.origin === root) return response(302, "text/html", "", { location: "https://elsewhere.example.org/garden/" });
+      if (url.origin === altered) return response(302, "text/html", "", { location: "/garden/?year=2025" });
+      return response(403, "text/html", "This article requires sign-in");
+    };
+    const resolve = async (host: string) => host === "private.example.org" ? ["93.184.216.34", "192.168.1.1"] : ["93.184.216.34"];
+    expect(await db.tick(dispatch, true, resolve)).toMatchObject({ polled: 1, pollFailures: 0 });
+    expect(originRequests).toEqual([]);
+    const rows = await db.writer.listStageItems("prefiltered", db.clock.now());
+    expect(rows).toHaveLength(6);
+    const fence = (await db.writer.claim({ job: "fixture-editor", owner: "test", ttlMs: 60_000, dueAt: db.clock.now() }))!;
+    for (const item of rows) {
+      await db.writer.commitStage(fence, { itemId: item.id, expectedStage: item.stage, expectedRevision: item.revision,
+        inputDigest: item.inputDigest, result: { kind: "summary", review: { id: "summary-" + item.id,
+          rubricVersion: "fixture", promptVersion: "fixture", model: "recorded", schemaVersion: 1, attempt: 0,
+          stress: 0, interest: 4, novelty: 3, credibility: 4, confidence: 0.9,
+          flags: [], tags: [], reasons: [], rawDecision: "pass", decision: "pass" } } });
+    }
+    await db.writer.finishClaim(fence, "success", rows.length);
+    db.advance();
+    expect(await db.tick(dispatch, true, resolve)).toMatchObject({ polled: 1, pollFailures: 0, held: 6, extracted: 0, itemErrors: 0 });
+    expect(originRequests.sort()).toEqual([
+      root + "/robots.txt", root + "/garden/",
+      gated + "/robots.txt", gated + "/garden/",
+      altered + "/robots.txt", altered + "/garden/?year=2026",
+      robot + "/robots.txt", redirected + "/robots.txt",
+    ].sort());
+    const held = await db.writer.listStageItems("held", db.clock.now());
+    expect(Object.fromEntries(held.map(item => [item.externalId, item.reason]))).toEqual({
+      t3_cross1: "route-denied", t3_login1: "http-403", t3_alter1: "route-denied", t3_robot1: "robots-denied",
+      t3_sub1: "robots-unavailable", t3_lan1: "dns-address", t3_hostrule1: "discovery-route",
+    });
+  } finally { db.writer.close(); }
+});
+
+it("admits only the selected same-origin publisher raster and stops its redirects without changing the general gateway", async () => {
+  const route = linkPublisher("https://garden.example.org/story/")!.route;
+  const asset = "https://garden.example.org/assets/garden.jpg?width=900";
+  const current = { paths: ["https://oauth.reddit.com/r/UpliftingNews/new"] };
+  const scope = imageFetchScope(route, current, asset);
+  const requests: string[] = [];
+  let now = listingAt;
+  const fetch = createSafeFetch({
+    clock: { now: () => now, sleep: async ms => { now += ms; } }, resolve: async () => ["93.184.216.34"],
+    dispatch: ({ url }) => {
+      requests.push(url.href);
+      if (url.pathname === "/robots.txt") return response(200, "text/plain", "User-agent: *\nAllow: /");
+      return response(302, "image/jpeg", "", { location: "/assets/garden.jpg?width=200" });
+    },
+  });
+  await expect(fetch("https://garden.example.org/assets/other.jpg", "raster", scope)).rejects.toMatchObject({ reason: "route-denied" });
+  await expect(fetch("https://elsewhere.example.org/assets/garden.jpg", "raster",
+    imageFetchScope(route, current, "https://elsewhere.example.org/assets/garden.jpg"))).rejects.toMatchObject({ reason: "route-denied" });
+  await expect(fetch(asset, "raster", scope)).rejects.toMatchObject({ reason: "route-denied" });
+  expect(requests).toEqual(["https://garden.example.org/robots.txt", asset]);
+});
+
+it("keeps a publisher disabled when its post-backup withdrawal is replayed before its first restored discovery", async () => {
+  const db = await setup();
+  const later = await setup();
+  try {
+    await db.enable();
+    const snapshotFence = (await db.writer.claim({ job: "restoration", owner: "fixture", ttlMs: 60_000, dueAt: db.clock.now() }))!;
+    const laterFence = (await later.writer.claim({ job: "operator", owner: "fixture", ttlMs: 60_000, dueAt: later.clock.now() }))!;
+    const customDomain = "custom.example.org";
+    await later.writer.putPublisher({ id: "operator-owned", domain: customDomain, name: "Custom Publisher", language: "en", revision: 1 });
+    const customWithdrawal = await later.writer.withdraw(laterFence, {
+      requestId: "custom-withdrawal", actor: "owner", targetKind: "publisher", targetId: "operator-owned", reason: "fixture",
+    });
+    await db.writer.beginRestoredIncarnation(snapshotFence, { withdrawals: [
+      { requestId: "host-withdrawal", actor: "owner", targetKind: "publisher",
+        targetId: "reddit-host:held.example.org", reason: "fixture" },
+      customWithdrawal,
+    ] });
+    const calls: string[] = [];
+    expect(await db.tick(({ url }) => {
+      calls.push(url.href);
+      if (url.href === tokenUrl) return json({ token_type: "bearer", access_token: "fixture-bearer", expires_in: 3600 });
+      return json(listing(externalPost("restored1", "https://held.example.org/story/"),
+        externalPost("restored2", "https://" + customDomain + "/story/")));
+    })).toMatchObject({ polled: 1, pollFailures: 0, extracted: 0 });
+    expect(calls).toEqual([tokenUrl, listingUrl]);
+    expect(await db.writer.listStageItems("prefiltered", db.clock.now())).toEqual([]);
+    await expect(db.writer.putPublisher({ id: "operator-owned", domain: customDomain, name: "Custom Publisher",
+      language: "en", revision: 3, enabled: true })).rejects.toThrow(/withdrawn publisher/i);
+    const sql = new DatabaseSync(db.target.filename, { readOnly: true });
+    try {
+      expect(sql.prepare(`SELECT p.domain,p.enabled,i.stage,i.reason FROM source_item i JOIN publisher p ON p.id=i.publisher_id
+        ORDER BY p.domain`).all()).toEqual([customDomain, "held.example.org"].map(domain => ({
+          domain, enabled: 0, stage: "held", reason: "discovery-publisher-disabled",
+        })));
+      expect(sql.prepare("SELECT count(*) AS n FROM public_article").get()?.n).toBe(0);
+    } finally { sql.close(); }
+  } finally { db.writer.close(); later.writer.close(); }
+});
 
 it("runs the regular OAuth tick, then fetches the complete publisher original after summary approval with its feed disabled", async () => {
   const db = await setup();
