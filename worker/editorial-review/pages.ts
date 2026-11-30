@@ -9,6 +9,30 @@ function html(value: string | number) {
   return String(value).replace(/[&<>"']/gu, character => escapes[character]);
 }
 
+function articleLink(label: string, url: string) {
+  return `<a href="${html(url)}" rel="noreferrer" target="_blank">${html(label)}</a>`;
+}
+
+function articleBody(story: Story) {
+  if (story.hostedArticle) {
+    return `<div class="hosted-article">
+        <p>Live publisher article</p>
+        <iframe src="${html(story.hostedArticle.url)}"
+          title="Publisher article: ${html(story.title)}" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe>
+      </div>`;
+  }
+  const bodyLinks = Map.groupBy(story.bodyLinks ?? [], link => link.paragraph);
+  return story.body.map((paragraph, index) => {
+    let offset = 0;
+    const parts = (bodyLinks.get(index) ?? []).map(({ start, end, url }) => {
+      const before = html(paragraph.slice(offset, start));
+      offset = end;
+      return before + articleLink(paragraph.slice(start, end), url);
+    });
+    return `<p>${parts.join("")}${html(paragraph.slice(offset))}</p>`;
+  }).join("");
+}
+
 function plural(count: number, singular: string, pluralName = `${singular}s`) {
   return `${count} ${count === 1 ? singular : pluralName}`;
 }
@@ -118,7 +142,9 @@ function article(story: Story, { view, csrf, rating, saved = false }: {
     story.publishedAt ? `<span>Published <time datetime="${html(story.publishedAt)}">${date(story.publishedAt)}</time></span>` : "",
     story.discoveredAt ? `<span>Shared <time datetime="${html(story.discoveredAt)}">${date(story.discoveredAt)}</time></span>` : "",
   ].filter(Boolean).join(' <span aria-hidden="true">·</span> ');
-  const byline = `<div class="byline"><span>${html(story.publisher)}</span>${dates ? `<div class="story-dates">${dates}</div>` : ""}
+  const publisher = story.byline ? articleLink(story.publisher, story.url) : `<span>${html(story.publisher)}</span>`;
+  const byline = `<div class="byline">${publisher}${story.byline ? `<span>${html(story.byline)}</span>` : ""}
+        ${dates ? `<div class="story-dates">${dates}</div>` : ""}
         ${story.kind === "brief" ? '<span class="story-kind">Review brief</span>' : ""}
       </div>`;
   const language = html(story.language);
@@ -140,11 +166,13 @@ function article(story: Story, { view, csrf, rating, saved = false }: {
   return `<article id="${storyId}" class="article" aria-labelledby="${storyId}-title">
     <div class="article-top">
       ${articleHeader}
+      ${story.topCredit ? `<p class="article-credit top-credit">${articleLink(story.topCredit.label, story.topCredit.url)}</p>` : ""}
       ${categories}
       <div class="article-links">${links}<a href="#${ratingId}">${csrf ? (inFeed || !rating ? "Rate story" : "Edit rating") : "View rating"} <span aria-hidden="true">↓</span></a></div>
     </div>
     <div class="article-body" lang="${language}">
-      ${story.body.map(paragraph => `<p>${html(paragraph)}</p>`).join("")}
+      ${articleBody(story)}
+      ${story.endCredit ? `<p class="article-credit end-credit">${articleLink(story.endCredit.label, story.endCredit.url)}</p>` : ""}
     </div>
     <section id="${ratingId}" class="rating-panel" aria-labelledby="${ratingId}-title">
       <${ratingHeading} id="${ratingId}-title">${inFeed ? "Rate story" : (csrf ? "Update your rating" : "Past rating")}</${ratingHeading}>

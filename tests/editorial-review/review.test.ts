@@ -193,11 +193,90 @@ test("validates optional intros without changing the existing snapshot when omit
   }
 });
 
+test("validates attribution and sorts body links by position in normalized paragraphs", () => {
+  const original = parseStory({ ...story("first"), intro: "Publisher intro." });
+  expect(original.contentHash).toBe("465672d89075ffdc4bc6ef39bca3b60c4bd89f5164bc234a20b5e70c29bcaabf");
+  const input = { ...original, body: [" 😀ABC ", "D"] };
+  const url = "https://example.org/link";
+  const first = { paragraph: 0, start: 0, end: 2, url };
+  const second = { paragraph: 0, start: 2, end: 3, url };
+  const third = { paragraph: 1, start: 0, end: 1, url };
+  const attributed = parseStory({
+    ...input, byline: " Author ", topCredit: { label: " Credit ", url },
+    bodyLinks: [third, second, first],
+  });
+  expect(attributed).toMatchObject({
+    byline: "Author", topCredit: { label: "Credit", url }, bodyLinks: [first, second, third],
+  });
+  expect(attributed.contentHash).not.toBe(parseStory(input).contentHash);
+  expect(parseStory(attributed)).toEqual(attributed);
+  for (const bodyLinks of [
+    null, [null], [first, first], [{ ...first, paragraph: 2 }], [{ ...first, paragraph: -1 }],
+    [{ ...first, end: 6 }], [{ ...first, start: 1 }], [{ ...first, end: 1 }],
+    [{ ...first, end: 0 }], [{ ...first, start: 0.1 }], [{ ...first, url: "javascript:alert(1)" }],
+  ]) {
+    expect(() => parseStory({ ...input, bodyLinks })).toThrow(/bodyLinks/u);
+  }
+  for (const fields of [
+    { byline: null }, { byline: "" }, { topCredit: { label: "Credit" } },
+    { topCredit: { label: "Credit", url: "https://owner:password@example.org/" } },
+    { endCredit: { label: " ", url } }, { endCredit: { label: "Credit", url: "//example.org" } },
+  ]) {
+    expect(() => parseStory({ ...input, ...fields })).toThrow(/byline|topCredit|endCredit/u);
+  }
+});
+
+const gristUrl = "https://grist.org/energy/the-world-doesnt-need-solar-or-wind-it-needs-solar-and-wind/";
+const hostedStoryInput = {
+  ...story("grist"), intro: "Publisher intro.", byline: "Reporter", body: [], url: gristUrl,
+  hostedArticle: { url: `${gristUrl}#content`, textSha256: "a".repeat(64) },
+};
+
+test("requires attribution, empty body and a safe canonical pointer for a hosted story", () => {
+  const hosted = parseStory(hostedStoryInput);
+  expect(hosted.hostedArticle).toEqual(hostedStoryInput.hostedArticle);
+  expect(parseStory(hosted)).toEqual(hosted);
+  expect(hosted.contentHash).not.toBe(parseStory({
+    ...hosted, hostedArticle: { ...hosted.hostedArticle, textSha256: "b".repeat(64) },
+  }).contentHash);
+  for (const fields of [
+    { hostedArticle: undefined }, { hostedArticle: null }, { byline: undefined }, { intro: undefined },
+    { kind: "brief" }, { body: ["Existing copy."] }, { url: "https://other.example/" },
+    { hostedArticle: { ...hostedStoryInput.hostedArticle, textSha256: "unverified" } },
+    ...["https://grist.org/other/", "http://grist.org/", `${gristUrl}?other=1`, `${gristUrl}#other`,
+      "https://bad.example/", "javascript:alert(1)", "https://grist.org.bad.example/",
+    ].map(url => ({ hostedArticle: { ...hostedStoryInput.hostedArticle, url } })),
+  ]) {
+    expect(() => parseStory({ ...hostedStoryInput, ...fields })).toThrow(/body|hostedArticle/u);
+  }
+});
+
+test("renders only the approved hosted story as a scriptless lazy frame before its local rating", async () => {
+  await writeFile(corpusPath, JSON.stringify([hostedStoryInput, story("other")]));
+  server = await startReview({ dbPath, corpusPath, port: 0 });
+  const response = await fetch(server.origin);
+  const page = await response.text();
+  expect(response.headers.get("content-security-policy")).toMatch(/(?:^|; )frame-src https:\/\/grist\.org(?:;|$)/u);
+  expect(page.match(/<iframe /gu)).toHaveLength(1);
+  expect(page).toContain(`src="${gristUrl}#content"`);
+  expect(page).toContain('title="Publisher article: An origami garden" loading="lazy" sandbox="" referrerpolicy="no-referrer"');
+  expect(page).toMatch(/class="article-intro"[\s\S]*Live publisher article[\s\S]*<iframe[^>]+><\/iframe>[\s\S]*class="rating-panel"/u);
+  expect(page).toContain(`href="${gristUrl}" rel="noreferrer" target="_blank">Read original`);
+  await writeFile(corpusPath, JSON.stringify([story("other")]));
+  const ordinary = await fetch(server.origin);
+  expect(ordinary.headers.get("content-security-policy")).not.toContain("frame-src");
+  expect(await ordinary.text()).not.toContain("<iframe ");
+});
+
 test("shows the full article inline and keeps its rating independent of the replaced brief", async () => {
   const brief = parseStory({ ...story("first"), kind: "brief" });
   const full = parseStory({
     ...brief, kind: "article", title: "Original headline", intro: "Original <em>introduction</em>.",
     body: ["Full article, first paragraph.", "Full article, last paragraph."],
+    byline: "A. <Writer>",
+    topCredit: { label: "From <Partner>", url: "https://example.org/top" },
+    endCredit: { label: "Read & share", url: "https://example.org/end" },
+    bodyLinks: [{ paragraph: 0, start: 14, end: 19, url: "https://example.org/link?a=1&b=2" }],
   });
   const legacy = openRatings(dbPath);
   try {
@@ -211,7 +290,11 @@ test("shows the full article inline and keeps its rating independent of the repl
   const page = await (await fetch(server.origin)).text();
   expect(page).toMatch(/0 of 2 reviewed/u);
   expect(page).toMatch(/Original headline<\/h2>\s*<p class="article-intro" lang="en">Original &lt;em&gt;introduction&lt;\/em&gt;\.<\/p>\s*<div class="byline">/u);
-  expect(page).toMatch(/Full article, first paragraph\.<\/p><p>Full article, last paragraph\.<\/p>/u);
+  expect(page).toMatch(/<div class="byline"><a href="https:\/\/example\.org\/first"[^>]*>Example publisher<\/a>/u);
+  expect(page).toContain("A. &lt;Writer&gt;");
+  expect(page).toMatch(/<p class="article-credit top-credit"><a [^>]*>From &lt;Partner&gt;<\/a><\/p>[\s\S]*class="article-body"/u);
+  expect(page).toMatch(/Full article, <a href="https:\/\/example\.org\/link\?a=1&amp;b=2"[^>]*>first<\/a> paragraph\.<\/p><p>Full article, last paragraph\.<\/p>/u);
+  expect(page).toMatch(/<p class="article-credit end-credit"><a [^>]*>Read &amp; share<\/a><\/p>\s*<\/div>\s*<section [^>]*class="rating-panel"/u);
   expect(page).not.toContain("Brief only");
   expect(page).not.toContain("Review brief");
   expect(page.match(/class="article-intro"/gu)).toHaveLength(1);
@@ -240,6 +323,8 @@ test("shows the full article inline and keeps its rating independent of the repl
   expect(oldPage).not.toContain("article-intro");
   const history = await (await fetch(`${server.origin}/rated?revision=2`)).text();
   expect(history).toMatch(/Original headline<\/h1>\s*<p class="article-intro" lang="en">Original &lt;em&gt;introduction&lt;\/em&gt;\./u);
+  expect(history).toContain("From &lt;Partner&gt;");
+  expect(history).toContain("Read &amp; share");
 });
 
 test("requires an explicit timezone and a real calendar date for discovery timestamps", () => {
