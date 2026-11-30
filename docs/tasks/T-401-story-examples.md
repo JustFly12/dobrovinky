@@ -1,18 +1,27 @@
 # Owner story examples
 
-The first queue contains 50 real publisher stories. Seven short briefs link to both the original publisher and the r/UpliftingNews post from the November 23–29, 2026 retrospective. The other 43 entries contain full English or Czech paragraphs from previous local publisher captures. All 43 matched the independent T-302 paragraph comparison. Counts refer to 50 distinct publisher URLs across 11 publishers. The date of a Reddit share can be much later than the original article.
+The current queue has 50 distinct publisher stories. The first version contained seven Reddit-discovered briefs and 43 complete articles from the T-302 publisher captures. D-017 requests full originals for all seven. Five now have their original headline, an intro and the entire article in the feed. Previously rated brief snapshots stay accessible under Ratings. Dates describe both publication and discovery; the MIT article, for example, was published in 2025 and shared on Reddit in November 2026.
+
+| Source | Current review input |
+|---|---|
+| MIT News | 21 publisher text blocks with the original headline and subheadline, Anne Trafton's byline, original links and a linked reprint credit. [MIT News reuse policy](https://news.mit.edu/terms-of-use) |
+| Mongabay | 7 article paragraphs, Naina Rao's byline, retained inline links and CC BY-ND credit. The separate banner photograph and its caption are outside the text-only review. [Mongabay republication policy](https://news.mongabay.com/copyright/creative-commons/) |
+| KPBS / City News Service | 18 paragraphs. This individual copy is for personal, noncommercial reading in the workstation-only review app. Preserve the byline. The AP photo is separate. [KPBS terms](https://www.kpbs.org/terms-of-service) |
+| LAist | 12 original paragraphs, Erin Stone's byline, publication notice, date, linked credit and original links. This is one individually selected LAist story in the private review feed. [LAist republication guidelines](https://laist.com/editorial-ethics-and-guidelines/republish) |
+| Grist | Live publisher page embedded in a sandboxed frame with the local rating controls below it. On November 30 the live frame's 10 main text paragraphs matched the checked article digest through the ending. The frame requires connectivity. It can change if the publisher edits the page. [Grist article](https://grist.org/energy/the-world-doesnt-need-solar-or-wind-it-needs-solar-and-wind/) |
+| American Red Cross / The Guardian | Earlier, clearly labelled briefs pending owner-supplied originals. Both frame policies prevent direct embedding on localhost. The Guardian's small personal-site licence is limited to 500 words. The Red Cross service terms restrict automatic acquisition. [Red Cross terms](https://www.redcross.org/terms-of-use.html) · [Guardian open licence](https://www.theguardian.com/info/2022/nov/01/open-licence-terms) |
 
 Each entry carries a few descriptive editorial attributes. For example, Jeremiah performing CPR is a personal action with an observed benefit. MIT's glucose-monitor experiment is early research in health and technology. Funding books for families involves collective action, education and access to services. These attributes describe the story. The owner supplies the score and may explain which details mattered. When preparing future examples, reuse the same attributes when the article supports them, including across source languages. Add an attribute when it captures a genuinely different feature. Keep tentative research and demonstrated outcomes distinct.
 
 ## Rebuild the queue
 
-Run from the repository root. Choose a new output filename when comparing with an existing queue. The script refuses to overwrite a file. Stop the review server before intentionally replacing its corpus. Preserve its separate SQLite ratings file.
+Run from the repository root. Choose a new output filename when comparing with an existing queue. The script refuses to overwrite a file. Generate and validate the new file beside the live one, then rename it atomically. The review server reads the corpus on request. Restart the process when its renderer changes. Ratings stay in separate SQLite storage.
 
 ```sh
 node --import tsx scripts/editorial/prepare.ts --with-archive .local/editorial/stories.json
 ```
 
-This uses the existing local research captures, the accepted publisher extractors, the capture SHA-256 values and the reference paragraph hashes. It makes no network requests. The portable seven-brief version can also be prepared without the private captures.
+This uses the existing local research captures, accepted publisher extractors and the individually prepared records in `.local/editorial/originals/`. The manifests bind the record bytes, original URLs and body digests; altered or missing inputs stop preparation. It makes no network requests. The explicit historical seven-brief fixture can be rebuilt without private inputs. The active feed uses `--with-archive`.
 
 ```sh
 node --import tsx scripts/editorial/prepare.ts --briefs-only .local/editorial/briefs.json

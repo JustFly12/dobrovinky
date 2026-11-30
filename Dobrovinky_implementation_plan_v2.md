@@ -801,3 +801,5 @@ D-014 adds a local story-rating page to T-401. The owner can read a story, rate 
 D-015 extends T-405 sourcing to existing Chuck Norris material, including a foreign original with a faithful Czech translation. Record source identity, original wording, translation and fit separately. Feed eligible foreign items to the translation stage alongside other content once connected. Prioritize the story review tool. The collected joke examples remain in the local review queue.
 
 D-016 changes the T-401 review interaction to one continuous feed. Put an optional reason and a single row of six score buttons beneath each story, with immediate in-place saving. Preserve the owner’s saved ratings and current reading position.
+
+D-017 requests full originals for the seven Reddit-sourced calibration examples. Display headline, short intro, complete story and local score controls in that order. A score given to an earlier brief stays with its original snapshot.

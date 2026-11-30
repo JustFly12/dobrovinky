@@ -1,0 +1,52 @@
+[
+  {
+    "postId": "1y7j7uv",
+    "sourceUrl": "https://news.mit.edu/2025/noninvasive-imaging-could-replace-finger-pricks-diabetes-1203",
+    "kind": "local-original",
+    "recordSha256": "f714bd933f01b66de8aff7f37fc478c68d6d22b2101e5f55acd67f368d50b105",
+    "paragraphCount": 21,
+    "sourceBodySha256": "d5213f7480dfed48d6fbc0a3d1997a2c73c2b9d742ca0821016edb6c9499091f",
+    "firstParagraphSha256": "d422fb1643e3eca5233771004c8d19fc214a5f522faf1cc4b2a221ebacdded32",
+    "lastParagraphSha256": "360decb303b0b62ad570a4940dc146d2ae3db15937fa8233f6dd928aa5a68429"
+  },
+  {
+    "postId": "1y7upgi",
+    "sourceUrl": "https://news.mongabay.com/short-article/2026/11/bhutan-wins-1-3m-earthshot-prize-for-maintaining-70-forest-cover/",
+    "kind": "local-original",
+    "recordSha256": "29f5b2c956b539657759ac5a92387491f473ed5437be3db8730e8e6d3cd78144",
+    "paragraphCount": 7,
+    "sourceBodySha256": "ff34636cdc3469373981534dc41f78ad5fec57e87f284cce86668c9e420b3849",
+    "firstParagraphSha256": "a0339817d71bc2993440118d6d6d2245bcbd274544cf8486d5f64417f014b1ba",
+    "lastParagraphSha256": "fdb27d81272255f1e54b85400b65874812c96ac202c1453b0128315845ec130e"
+  },
+  {
+    "postId": "1y82ltn",
+    "sourceUrl": "https://www.kpbs.org/news/arts-culture/2026/11/20/sd-county-supervisors-approve-funding-for-parton-library-program",
+    "kind": "local-original",
+    "recordSha256": "c7a731d843c4c5979155420a1ac4b79652852803d98deeba809ae7d7a4c2676e",
+    "paragraphCount": 18,
+    "sourceBodySha256": "552e1bdbd920c74353e709e0bdb39254901ebb86af219b4aeb62194dc263e41d",
+    "firstParagraphSha256": "556efc65c1254183c61758105fd4a19c4b31ff6ef0de5c776eb6fbe059f97c03",
+    "lastParagraphSha256": "d90ccf5eb4bb1f1ad50703557857909807f78bacb0216ebcc94bcf55891b3024"
+  },
+  {
+    "postId": "1y8dcmy",
+    "sourceUrl": "https://laist.com/news/climate-environment/pilot-program-free-electricity-during-the-day",
+    "kind": "local-original",
+    "recordSha256": "db8ff0a1bb4d9fa30976bf8bda4f84b9d58e50fd0d3446185caece070f85567c",
+    "paragraphCount": 12,
+    "sourceBodySha256": "4d2eedc360817f5b2f302b48fbbdf2a31bb4c03900ba23e41bdb357819a0b226",
+    "firstParagraphSha256": "5f38b7ae45dd56857aabe7ac97efae7c2746312cff9104bf916b616e20b9929b",
+    "lastParagraphSha256": "0a706b794d6b2346537e75d547ff954e376bf9a15113233a1e0c4f2c46224dad"
+  },
+  {
+    "postId": "1y7vdq1",
+    "sourceUrl": "https://grist.org/energy/the-world-doesnt-need-solar-or-wind-it-needs-solar-and-wind/",
+    "kind": "publisher-frame",
+    "recordSha256": "a25397e2b55b9ce89e46cd04c611b0b13f6e3059f0f03813b71e0ee5d080a871",
+    "paragraphCount": 10,
+    "sourceBodySha256": "8be66a1891b3cf7b47d7a9728d0049e30eaffd1ee7b79e3a76fc16fcbac0a24f",
+    "firstParagraphSha256": "f6d7100eb3cdf5be18c1bec51a1bf9f309f4dacecc1f62a5ae4f6dc6cb3e5d3f",
+    "lastParagraphSha256": "2f2a4310d9ead513f304f116f0c5a1cc1a2259a5b9f2987cd26514254272ed33"
+  }
+]
