@@ -9,3 +9,8 @@ The worker owns every editorial write, publishes read-only projections in the sa
 ## Local story review
 
 On 2026-11-30 the owner requested a small rating interface. A separate HTTP process binds to the workstation loopback address and stores owner ratings in a private SQLite file under the ignored local editorial directory. Publisher text, ratings and notes stay outside the visitor database. This lets the owner review on the workstation while the public mobile reader keeps its read-only contract. The local profile and scoring interface carry owner evidence into future screening.
+
+
+## Scheduled editorial processing
+
+On 2026-11-30 the existing isolated worker gained a news cycle spanning acquisition, screening, translation and release. Schema 10 stores confirmed model output alongside its accounting receipt, and binds completed image selection to the current extraction and category. A restart can reuse either result after the same inputs are verified. The private attempt journal remains outside the container filesystem. The reader continues to use published projections. [Worker configuration](../../ops/ingestion/README.md)

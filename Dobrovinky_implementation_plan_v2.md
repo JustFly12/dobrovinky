@@ -805,3 +805,5 @@ D-016 changes the T-401 review interaction to one continuous feed. Put an option
 D-017 requests full originals for the seven Reddit-sourced calibration examples. Display headline, short intro, complete story and local score controls in that order. A score given to an earlier brief stays with its original snapshot.
 
 D-018 confirms the server workflow for T-302 and T-402. The scheduled worker discovers new candidates and automatically retrieves full originals for supported publishers after summary screening. One-off calibration imports are optional. Verify the deployed timer, screening handoff and approved source routes together at G4.
+
+D-019 brings forward the integration of T-302, T-402, T-403 and a focused T-501 public-reader test. Demonstrate that a Reddit-discovered article can pass the actual worker and render on the news site with its original and Czech paragraphs. Prove rejected and incomplete stories stay unpublished. Preserve the separate G3 account check, source permissions and G4 deployment decision.
