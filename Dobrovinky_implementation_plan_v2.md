@@ -799,3 +799,5 @@ D-013 closes T-103 at the owner's request. The retrospective supplies enough can
 D-014 adds a local story-rating page to T-401. The owner can read a story, rate its fit from 0 to 5, explain the choice and revise it. Carry those examples and learned associations into T-402. The editorial verdict, exclusion checks and original interest scale retain their separate meanings. A completed calibration set and its evaluation still need genuine judgments.
 
 D-015 extends T-405 sourcing to existing Chuck Norris material, including a foreign original with a faithful Czech translation. Record source identity, original wording, translation and fit separately. Feed eligible foreign items to the translation stage alongside other content once connected. Prioritize the story review tool. The collected joke examples remain in the local review queue.
+
+D-016 changes the T-401 review interaction to one continuous feed. Put an optional reason and a single row of six score buttons beneath each story, with immediate in-place saving. Preserve the owner’s saved ratings and current reading position.
