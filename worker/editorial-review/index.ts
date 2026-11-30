@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { defaultImportPath } from "../../scripts/editorial/import-store";
 import { buildProfile, scoreStory } from "./profile";
 import { openRatings } from "./ratings";
 import { startReview } from "./server";
@@ -11,10 +12,12 @@ async function run([command = "serve", filename, ...extra]: string[]) {
   }
   const dbPath = resolve(process.env.DOBROVINKY_EDITORIAL_DB ?? ".local/editorial/ratings.sqlite");
   if (command === "serve") {
-    const corpusPath = resolve(process.env.DOBROVINKY_EDITORIAL_CORPUS ?? ".local/editorial/stories.json");
+    const defaultCorpus = resolve(".local/editorial/stories.json");
+    const corpusPath = resolve(process.env.DOBROVINKY_EDITORIAL_CORPUS ?? defaultCorpus);
+    const imports = corpusPath === defaultCorpus ? resolve(defaultImportPath) : undefined;
     const port = Number(process.env.DOBROVINKY_EDITORIAL_PORT ?? 3219);
     if (port === 0) throw new Error("Choose a review port between 1024 and 65535.");
-    const server = await startReview({ dbPath, corpusPath, port });
+    const server = await startReview({ dbPath, corpusPath, imports, port });
     console.log(`Editorial review listening at ${server.origin}/review`);
     return;
   }

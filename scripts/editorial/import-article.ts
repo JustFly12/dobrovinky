@@ -1,0 +1,227 @@
+import { DomUtils, parseDocument } from "htmlparser2";
+import { parseStory } from "../../worker/editorial-review/story";
+import briefs from "./reddit-briefs.json";
+
+function target(postId: string, identity: RegExp[]) {
+  const match = briefs.find(brief => brief.postId === postId);
+  if (!match) throw new Error("Missing editorial brief for " + postId);
+  const { postId: id, ...brief } = match;
+  return {
+    brief: {
+      ...brief, id: "reddit-" + id, kind: "brief" as const, language: "en",
+      discoveryUrl: "https://www.reddit.com/r/UpliftingNews/comments/" + id + "/",
+    },
+    identity,
+  };
+}
+
+export const importTargets = {
+  guardian: target("1y8rkp9", [/\bTheaster Gates\b/iu, /\bPickard\b/iu]),
+  "red-cross": target("1y7cj9c", [/\b(?:Jeremiah|Stepp)\b/iu, /\bCPR\b/iu]),
+};
+export type ImportTarget = typeof importTargets[keyof typeof importTargets];
+
+type Element = ReturnType<typeof DomUtils.findAll>[number];
+type Node = Element["children"][number];
+interface Block { text: string; tag: string }
+
+const normalize = (value: string) => value.replace(/\s+/gu, " ").trim();
+const bylinePattern = /^By\s+\p{L}/iu;
+const truncated = /^(?:continue reading|read (?:the |this )?(?:full|rest of the) (?:article|story)|sign in to (?:continue|read)|(?:subscribe|register) to (?:continue|read)|this article is (?:for subscribers|available to subscribers))\b/iu;
+const boilerplate = /^(?:skip to (?:main )?content|share(?: this article)?|print(?: this article)?|sign in|log in|accept (?:all )?cookies|advertisement|related (?:articles|stories)|most viewed|back to top|donate(?: now)?|give blood|find a class|all rights reserved\.?)$/iu;
+const sentenceEnd = /[.!?]["'”’»\])]*$/u;
+
+function tagMarker(node: Element) {
+  const { id, class: className, itemprop, "data-gu-name": guardianName, "data-component": component } = node.attribs;
+  return [id, className, itemprop, guardianName, component].filter(Boolean).join(" ");
+}
+
+const leadMarker = /(?:^|[\s_-])(?:standfirst|subheadline|subheading|subtitle|dek|article[-_]summary)(?=$|[\s_-])/iu;
+const bylineMarker = /(?:^|[\s_-])(?:author|byline)(?=$|[\s_-])/iu;
+const creditMarker = /(?:^|[\s_-])(?:attribution|article[-_]credit|reprint[-_]credit)(?=$|[\s_-])/iu;
+const bodyMarker = /(?:^|[\s_-])(?:articlebody|article[-_]body|article[-_]content|story[-_]body|content__article-body)(?=$|[\s_-])/iu;
+
+function excluded(node: Element) {
+  const { hidden, "aria-hidden": ariaHidden, role, style } = node.attribs;
+  return /^(?:aside|button|dialog|footer|form|iframe|nav|noscript|script|style|template|svg|time|figure)$/u.test(node.name) ||
+    hidden !== undefined || ariaHidden === "true" || /^(?:navigation|complementary|banner|contentinfo)$/u.test(role ?? "") ||
+    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/iu.test(style ?? "") ||
+    /(?:^|[\s_-])(?:cookie|newsletter|paywall|sharing|share|related|social|advertisement|ad-slot|breadcrumb|submeta|recommendations)(?=$|[\s_-])/iu.test(tagMarker(node));
+}
+
+function visibleElements(nodes: Node[], matches: (node: Element) => boolean): Element[] {
+  const found: Element[] = [];
+  function visit(children: Node[]) {
+    for (const node of children) {
+      if (!DomUtils.isTag(node) || excluded(node)) continue;
+      if (matches(node)) found.push(node);
+      visit(node.children);
+    }
+  }
+  visit(nodes);
+  return found;
+}
+
+function outermost(nodes: Element[]) {
+  const candidates = new Set(nodes);
+  return nodes.filter(node => {
+    for (let parent = node.parent; parent; parent = parent.parent) {
+      if (DomUtils.isTag(parent) && candidates.has(parent)) return false;
+    }
+    return true;
+  });
+}
+
+function collectBlocks(nodes: Node[], skip: Set<Element>, initialTag = "p"): Block[] {
+  const blocks: Block[] = [];
+  let buffer = "";
+  function flush(tag: string) {
+    const text = normalize(buffer);
+    if (text) blocks.push({ text, tag });
+    buffer = "";
+  }
+  function visit(children: Node[], tag: string) {
+    for (const child of children) {
+      if (DomUtils.isText(child)) {
+        buffer += child.data;
+      } else if (DomUtils.isTag(child) && !excluded(child) && !skip.has(child)) {
+        if (child.name === "br") {
+          flush(tag);
+        } else if (/^(?:article|address|blockquote|dd|div|dt|h[1-6]|header|li|main|p|section|td)$/u.test(child.name)) {
+          flush(tag);
+          visit(child.children, child.name);
+          flush(child.name);
+        } else {
+          visit(child.children, tag);
+        }
+      }
+    }
+  }
+  visit(nodes, initialTag);
+  flush(initialTag);
+  return blocks;
+}
+
+function sourceMatches(value: string, expected: string) {
+  if (!value || /^[?#]/u.test(value)) return false;
+  const original = new URL(expected);
+  const candidate = URL.parse(value, original);
+  return candidate && ["http:", "https:"].includes(candidate.protocol) &&
+    !candidate.username && !candidate.password && !candidate.port &&
+    candidate.hostname.replace(/^www\./u, "") === original.hostname.replace(/^www\./u, "") &&
+    candidate.pathname.replace(/\/$/u, "") === original.pathname.replace(/\/$/u, "");
+}
+
+function readHtml(input: string, target: ImportTarget) {
+  const { children } = parseDocument(input, { withEndIndices: true });
+  const all = DomUtils.findAll(() => true, children);
+  const meta = (name: string) => all.filter(node => node.name === "meta" &&
+    (node.attribs.property ?? node.attribs.name ?? "").toLowerCase() === name)
+    .map(node => normalize(node.attribs.content ?? "")).filter(Boolean);
+  const sourceUrls = [
+    ...all.filter(node => node.name === "link" && /\bcanonical\b/iu.test(node.attribs.rel ?? ""))
+      .map(node => node.attribs.href ?? ""),
+    ...meta("og:url"),
+  ];
+  if (sourceUrls.some(url => !url || !sourceMatches(url, target.brief.url))) {
+    throw new Error("The HTML identifies a different source article.");
+  }
+
+  const page = all.some(node => ["head", "html", "body", "main", "nav"].includes(node.name));
+  const bodyChildren = all.find(node => node.name === "body")?.children ?? children;
+  const articleNodes = outermost(visibleElements(bodyChildren, node => node.name === "article" ||
+    node.attribs.role === "article" || /(?:NewsArticle|BlogPosting|\/Article)\b/iu.test(node.attribs.itemtype ?? "")));
+  const bodyNodes = outermost(visibleElements(bodyChildren, node => bodyMarker.test(tagMarker(node)) ||
+    node.attribs["data-gu-name"] === "body"));
+  const mains = visibleElements(bodyChildren, node => node.name === "main" || node.attribs.role === "main");
+  const singleArticle = articleNodes.length === 1 ? articleNodes[0] : undefined;
+  const singleMain = mains.length === 1 && visibleElements(mains[0].children, node => node.name === "h1").length === 1
+    ? mains[0] : undefined;
+  const scope = singleArticle ?? singleMain;
+  if (bodyNodes.length > 1 || articleNodes.length > 1) {
+    throw new Error("The HTML contains multiple article sections. Supply a single article.");
+  }
+  const content = bodyNodes[0] ?? singleArticle ?? (sourceUrls.length ? singleMain : undefined);
+  if (page && !content) throw new Error("Could not isolate the article in the HTML. Supply only the article or its text.");
+  if ([content, scope].some(node => node && node.endIndex !== null && node.endIndex >= input.length)) {
+    throw new Error("The article HTML ends inside the article container. Include the full article.");
+  }
+
+  const scopedNodes = scope?.children ?? bodyChildren;
+  const heading = visibleElements(scopedNodes, node => node.name === "h1" || node.attribs.itemprop === "headline")[0];
+  const lead = visibleElements(scopedNodes, node => leadMarker.test(tagMarker(node)) || node.attribs.itemprop === "description")[0];
+  const author = visibleElements(scopedNodes, node => bylineMarker.test(tagMarker(node)) ||
+    /\bauthor\b/iu.test(node.attribs.rel ?? ""))[0];
+  const credits = visibleElements(scopedNodes, node => creditMarker.test(tagMarker(node)));
+  const nodeText = (node: Element) => collectBlocks(node.children, new Set()).map(block => block.text).join(" ");
+  const title = (heading && nodeText(heading)) || meta("og:title")[0];
+  const intro = (lead && nodeText(lead)) || undefined;
+  const byline = (author && nodeText(author)) || meta("author")[0];
+  const skip = new Set([heading, lead, author].filter((node): node is Element => Boolean(node)));
+  const credit = credits.find(node => visibleElements(node.children, child => child.name === "a" && Boolean(child.attribs.href)).length);
+  let endCredit: { label: string; url: string } | undefined;
+  if (credit) {
+    const link = visibleElements(credit.children, child => child.name === "a" && Boolean(child.attribs.href))[0];
+    const url = URL.parse(link.attribs.href, target.brief.url);
+    const label = nodeText(credit);
+    if (label && url && ["http:", "https:"].includes(url.protocol) && !url.username && !url.password) {
+      endCredit = { label, url: url.href };
+      skip.add(credit);
+    }
+  }
+
+  const blocks = collectBlocks(content?.children ?? scopedNodes, skip);
+  return { title, intro, byline, endCredit, blocks };
+}
+
+function readText(input: string, target: ImportTarget) {
+  const lines = input.split(/\r?\n/u);
+  const firstLine = lines[0].trim();
+  const leadingUrl = /^https?:\/\/\S+$/iu.test(firstLine);
+  if (leadingUrl && !sourceMatches(firstLine, target.brief.url)) {
+    throw new Error("The supplied URL identifies a different source article.");
+  }
+  const value = (leadingUrl ? lines.slice(1).join("\n") : input).trim();
+  const paragraphs = value.split(/\r?\n\s*\r?\n/u);
+  const blocks = paragraphs.flatMap((paragraph, index) => {
+    const parts = paragraph.split(/\r?\n/u);
+    if (paragraphs.length === 1 || (index === 0 && parts.length > 1 && parts[0].length <= 240 && !sentenceEnd.test(parts[0]))) {
+      return parts.map(normalize);
+    }
+    return [normalize(paragraph)];
+  }).filter(Boolean);
+  const title = blocks.length > 1 && blocks[0].length <= 240 && !sentenceEnd.test(blocks[0]) &&
+    !bylinePattern.test(blocks[0]) && !boilerplate.test(blocks[0]) && !truncated.test(blocks[0])
+    ? blocks.shift() : undefined;
+  const bylineIndex = blocks.slice(0, 3).findIndex(line => bylinePattern.test(line) && line.length <= 160);
+  const byline = bylineIndex >= 0 ? blocks.splice(bylineIndex, 1)[0] : undefined;
+  return { title, intro: undefined, byline, endCredit: undefined, blocks: blocks.map(text => ({ text, tag: "p" })) };
+}
+
+export function extractOwnerArticle(value: string, target: ImportTarget) {
+  const input = value.trim();
+  if (!input || input.includes("\0") || /^https?:\/\/\S+$/iu.test(input)) {
+    throw new Error("Supply the full article HTML or text.");
+  }
+  const isHtml = /<(?:!doctype\s+html|(?:a|article|blockquote|body|div|h[1-6]|head|html|main|p|section)\b)[^>]*>/iu.test(input);
+  const { title, intro, byline, endCredit, blocks } = isHtml ? readHtml(input, target) : readText(input, target);
+  if (blocks.some(block => truncated.test(block.text))) {
+    throw new Error("The article contains a prompt to continue reading. Include the full article.");
+  }
+  const body = blocks.filter(({ text, tag }) =>
+    tag !== "h1" && text !== title && text !== intro && text !== byline && !boilerplate.test(text),
+  ).map(block => block.text);
+  const articleText = [title, intro, ...body].join("\n");
+  if (target.identity.some(pattern => !pattern.test(articleText))) {
+    throw new Error("The supplied text does not match the selected story.");
+  }
+
+  const final = body.at(-1) ?? "";
+  if (body.filter(text => text.length >= 40 && sentenceEnd.test(text)).length < 2 ||
+      body.join(" ").length < 220 || !sentenceEnd.test(final) || /(?:\.{3}|…)["'”’»\])]*$/u.test(final)) {
+    throw new Error("The article looks incomplete. Include all paragraphs through the ending.");
+  }
+  return parseStory({
+    ...target.brief, kind: "article", title: title || target.brief.title, intro, byline, endCredit, body,
+  });
+}

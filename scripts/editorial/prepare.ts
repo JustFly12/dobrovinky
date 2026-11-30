@@ -7,6 +7,7 @@ import archived from "./archived-stories.json";
 import briefs from "./reddit-briefs.json";
 import originals from "./reddit-originals.json";
 import { parseStory } from "../../worker/editorial-review/story";
+import { applyImportedStories, defaultImportPath } from "./import-store";
 
 const digest = (bytes: Buffer | string) => createHash("sha256").update(bytes).digest("hex");
 
@@ -65,7 +66,8 @@ if (!["--with-archive", "--briefs-only"].includes(mode) || !outputPath || extra.
   throw new Error("Usage: node --import tsx scripts/editorial/prepare.ts --with-archive|--briefs-only <new-output-file>");
 }
 const articles = mode === "--with-archive" ? archivedArticles() : [];
-const reddit = redditStories(mode === "--with-archive");
+const redditSource = redditStories(mode === "--with-archive");
+const reddit = mode === "--with-archive" ? applyImportedStories(redditSource, resolve(defaultImportPath)) : redditSource;
 const stories = [];
 for (let i = 0; i < Math.max(reddit.length, articles.length); i++) {
   if (reddit[i]) stories.push(reddit[i]);

@@ -13,6 +13,28 @@ The current queue has 50 distinct publisher stories. The first version contained
 
 Each entry carries a few descriptive editorial attributes. For example, Jeremiah performing CPR is a personal action with an observed benefit. MIT's glucose-monitor experiment is early research in health and technology. Funding books for families involves collective action, education and access to services. These attributes describe the story. The owner supplies the score and may explain which details mattered. When preparing future examples, reuse the same attributes when the article supports them, including across source languages. Add an attribute when it captures a genuinely different feature. Keep tentative research and demonstrated outcomes distinct.
 
+## Import a Guardian or Red Cross article
+
+On macOS, copy the whole article text, including its headline and byline, or copy its HTML source as text. Run from the repository root.
+
+```sh
+npm run editorial:import -- guardian --clipboard
+```
+
+For HTML or text saved as a UTF-8 file, use `--file`. Either input works with either publisher.
+
+```sh
+npm run editorial:import -- red-cross --file "/path/to/saved-article.html"
+```
+
+Refresh the local review page after a successful import. The article replaces its brief in the same position. Prior scores and reasons remain available under Ratings on the text originally rated.
+
+Add `--preview` to check the extracted title, available introduction and byline, block count and the first and last blocks without saving. If you already imported that story, the preview prints a command to replace the current version. Run it with the same input. If you paste a replacement command that uses `--clipboard`, recopy the article before pressing Return. The command checks that the current version still matches the preview before replacing it. An identical retry is safe.
+
+Structured HTML can retain the original headline, standfirst, byline, linked attribution and ordered text blocks. Plain text works best with blank lines between paragraphs and a separate headline and byline. Include the full ending. The importer can detect some incomplete copies, such as a continue-reading prompt or a cut-off sentence. Use the preview to verify the boundaries against what you copied.
+
+The importer reads the selected local input and stores the parsed article in a private, ignored record under `.local/editorial/imports/`. It makes no network requests. There is no need to rebuild the queue to see an import.
+
 ## Rebuild the queue
 
 Run from the repository root. Choose a new output filename when comparing with an existing queue. The script refuses to overwrite a file. Generate and validate the new file beside the live one, then rename it atomically. The review server reads the corpus on request. Restart the process when its renderer changes. Ratings stay in separate SQLite storage.
@@ -21,7 +43,7 @@ Run from the repository root. Choose a new output filename when comparing with a
 node --import tsx scripts/editorial/prepare.ts --with-archive .local/editorial/stories.json
 ```
 
-This uses the existing local research captures, accepted publisher extractors and the individually prepared records in `.local/editorial/originals/`. The manifests bind the record bytes, original URLs and body digests; altered or missing inputs stop preparation. It makes no network requests. The explicit historical seven-brief fixture can be rebuilt without private inputs. The active feed uses `--with-archive`.
+This uses the existing local research captures, accepted publisher extractors and the individually prepared records in `.local/editorial/originals/`. The manifests bind the record bytes, original URLs and body digests. Altered or missing inputs stop preparation. The rebuild also applies the same Guardian and Red Cross import records as the default review server. It makes no network requests. The explicit historical seven-brief fixture can be rebuilt without private inputs. The active feed uses `--with-archive`.
 
 ```sh
 node --import tsx scripts/editorial/prepare.ts --briefs-only .local/editorial/briefs.json

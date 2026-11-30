@@ -8,6 +8,7 @@
     "start": "next start",
     "worker": "node --import tsx worker/index.mjs",
     "editorial:review": "node --import tsx worker/editorial-review/index.ts",
+    "editorial:import": "node --import tsx scripts/editorial/import.ts",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
