@@ -1,0 +1,490 @@
+[
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/pn-mom-behind-girl-scouts-allergy-friendly-cookie/",
+    "capture": "8f6b7b352506f7a5dfdf9d12a186f9d64a1c5e9ce888641092ab2e6f8958bb90.html",
+    "sha256": "062241ff30c0ac8c355e338e227450a359edbc32acfdc7438153b637b91a27b3",
+    "paragraphHash": "0861b00a647e864f35be98e12a738f10c5d753cde3e41993d6c6cfaffc10a228",
+    "tags": [
+      "personal action",
+      "observed benefit",
+      "family",
+      "health"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/mr-feeny-saved-his-goodbye-for-an-empty-classroom-william-daniels-remembered-filming-it/",
+    "capture": "db1ca18044f0c66f8d30fc2aaf51e89e36b87e548b93a1bd3966a307e888c409.html",
+    "sha256": "0bf6131326d688c1493797fab450d5cccab68f5daf37b0194798ee9fd20110ce",
+    "paragraphHash": "abf17f304b178104aee4580b8a66457362c2bb3a557c7a1e05658ee41b4749d8",
+    "tags": [
+      "personal experience",
+      "arts and heritage"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/sunscreen-sweat-and-permastank-the-science-of-stubborn-laundry-stains/",
+    "capture": "7cdc4b7662492ecd5bf62b72a0fe2edfd16f2ff4abf503e6ef2e72dfaf2d6995.html",
+    "sha256": "0c645242a3cfbdd79141d1750dfdc3d5c62d44de95ea7bd312933e8e7965699b",
+    "paragraphHash": "5998ac28b3a38a4741f08ce51c01e81727a2c0720734f262dbeb0fc7a7c65c3a",
+    "tags": [
+      "everyday life",
+      "practical advice"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/tiny-superconducting-sandwich-could-help-computers-use-less-energy-1120",
+    "capture": "06caffa3d555e0aec626688a3188f0f0ad1a3595d110cca1675001b0cc3e587a.html",
+    "sha256": "13313fd31bb3210599533e1e3db476da2af4ce2e38a02f3a59c531040ed8b5ae",
+    "paragraphHash": "79068fea43e894b34649da8f11b2f17da177868f7853ef23f6bdeef10119d090",
+    "tags": [
+      "early research",
+      "technology"
+    ]
+  },
+  {
+    "source": "reasons-to-be-cheerful",
+    "url": "https://reasonstobecheerful.world/people-became-wildlife-river-tone/",
+    "capture": "91c771d512ec5420f4730fa5650aa1ad4f174d47d08a8c1f7a6e10751c6d770f.html",
+    "sha256": "1798a21f825057f1768b8eda467722ea7936e780ba3e667b269dc8ddd4d9c342",
+    "paragraphHash": "46657bd941ab6a2d0e5a6d3204da179055591e2a0dfc46d5d21943240943aac0",
+    "tags": [
+      "nature",
+      "arts and heritage"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/car-t-therapy-helps-stiff-person-syndrome-patients-walk-and-work-again/",
+    "capture": "9ff8b9064a49b528a1052a36a6ac7a01b40af6833a76de105a260fe96da86938.html",
+    "sha256": "1d5c1c59ac1c6718314de8ace56465f3cdd392556b9bb9e73721adb22c71085e",
+    "paragraphHash": "562efd6dba40e1e480ddac5cbd6a1776c9e6d36e4b2addd30ea8de3e6cda5cf1",
+    "tags": [
+      "health",
+      "observed benefit",
+      "crisis and recovery"
+    ]
+  },
+  {
+    "source": "reasons-to-be-cheerful",
+    "url": "https://reasonstobecheerful.world/pontevedra-car-free-city/",
+    "capture": "ed7aed7a8831e4024501b5b2e574958d5f555565bf6cd33ad5bb0d3c56c505cf.html",
+    "sha256": "20ba0a908b6bba6244db43629e7f4356120b2a92c99501699296531e3eff8e87",
+    "paragraphHash": "38f2b211fdb541371a26fdd5ee5d1752fef82cb8ae0e299ed8dba446a36cb785",
+    "tags": [
+      "public policy",
+      "environment",
+      "observed benefit"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/why-a-viagra-like-blood-flow-drug-may-open-a-new-front-against-alzheimers/",
+    "capture": "44b52ee71fafc50541bbac532bfa559a87200c628b146ffb83455b704762ad5e.html",
+    "sha256": "224f7837800753d44885494c3ca44a24d347be630b14e90bfe7959eaf533379b",
+    "paragraphHash": "8139a38c2b4d06dda51b81f24baf2134dd381320c2ecd9e68826da88edf3e277",
+    "tags": [
+      "early research",
+      "health"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/prvni-prime-pozorovani-fena-zabila-stenata-ve-vlastni-smecce/",
+    "capture": "02bd02da6c1b242834008aaac6b7404d1d49fadb856a0a0f638b256b13b6db30.html",
+    "sha256": "245bc53ae4e590df42ce11188db6591a87c95446fe33fb15c6674c9c3160ef96",
+    "paragraphHash": "3bf94a8a327421ab572cad1b2ddaad18117a2c8f48d9acd1eedeb3ed75587dd4",
+    "tags": [
+      "nature",
+      "animal harm",
+      "research finding"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/cesti-vedci-objevili-v-tatrach-novy-druh-sarance/",
+    "capture": "6a366f95bc1d4c6b2caf9bf6649bae7de6d07d8f4022ab3a67159c932afb0c65.html",
+    "sha256": "2ba344677baff46fe0bafc296c4534d604e4bd23462931db536946b73ae6f704",
+    "paragraphHash": "f353e52191e6faba27dde4b06e1f7051d6f1e2dcbf240bd86b2ad3ccb6243976",
+    "tags": [
+      "nature",
+      "research finding"
+    ]
+  },
+  {
+    "source": "reasons-to-be-cheerful",
+    "url": "https://reasonstobecheerful.world/portland-urban-gleaners/",
+    "capture": "3516434950c4d389b8f4cefb20c6f7cc4e4bae1f3606d8fb7b77cc333472bc45.html",
+    "sha256": "33ea3b842fc1e15d8c3fdd721b23c67bd9946aba1eefaac359be9128528471a1",
+    "paragraphHash": "eb88a7304099ba347f524a78de0d15ce4557475b74196cea4f790f304e999bda",
+    "tags": [
+      "collective action",
+      "observed benefit",
+      "food",
+      "access to services"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/vokabular-webovy-slavi-20-let/",
+    "capture": "841850dbb835f860ab03badda8fa2ec04efa43a0d5cbbe04b911b0a457bb9057.html",
+    "sha256": "34ace13fb8c1f20bb545368615d0d3efc4fde5ccbe6b5ec4e0142c3b1bebb127",
+    "paragraphHash": "90bdc55d60fcfa8373e33f5e6d1377ad6b93822c0a402537f236e95d27dd24b3",
+    "tags": [
+      "arts and heritage",
+      "education"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/confirmed-numbers-tell-language-sells-1119",
+    "capture": "8124621a3ec27f00d59dc5b86ef560f46f23e5e466ecc6578ed7fc682c501ad3.html",
+    "sha256": "3a7ae049020831928a4f60af3d67a2c7482ff0071606ed8ee34a33c33eff9a0b",
+    "paragraphHash": "cd225591393ed10d08035c421c767065f493e4527c945f575322a0d79c3ef575",
+    "tags": [
+      "research finding",
+      "communication"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/fall-hunger-is-real-four-reasons-your-appetite-changes-with-the-season/",
+    "capture": "c20ab593a90d6ecc7b1e6bb88701360451aa2c7caa0639f3bf526e86664f7781.html",
+    "sha256": "3b16d3baccc80acfbcd6eace198bce9b199fb3df5349d5ab2e81827bce90df4a",
+    "paragraphHash": "a1bf6fbcfbd705dd9a4d5aa76b182bf25f7c46f6a9342494e489338ca09e01ca",
+    "tags": [
+      "everyday life",
+      "health"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/autonomni-robot-taros-zvlada-jizdu-bez-satelitni-navigace/",
+    "capture": "142ef44326a7367ee605bdfeb4cf571278d11f7ec15d0f2e8f00ee3fa40cb90f.html",
+    "sha256": "3b8ccaa8962d12eff1a49e808f66ba3b184562643d2fe0b5698bfc8e286907fd",
+    "paragraphHash": "8817ff594529f27b4193318aca3e3a45c1e41403f42ab1cd2fdd09a140945470",
+    "tags": [
+      "technology",
+      "research finding"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/podarilo-se-ridit-magnetismus-v-jadre-jedineho-atomu/",
+    "capture": "ceaf292b12c9c23754b71f732cbfdea7aef9de092ede8439776b743f6103cb84.html",
+    "sha256": "3c009f6257809e38e2523825af8f23af21188e9be9620890123055844708ba04",
+    "paragraphHash": "e9219b87a234a165272d0cf06ad1ffc14ea8af9cd909389f4781fbb23e9ed1b8",
+    "tags": [
+      "research finding",
+      "technology"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/bored-of-your-holiday-decorations-6-ways-to-make-old-holiday-decorations-feel-new/",
+    "capture": "d84bf188d6bc1798e7e5ccfd3869c02d1f9a298f58af37b22276b8571ef79742.html",
+    "sha256": "433b26bcafaac8917ff9bf57517e1b46caa6de115653b1b552d26c2fbd0c2301",
+    "paragraphHash": "ee93bba07df6bead8480972e44b61e58a79799d50e0486d8005ffa6277473eca",
+    "tags": [
+      "everyday life",
+      "practical advice"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/pn-artist-shirt-confuses-ai-surveillance-cameras/",
+    "capture": "857d223f492f268c2fc550c9d32b1edce1d23541b2b21a6aa976ba6300c87da3.html",
+    "sha256": "464500fc6d395478f8e3d66b3a35014abd7b2a53f911cec2f31e70e8e60b3646",
+    "paragraphHash": "b7bace602e87149d75e5899b032de93de0a3512a942d50d8d7b6674d4dc362ca",
+    "tags": [
+      "personal action",
+      "arts and heritage",
+      "public policy"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/miki-kawamura-a-19-year-olds-peace-network-brings-ice-cream-to-a-nobel-summit/",
+    "capture": "e915451246b503d13e008344d93d91b0d8c0a0309fa06be3bfb9fe3012d34fae.html",
+    "sha256": "4fa449f046a79025265e09327544aac3d0e4eefd87cb92740b9f5ed84cca3e10",
+    "paragraphHash": "a78dacdd0ff787896d009de65acaf0a29561bb5f2604dcffc507aca6f14bb571",
+    "tags": [
+      "personal action",
+      "collective action",
+      "friendship"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/if-tiny-primordial-black-holes-exist-heres-how-we-might-find-them-1119",
+    "capture": "3cbf012c5545ff095ac32a4082e8981c5c0e5fcc81e8e3647d2d42abde449672.html",
+    "sha256": "51e75f284ca9a351ee812a74ecd0cee5c1043641f661f8995bb6a93713094f0d",
+    "paragraphHash": "1ca6872be23e3384ae576a5252b2c2ed3032ef3519f79185ae67d7822dac8cff",
+    "tags": [
+      "early research",
+      "space"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/almond-milk-is-about-800-years-old-and-medieval-cooks-had-a-clever-reason-to-make-it/",
+    "capture": "5324c466b9a44050e775a874385f29a1939f39e65c00f80698d8bfe168fc27c7.html",
+    "sha256": "64d2ce1d0d63de39bd2327b4791a0c59940858242ddeb01773eb4527d186efdb",
+    "paragraphHash": "fe4a9130bc4431334ebda44929ed945a78d3d69b4755dcc4fa94ab33a44e87fb",
+    "tags": [
+      "arts and heritage",
+      "everyday life"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/ai-helps-researchers-investigate-how-medical-studies-share-code-1119",
+    "capture": "c842cebd4bd1f2ab5a8ae4e2a9806d80d51a2de4b1da52a005f8092229b97a88.html",
+    "sha256": "70b5904b8149bb10066776a483afd1dc7f1b7333d09d0f04d91b08bd3deff1d4",
+    "paragraphHash": "960c811c5c85e08545b6d5e4a96c40fec6414ed77b8de951c3cbe9a9f7e00796",
+    "tags": [
+      "early research",
+      "health",
+      "technology"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/first-whole-body-single-cell-atlas-adult-vertebrate-1119",
+    "capture": "acfbda4c15acd1a276d3946d421f86574cdd5c023b162964cdcae5a0ca20c417.html",
+    "sha256": "85bfb00d7895fbddb92e52b73a5b5606442c4b6ba469423376e3bbc146af0abf",
+    "paragraphHash": "e953fc6733402e546baa8508cd525df94b49ac5eb5896176731da5908ac1ebc4",
+    "tags": [
+      "research finding",
+      "nature"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/a-sears-customer-could-order-a-house-by-mail-in-some-attics-the-lumber-still-has-its-address/",
+    "capture": "f812f00aa91faae63e4d5356cfa0454841b0635812613373f0647280b9fc97ad.html",
+    "sha256": "88959d56ac3bfb44cb4a3d41573f0544321d6ab4d810fd5d180e29232279071a",
+    "paragraphHash": "11a274d744d73ba1c9bbfdeb820094e4b1404f13ba90a700faa107feb33c28a5",
+    "tags": [
+      "arts and heritage",
+      "everyday life"
+    ]
+  },
+  {
+    "source": "reasons-to-be-cheerful",
+    "url": "https://reasonstobecheerful.world/snow-leopard-conservation-himalayas/",
+    "capture": "8c33eb7c0014954b26a95c1ef5b9b30e9b19d3f844ac6fc34f4eaed558730895.html",
+    "sha256": "893d05a4dd5c15b5c7639285e6b59c843798a423bc42faf97372d48012ac16a7",
+    "paragraphHash": "89eae8b97e2a5f778cf120fa099b05938df022f5a7731d1769c97fbd79251ed5",
+    "tags": [
+      "nature",
+      "collective action"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/people-once-needed-the-popes-permission-to-put-butter-in-this-beloved-christmas-bread/",
+    "capture": "a4a825cbef164ec6df919b261438485844105fc28672319922fec2ca02b69a41.html",
+    "sha256": "8fec52d48eaa39b289e0e68ae630bedbd622048a04527f56763ff640932c794e",
+    "paragraphHash": "75088a11d2ab00b2f2cf8fd2310b745941d32574878c33259886f4cf31147ec3",
+    "tags": [
+      "arts and heritage",
+      "everyday life"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/mimozemstane-evoluce-rna-a-basne-o-sobeckem-genu/",
+    "capture": "203181806bae900d303941a4a5cef92524b8acc34b088c5f2f8e1d3578204a4b.html",
+    "sha256": "9505f541f77f36a8c9eb5c409d047e4a357db235e83d8e1c8f9e87069b980d2e",
+    "paragraphHash": "ec919e595fa107213b1e9c6545389501ccdc17534174f023dbeebf2eae54f737",
+    "tags": [
+      "science roundup",
+      "nature"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/tydenni-vedecky-prehled-nejmensi-nuzky-crispr-a-proklinani-ve-starem-egypte/",
+    "capture": "d06ee7409bea2737d13c0d512eef43ca2409f9a237ab0f488cad661a5fb7e723.html",
+    "sha256": "9e67698fafc794348b54b52cd238c1beeaecb1b1f37e9bf5137169648117f91f",
+    "paragraphHash": "51716092eb116c830782d2cf155584992a9db6fc79faf751908c953a479b25c0",
+    "tags": [
+      "science roundup",
+      "arts and heritage"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/new-approach-enables-physically-consistent-ai-models-chaotic-systems-1120",
+    "capture": "b2926e8e7f4e634ac8128ac3d4abf6f9716c92ea08a22bec6d4de25b38b3ec0e.html",
+    "sha256": "a00c3c553c6c94bbf7e9dd6b0816074463f33c92273a4b530c03f2db107cbcee",
+    "paragraphHash": "52a277e2f2663eb6dac7020faa6af2e8b7a8e2bf01936b04e6a49c617e231b7b",
+    "tags": [
+      "early research",
+      "technology"
+    ]
+  },
+  {
+    "source": "reasons-to-be-cheerful",
+    "url": "https://reasonstobecheerful.world/montreal-harnessing-ocean-sounds-countering-traffic-noise/",
+    "capture": "2d7ce7c4beab73ac43422b0f642128bc0155d32b7e452c0ed37d6582280158c0.html",
+    "sha256": "aaec6ad45d4e3416b3a9fd2b6173c943ca5632f8d974ff64e552b2c81e8a81b5",
+    "paragraphHash": "9474376d0f7512d4553d8131ac54d5afc822ef9839a0316a3d71cbc65324801d",
+    "tags": [
+      "public policy",
+      "environment",
+      "early research"
+    ]
+  },
+  {
+    "source": "reasons-to-be-cheerful",
+    "url": "https://reasonstobecheerful.world/barbershops-black-men-hypertension-screenings/",
+    "capture": "81a006ffe60597fe1965f73db41ac26ba5d8b8c9cbd1cca04a4eefe38208b819.html",
+    "sha256": "b5eb33bf5efd91236b21ec1d70fa4d2f447574afe8b44f83f1c60fd2be45b534",
+    "paragraphHash": "1b355a32f7c02ad4f47d1392c062461080276163aaf1a7cdedab48d5b3f57d6e",
+    "tags": [
+      "collective action",
+      "health",
+      "access to services"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/high-tea-is-meant-to-be-shared-doing-it-alone-in-london-taught-me-a-profound-life-lesson/",
+    "capture": "37c4cb5bc87676b9b24e510817de1cd659bb7d0013fd423e0c406de7f6961cb2.html",
+    "sha256": "b9886a0ed13ac350034033c092b6eb54ca1d580fb3af137da074b51f57996f07",
+    "paragraphHash": "074e787eed2a2e189d0de5fbedb1496c75ed3251e269fbaf5e9799e33f9494c0",
+    "tags": [
+      "personal experience",
+      "everyday life"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/featherweight-flying-robot-carries-its-own-sensors-and-computers-1118",
+    "capture": "f4d5cc76792a20c67ba410f5e239bff2f893159b7c283e863c968c50c7865299.html",
+    "sha256": "bf54d4956e02fcdb041d042cf09d089fda14cce6371faf4d245634f2bde22ed3",
+    "paragraphHash": "13b6a08ab7d7b1231863292057acb309739464022ae33c3edda593b05ca4a2ab",
+    "tags": [
+      "early research",
+      "technology"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/sonda-hera-odhalila-krater-o-velikosti-stadionu-ktery-po-sobe-zanechala-sonda-dart/",
+    "capture": "8459ea9f881fdae9d7e35558ca5d8fdb4222487464e22735bfeeaf98d0c728d2.html",
+    "sha256": "c22ace833640cb71b8279a32c09caff9ac92e26430199308c3c0211181991f59",
+    "paragraphHash": "1a8e5b3e89c68b923d27bb85905b4424d39fc99f90eb4a71b10b87749973d6a1",
+    "tags": [
+      "research finding",
+      "space"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/rakovina-slinivky-novy-lek-daraxonrasib-temer-zdvojnasobil-dobu-preziti/",
+    "capture": "0b788f7bad4dce6bb0e1651a88551c8d664a232fc1f6d867629f1f99f0b80402.html",
+    "sha256": "ca1b2717d21ed42e937c37b5185c67054e216468dc0c9bd3bebe7f69e31c5805",
+    "paragraphHash": "5e404e5c301b9f32b55fc39971edd1d14fd0ce941c8711b5e51847a4c39fce8c",
+    "tags": [
+      "research finding",
+      "health"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/two-people-had-a-conversation-researchers-asked-each-when-they-secretly-wanted-it-to-end/",
+    "capture": "d8b6943358acd6807c15e893bdb43c2c73d1e4b526566439107068a4c561f015.html",
+    "sha256": "cbc3c93a69598cd2e68c460bd30d91d293267719a522e0fc6ddda0a6d3b0184a",
+    "paragraphHash": "5ba9ca4ab3dc3782e0d6016c421f4d8802bce6bfd3aa55e1c22d1e31789c2a9b",
+    "tags": [
+      "research finding",
+      "communication"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/6-hosting-habits-that-leave-holiday-guests-feeling-uneasy-and-how-to-avoid-them/",
+    "capture": "19fb77c125fc6539c27b1d66f8053ef657c75ab0be5d9442290d4dff8504464d.html",
+    "sha256": "d726489d13870389dfb168affcb8548c6bbaad57207cb188b8796ea05b419baa",
+    "paragraphHash": "6b88dba96d296d1c8a36c2ed8a9276cf535ffa4c4fcaa33fd24a71dd9e65cc87",
+    "tags": [
+      "everyday life",
+      "practical advice"
+    ]
+  },
+  {
+    "source": "the-optimist-daily",
+    "url": "https://www.optimistdaily.com/2026/11/automatic-abortion-pardons-clear-womens-records-in-england-and-wales/",
+    "capture": "c1ea461c857a994200792d0dc78facc2728840b9acfe430c4aa2f9d9aba1ca77.html",
+    "sha256": "d7daca2161953cf9319752ff660f768f03a561631e7899bb66d44059f1eb53c5",
+    "paragraphHash": "6c17ed51b1f1f63cabce06dcf8e724f366fb0a657ad47db6de431c993ffb85b5",
+    "tags": [
+      "public policy",
+      "observed benefit"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/study-reveals-data-centers-long-distance-damage-air-quality-1119",
+    "capture": "6bdfccb498eb826a94e3a974aa93f2b3ed4dfdc6fe2b22c8329eda2d6aa1b922.html",
+    "sha256": "dba8166b2b75a65d8568cd1e9d6f2c64c2d2cbbf9336036dfd3b05c3b463d0b1",
+    "paragraphHash": "976ab41077d648d2bbc001ccc41f1be121d04129269fbc5f8f912dd1ff44c89c",
+    "tags": [
+      "environment",
+      "health",
+      "observed harm"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/following-mathocalypse-mathematicians-consider-future-1120",
+    "capture": "29c6398dc2aba28f7ebb0c95c9a0e57403b05f4e349bb0816c42ee0357d760fb.html",
+    "sha256": "dd70dcab561760c9a32915f104f1a3045cfb5755f56571baadb827368d4e4395",
+    "paragraphHash": "733544c29b9b086cbe6f461864cc69807b733ccd36d7056922580d85c7a3f6b8",
+    "tags": [
+      "research finding",
+      "education"
+    ]
+  },
+  {
+    "source": "mit-news",
+    "url": "https://news.mit.edu/2026/ultrasound-imaging-without-gel-1119",
+    "capture": "091d8212ef272c4559902b055bb993531a6c54fdbe9406844dc9932e36a4e718.html",
+    "sha256": "eb911828afe87a16876ea5d1fb6cae54ddb07689bd867b8b413c20579eb83131",
+    "paragraphHash": "8db1dadf2fd93974b98957e0e4a8fbe2009900bcb0e7965bc6765a0dd90c435c",
+    "tags": [
+      "early research",
+      "health",
+      "technology"
+    ]
+  },
+  {
+    "source": "upworthy",
+    "url": "https://www.upworthy.com/psychologist-shares-an-easy-way-to-reconnect-with-old-friends-without-making-things-awkward/",
+    "capture": "46dd2e436218a2d1bccfe907df2344b149980eb75865cf31882b1f86ea382831.html",
+    "sha256": "f28b7b6231143098c7b7ca4984bdcf21f075e875f06f15b5bbb183cf5a7c75e8",
+    "paragraphHash": "7b596089368ed9ae859b86b1d64d53090cd1d3349e668258a6528a6fac3c7bcf",
+    "tags": [
+      "everyday life",
+      "friendship",
+      "practical advice"
+    ]
+  },
+  {
+    "source": "sciencemag-cz",
+    "url": "https://sciencemag.cz/ceska-hlava-2026-vedci-spjati-s-prirodovedeckou-fakultou-uk-ziskavaji-prestizni-oceneni/",
+    "capture": "3753f62e8e3db1aef9e0866f134b325dc666af2a907e644c1775b55973bb5404.html",
+    "sha256": "fb2181987b9b34f5b194b451d3cdd4ea089ea9747ccac2a30ef47bd507be4fba",
+    "paragraphHash": "412aa07e68d6be3d307bb66849a0c31d38b6ba8e35e9a2f9d680180361b3cac0",
+    "tags": [
+      "collective action",
+      "recognition"
+    ]
+  }
+]

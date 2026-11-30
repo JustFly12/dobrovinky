@@ -20,9 +20,8 @@ On 2026-11-30 at 00:41 Prague the existing server at http://127.0.0.1:3000/ retu
 
 ## What can proceed next
 
-- T-103 still needs seven consecutive days of measured coverage. At 00:41 Prague the recorded sampler identities matched supervisor 18377 (parent PID 1) and child 18378, both in process group 18377. The report covered 39 run files through 00:38, 616 candidate and 117 benchmark items, with 12 gaps over 30 minutes. A detached process or the calendar deadline alone cannot demonstrate continuity.
-- Retain the original stop 2026-12-05T15:33:08.797Z, run files, partial cycles and conditional/backoff state. Before any control operation, read .local/sampling/watch-process.json and check both process identities and any replacement. Keep one collector. [Sampling runbook](docs/sampling/README.md)
-- T-401 depends on completed T-103. T-402/T-403 and the end-to-end task follow their ledger prerequisites. Real joke quality approval, live model evaluation, hosted read grants and freshness, provider quotas and deployment remain open.
+- The owner closed T-103 on November 30. The hub verified and stopped the original collector at 08:54 Prague. Its 53 saved runs and the separately dated Reddit retrospective remain available. Leave the collector stopped. [Sampling record](docs/sampling/README.md)
+- T-401 can proceed. The local editorial queue contains 50 real examples for the owner's judgments. T-402/T-403 and the end-to-end task follow their ledger prerequisites. The separate Chuck Norris candidates and Czech draft are documented in [source research](docs/research/chuck-norris.md).
 - G0 and G2 passed. G3 live API credentials/spending and G4 provisioning/deployment await explicit owner approval. The runtime API cap is $10/month. Do not push or change the unrelated bot.
 - Mobile widths are 360/375/390/412/430. Desktop work needs explicit permission. Keep anonymous access, robots exclusion, visible article previews and omission of empty ad/joke reservations. Header and whole-site language backlog remains deferred.
 - Continue with named native profiles, fresh contexts and independent review. At most two workers, one when both ready tasks require Sol. Preserve the two-correction cap, exclusive explicit-path staging and per-task commits. The hub owns the ledger and workspace knowledge maintenance.

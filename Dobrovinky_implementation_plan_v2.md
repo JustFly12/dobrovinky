@@ -791,3 +791,11 @@ The owner approved a fresh hub chat at the next independently accepted task chec
 ### Reddit discovery clarification — 2026-11-30
 
 Under O6, browser viewing of r/UpliftingNews and following its outbound publisher links is an accepted research route, including retrospective discovery by post date. Keep discovery provenance and the original article date and publisher. The historical RSS access finding remains specific to RSS. The current decision covers browser research; unattended production acquisition remains unverified. [Decision D-012](DECISIONS.md) · [Browser evidence](docs/research/sources.md#browser-discovery-verified-2026-11-30)
+
+### Owner amendments · 2026-11-30
+
+D-013 closes T-103 at the owner's request. The retrospective supplies enough candidate volume to begin editorial calibration. Keep the interrupted time series as observed. The previous seven-day sampling and restart instructions are historical. T-505 deployment soak is a separate future task.
+
+D-014 adds a local story-rating page to T-401. The owner can read a story, rate its fit from 0 to 5, explain the choice and revise it. Carry those examples and learned associations into T-402. The editorial verdict, exclusion checks and original interest scale retain their separate meanings. A completed calibration set and its evaluation still need genuine judgments.
+
+D-015 extends T-405 sourcing to existing Chuck Norris material, including a foreign original with a faithful Czech translation. Record source identity, original wording, translation and fit separately. Feed eligible foreign items to the translation stage alongside other content once connected. Prioritize the story review tool. The collected joke examples remain in the local review queue.

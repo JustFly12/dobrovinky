@@ -1,0 +1,51 @@
+[
+  {
+    "postId": "1y7cj9c", "publisher": "American Red Cross", "publishedAt": "2026-11-24",
+    "url": "https://www.redcross.org/about-us/news-and-events/news/2026/teen-saves-father-with-cpr-before-thanksgiving.html",
+    "title": "A lesson from health class helps a teenager save his dad",
+    "body": ["When Michael Stepp went into cardiac arrest at home, his son Jeremiah recognized what was happening. His mother called for help. Jeremiah, who had learned CPR at school a few weeks earlier, stayed with his father and performed CPR until first responders arrived. Michael recovered.", "The family later watched Jeremiah receive a Red Cross award. About 200 students received CPR training at the event where their classmate was honored."],
+    "tags": ["personal action", "observed benefit", "family", "health", "crisis and recovery"]
+  },
+  {
+    "postId": "1y7j7uv", "publisher": "MIT News", "publishedAt": "2025-12-03",
+    "url": "https://news.mit.edu/2025/noninvasive-imaging-could-replace-finger-pricks-diabetes-1203",
+    "title": "An early test measures blood sugar through the skin",
+    "body": ["An MIT team tested a device that shines light onto the skin of an arm to estimate blood glucose. One healthy volunteer tried it over four hours, alongside two commercial monitors. The readings tracked each other even as the volunteer’s blood sugar changed after glucose drinks.", "The device used in that experiment was too large to wear. At the time of publication the team was testing a smaller version. The report describes an early result in one person, with everyday use for people with diabetes still an open question."],
+    "tags": ["early research", "health", "technology"]
+  },
+  {
+    "postId": "1y7upgi", "publisher": "Mongabay", "publishedAt": "2026-11-18",
+    "url": "https://news.mongabay.com/short-article/2026/11/bhutan-wins-1-3m-earthshot-prize-for-maintaining-70-forest-cover/",
+    "title": "Bhutan’s forests earn a prize for restoration",
+    "body": ["Bhutan’s constitution requires forests to cover at least 60 percent of the country. Nearly 70 percent of the land remains forested, including mountain areas that protect the headwaters of rivers.", "The Earthshot Prize recognized that work with £1 million for further restoration. The award gives the country resources to extend an effort whose results can already be seen on the ground."],
+    "tags": ["nature", "collective action", "observed benefit", "public policy"]
+  },
+  {
+    "postId": "1y8rkp9", "publisher": "The Guardian", "publishedAt": "2026-11-23",
+    "url": "https://www.theguardian.com/artanddesign/2026/nov/23/theaster-gates-pickard-china-art",
+    "title": "A future for Pickard China",
+    "body": ["Theaster Gates took over an Illinois porcelain factory to preserve a craft its twelve employees still practise."],
+    "tags": ["personal action", "arts and heritage", "work and livelihoods"]
+  },
+  {
+    "postId": "1y82ltn", "publisher": "KPBS", "publishedAt": "2026-11-20",
+    "url": "https://www.kpbs.org/news/arts-culture/2026/11/20/sd-county-supervisors-approve-funding-for-parton-library-program",
+    "title": "San Diego County helps bring books to children’s doors",
+    "body": ["San Diego County supervisors approved $200,000 over three years for Dolly Parton’s Imagination Library. Enrolled families can receive a book in the mail each month until their child turns five. The program includes English and Spanish options and is open across income levels.", "The county library and the Dr. Seuss Foundation are working together to bring in state matching funds. The vote commits money to the program. How many more families will receive books is a separate question."],
+    "tags": ["collective action", "public policy", "family", "education", "access to services"]
+  },
+  {
+    "postId": "1y8dcmy", "publisher": "LAist",
+    "url": "https://laist.com/news/climate-environment/pilot-program-free-electricity-during-the-day",
+    "title": "Can cheaper daytime power put California’s surplus sunshine to use?",
+    "body": ["A Southern California electricity provider is trying an unusual price for the solar power it generates during the day: zero. The 4,000 customers in its pilot still pay delivery charges. The idea is to give households a reason to shift tasks such as charging a car or running a dishwasher into the hours when solar energy is abundant.", "Researchers plan to follow consumption for two years to find out whether the offer changes habits. The program is underway. Its effect on the evening grid is still to be measured."],
+    "tags": ["early research", "environment", "everyday life", "technology"]
+  },
+  {
+    "postId": "1y7vdq1", "publisher": "Grist", "publishedAt": "2026-11-23",
+    "url": "https://grist.org/energy/the-world-doesnt-need-solar-or-wind-it-needs-solar-and-wind/",
+    "title": "What wind power can add to a solar grid",
+    "body": ["Grist reports on an analysis by the energy think tank Ember. Solar generation rises during daylight and falls after sunset. Wind production follows a different pattern. A grid using both can draw on each source at different times.", "The analysis asks how much a more diverse supply might reduce the cost of clean electricity. Its subject is the design of a power system, including the mix of power sources and their costs."],
+    "tags": ["research finding", "environment", "technology"]
+  }
+]

@@ -5,3 +5,7 @@ On 2026-11-28 we selected Vercel Hobby for the mobile reader, hosted Turso **lib
 ## Consequences
 
 The worker owns every editorial write, publishes read-only projections in the same database transaction as the article, and keeps working credentials outside the website. The additional object-delivery handler makes a purchased domain unnecessary and bounds the R2 origin reads that strangers could generate. The design requires independent account checks and restore evidence before deployment. [Publication contract](../architecture/schema.md) · [Delivery and recovery](../architecture/contracts.md)
+
+## Local story review
+
+On 2026-11-30 the owner requested a small rating interface. A separate HTTP process binds to the workstation loopback address and stores owner ratings in a private SQLite file under the ignored local editorial directory. Publisher text, ratings and notes stay outside the visitor database. This lets the owner review on the workstation while the public mobile reader keeps its read-only contract. The local profile and scoring interface carry owner evidence into future screening.

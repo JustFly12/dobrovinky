@@ -1,5 +1,8 @@
 # Feed sampling (T-103)
 
+**Closed by the owner on 2026-11-30 at 08:54 Europe/Prague.** The hub identified the detached supervisor and child, stopped the collector and confirmed that both exited. Leave it stopped. The final report counts 53 saved runs, 624 distinct candidate items, 118 distinct benchmark items and 12 gaps over 30 minutes. The last saved run started at 04:17 Prague. Preserve the run files, partial cycle, state and original process metadata. The independent Reddit lookback found 113 visible posts linking to 111 distinct URL strings over November 23–29. These observations satisfy the owner's decision to proceed with T-401. Watch and restart instructions below document the previous experiment.
+
+
 This foreground research harness reads the candidate URLs in `docs/research/sources.json` and the separate benchmark catalog in `docs/research/benchmark-sources.json`. Novinky is a volume benchmark only, not an article source. It stores feed metadata only; it does not fetch article pages or publish content. Python 3 is an additional runtime dependency for its standard-library XML parser (locally verified with Python 3.9.6 on 2026-11-28); Node provides scheduling, HTTP and reporting. No Python packages or credentials are required. Run from the repository root:
 
 ```sh
@@ -14,7 +17,7 @@ The actual user agent is `DobrovinkySampler`. For each request, the poller fetch
 
 The top-level JSON report counts candidate unique source/item IDs by source publication date in Europe/Prague, including an `unknown` bucket for missing or malformed dates; entries without a title and HTTP(S) link are excluded; counts are observed feed entries, not complete daily production or editorially suitable items. Image percentage means an image URL appeared in metadata, not that it is usable. Language comes from the candidate source list, not language detection. Cross-source duplicates count identical link strings present in more than one source; alternate URLs and similar stories are missed. `sourceStatuses` includes failures and backoff, `runTimestamps` are observation times, distinct from publication days; these and `gapsOver30Minutes` show collection continuity, and `elapsedHours` is actual first-to-last run time. A run timestamp alone does not establish that all source polls succeeded. Benchmark statuses, observed counts and publication-day counts appear separately under `benchmark` and are excluded from candidate totals, languages, images and duplicate counts. Legacy results without a role are candidates. One snapshot cannot demonstrate a day or seven consecutive days. Review runs, gaps and source statuses before interpreting results or claiming coverage.
 
-## Current local measurement run
+## Archived measurement history
 
 Started 2026-11-28 at 14:46:53 Europe/Prague by the hub, with automatic stop on 2026-12-05 at 14:46:53. A temporary Node supervisor runs the documented foreground watch through executor session 89524; this is not an installed system service. Process metadata is in ignored `.local/sampling/watch-process.json`; stdout/stderr append to `.local/sampling/watch.log`. At launch supervisor PID was 2909 and worker PID 2910. Verify the metadata and live process identity before sending signals, since PIDs may be reused. Stop the supervisor with SIGTERM to terminate its child, or stop executor session 89524. Do not start a second collector against the same dataset. Restart manually with the documented watch command after verifying the old process is gone; initial state throttles prevent immediate duplicate polling.
 
