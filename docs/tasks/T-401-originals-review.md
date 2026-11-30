@@ -37,3 +37,29 @@ It does not establish a stable snapshot for later ratings.
 - All 213 unit tests, typecheck, targeted lint, four repository security tests
   and `git diff --check` passed. Tests used disposable databases and mocked
   publisher navigation.
+
+## Correction verified
+
+On November 30, 2026, the independent re-review accepted `b20d543` and
+`676cebf` for the five available originals. The rebuild changes only Grist
+from the initial expansion. The fixed record matches the official download's
+headline, 13 ordered paragraphs and all eight link labels and destinations.
+It preserves the opening attribution and two closing notices. The ten reporting
+paragraphs match the captured publisher page through the ending. The four
+manifest digests match. The publisher HTML package and text records remain
+ignored local files.
+
+An independent Chromium check blocked all external requests, seeded ratings on
+the five earlier briefs in a disposable database and switched to the corrected
+corpus. The five originals showed the exact text, credits and links above six
+initially unselected score controls. Grist fit all five mobile widths, and a
+rating saved its fixed snapshot, still visible after removing the corpus.
+The feed made zero external requests and retained the restrictive CSP. The
+retired live record is rejected in the feed. Its historical ratings remain
+read-only and excluded from effective taste labels, as verified by the
+disposable legacy-rating test.
+
+Fresh validation passed all 213 unit tests, typecheck, targeted lint, four
+repository security tests, `git diff --check` and the corrected 50-story
+Chromium suite at 360, 375, 390, 412 and 430 CSS px. American Red Cross and
+The Guardian still show their labelled briefs pending source text.
