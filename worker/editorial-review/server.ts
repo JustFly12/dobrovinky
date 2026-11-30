@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { errorPage, profilePage, ratedList, ratedStory, ratingSummary, reviewQueue, reviewRatingUrl, reviewUrl } from "./pages";
 import { buildProfile, scoreStory } from "./profile";
 import { maxReasonLength, openRatings, type Rating } from "./ratings";
-import { hostedArticleOrigin, loadStories, storyKey } from "./story";
+import { loadStories, storyKey } from "./story";
 
 const address = "127.0.0.1";
 const maxFormBytes = 16_384;
@@ -75,10 +75,6 @@ async function form(request: IncomingMessage) {
 
 function respond(response: ServerResponse, status: number, body: string, type = "text/html; charset=utf-8") {
   response.writeHead(status, { "Content-Type": type }).end(body);
-}
-
-function allowHostedArticle(response: ServerResponse) {
-  response.setHeader("Content-Security-Policy", `${headers["Content-Security-Policy"]}; frame-src ${hostedArticleOrigin}`);
 }
 
 function redirect(response: ServerResponse, status: 302 | 303, location: string) {
@@ -153,6 +149,9 @@ export async function startReview({ dbPath, corpusPath, port = 3219 }: {
       if (!story || story.id !== values.id || story.contentHash !== values.hash) {
         throw new RequestError(409, "This story has changed. Reopen the review to see the current text.", story && reviewUrl(story));
       }
+      if (!fromReview && prior?.story.hostedArticle) {
+        throw new RequestError(409, "This historical rating is read-only.", `/rated?revision=${prior.revision}#rating`);
+      }
       const saved = ratings.save({ story, ...values });
       if (!saved) {
         const current = ratings.latest(story.id, story.contentHash);
@@ -187,7 +186,6 @@ export async function startReview({ dbPath, corpusPath, port = 3219 }: {
       if (!requested) throw new RequestError(404, "That story rating could not be found.", "/rated");
       const latest = ratings.latest(requested.story.id, requested.story.contentHash) ?? requested;
       const saved = revisionId(query.get("saved")) === requested.revision;
-      if (requested.story.hostedArticle) allowHostedArticle(response);
       return respond(response, 200, ratedStory(requested, latest, csrf, saved));
     }
     if (pathname === "/profile") {
@@ -206,7 +204,6 @@ export async function startReview({ dbPath, corpusPath, port = 3219 }: {
       }
       const items = stories.map(story => ({ story, rating: ratings.latest(story.id, story.contentHash) }));
       const saved = revision(query.get("saved"));
-      if (stories.some(story => story.hostedArticle)) allowHostedArticle(response);
       return respond(response, 200, reviewQueue({ items, saved, csrf }));
     }
     throw new RequestError(404, "That review page could not be found.");

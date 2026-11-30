@@ -13,10 +13,9 @@ and uses Node.js 22.23 or later.
   label identifies a brief in the feed or in a rated snapshot. **Read original**
   opens the publisher’s article. **Published** shows the publisher date,
   and **Shared** shows the discovery-post time.
-- Publisher credits and links appear with the relevant story. **Live publisher
-  article** marks a story loaded directly from its publisher in a sandboxed
-  frame. It can change after review. Use **Read original** if the frame is
-  unavailable.
+- Publisher credits and links appear with the relevant story. Historical
+  ratings made against a live publisher page remain read-only under **Ratings**,
+  alongside a link to the publisher.
 - Enter an optional reason beneath the story and tap a score from **0 Bad**
   to **5 Amazing**. Wait for **Saved** under the same story. Keep scrolling
   to rate more or leave a story unrated. With JavaScript available, saving
@@ -52,14 +51,9 @@ zero-based `paragraph` index, a `start` and exclusive `end` in UTF-16 code units
 of the trimmed paragraph, and an HTTP(S) `url`. Ranges may touch and must
 otherwise be disjoint.
 
-The approved Grist article can use `hostedArticle: { url, textSha256 }` and an
-empty `body` array. Use the approved canonical Grist URL as the story URL and
-the same URL with the verified `#content` fragment as the frame URL. Supply the
-publisher's introduction and byline. The snapshot records the hosted pointer
-and lowercase SHA-256 digest of the publisher text observed during verification.
-A later visit loads the current presentation directly from Grist, where the
-publisher can update or remove it. The review page retains the ordinary source
-link. The frame uses no script permissions and sends no referrer.
+Include the fixed article text in `body` so it is preserved in each rating
+snapshot. A historical hosted rating stays in the revision export with its
+original metadata and digest. Effective taste labels use fixed-text ratings.
 
 The separate ratings database defaults to `.local/editorial/ratings.sqlite`.
 Do not commit either file or its sidecars. For a file backup, stop all review

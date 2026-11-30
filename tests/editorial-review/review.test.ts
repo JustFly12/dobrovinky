@@ -232,40 +232,59 @@ const hostedStoryInput = {
   hostedArticle: { url: `${gristUrl}#content`, textSha256: "a".repeat(64) },
 };
 
-test("requires attribution, empty body and a safe canonical pointer for a hosted story", () => {
-  const hosted = parseStory(hostedStoryInput);
-  expect(hosted.hostedArticle).toEqual(hostedStoryInput.hostedArticle);
-  expect(parseStory(hosted)).toEqual(hosted);
-  expect(hosted.contentHash).not.toBe(parseStory({
-    ...hosted, hostedArticle: { ...hosted.hostedArticle, textSha256: "b".repeat(64) },
-  }).contentHash);
-  for (const fields of [
-    { hostedArticle: undefined }, { hostedArticle: null }, { byline: undefined }, { intro: undefined },
-    { kind: "brief" }, { body: ["Existing copy."] }, { url: "https://other.example/" },
-    { hostedArticle: { ...hostedStoryInput.hostedArticle, textSha256: "unverified" } },
-    ...["https://grist.org/other/", "http://grist.org/", `${gristUrl}?other=1`, `${gristUrl}#other`,
-      "https://bad.example/", "javascript:alert(1)", "https://grist.org.bad.example/",
-    ].map(url => ({ hostedArticle: { ...hostedStoryInput.hostedArticle, url } })),
-  ]) {
-    expect(() => parseStory({ ...hostedStoryInput, ...fields })).toThrow(/body|hostedArticle/u);
-  }
+test("requires fixed inline text for current review entries", () => {
+  expect(() => parseStory(hostedStoryInput)).toThrow(/hostedArticle/u);
+  expect(() => parseStory({ ...hostedStoryInput, body: ["Article text."] })).toThrow(/hostedArticle/u);
+  expect(() => parseStory({ ...hostedStoryInput, hostedArticle: undefined })).toThrow(/body/u);
 });
 
-test("renders only the approved hosted story as a scriptless lazy frame before its local rating", async () => {
-  await writeFile(corpusPath, JSON.stringify([hostedStoryInput, story("other")]));
+test("retains hosted ratings as read-only history and accepts a separate fixed-text rating", async () => {
+  const historical = { ...hostedStoryInput, contentHash: "b".repeat(64) };
+  openRatings(dbPath).close();
+  const db = new DatabaseSync(dbPath);
+  try {
+    db.prepare(`INSERT INTO rating_revisions (story_id, content_hash, score, reason, snapshot)
+      VALUES (?, ?, ?, ?, ?)`).run(
+      historical.id, historical.contentHash, 2, "Old hosted rating", JSON.stringify(historical),
+    );
+  } finally {
+    db.close();
+  }
+
+  const fixed = parseStory({ ...hostedStoryInput, hostedArticle: undefined, body: ["Fixed publisher text."] });
+  await writeFile(corpusPath, JSON.stringify([fixed]));
   server = await startReview({ dbPath, corpusPath, port: 0 });
-  const response = await fetch(server.origin);
-  const page = await response.text();
-  expect(response.headers.get("content-security-policy")).toMatch(/(?:^|; )frame-src https:\/\/grist\.org(?:;|$)/u);
-  expect(page.match(/<iframe /gu)).toHaveLength(1);
-  expect(page).toContain(`src="${gristUrl}#content"`);
-  expect(page).toContain('title="Publisher article: An origami garden" loading="lazy" sandbox="" referrerpolicy="no-referrer"');
-  expect(page).toMatch(/class="article-intro"[\s\S]*Live publisher article[\s\S]*<iframe[^>]+><\/iframe>[\s\S]*class="rating-panel"/u);
-  expect(page).toContain(`href="${gristUrl}" rel="noreferrer" target="_blank">Read original`);
-  await writeFile(corpusPath, JSON.stringify([story("other")]));
-  const ordinary = await fetch(server.origin);
-  expect(ordinary.headers.get("content-security-policy")).not.toContain("frame-src");
-  expect(await ordinary.text()).not.toContain("<iframe ");
+  const feed = await (await fetch(server.origin)).text();
+  expect(feed).toMatch(/0 of 1 reviewed/u);
+  expect(feed).toContain("Fixed publisher text.");
+  expect(feed).not.toContain("Old hosted rating");
+  const historyResponse = await fetch(`${server.origin}/rated?revision=1`);
+  expect(historyResponse.headers.get("content-security-policy")).not.toContain("frame-src");
+  const history = await historyResponse.text();
+  expect(history).toContain("This rating refers to a live publisher page that may have changed since review.");
+  expect(history).toContain(`href="${gristUrl}" rel="noreferrer" target="_blank">Read original`);
+  expect(history).toContain("Old hosted rating");
+  expect(history).not.toMatch(/<iframe|data-rating-form|>Current rating<\/a>/u);
+
+  const getProfile = async () => (await fetch(`${server!.origin}/profile.json`)).json();
+  const historicalRevision = { score: 2, reason: "Old hosted rating", story: historical };
+  expect(await getProfile()).toMatchObject({ labelCount: 0, revisions: [historicalRevision] });
+
+  const csrf = feed.match(/name="csrf" value="([^"]+)"/u)?.[1];
+  expect(csrf).toBeTruthy();
+  const submit = (from: string, hash: string, previous: string) => fetch(`${server!.origin}/rate?from=${from}`, {
+    method: "POST", headers: { Origin: server!.origin },
+    body: new URLSearchParams({ csrf: csrf!, id: fixed.id, hash, previous, score: "5", reason: "" }),
+    redirect: "manual",
+  });
+  const blocked = await submit("rated", historical.contentHash, "1");
+  expect(blocked.status).toBe(409);
+  expect(await blocked.text()).toContain("This historical rating is read-only.");
+  expect((await submit("review", fixed.contentHash, "")).status).toBe(303);
+  expect(await getProfile()).toMatchObject({
+    labels: [{ score: 5, story: fixed }],
+    revisions: [historicalRevision, { score: 5, supersedes: null, story: fixed }],
+  });
 });
 
 test("shows the full article inline and keeps its rating independent of the replaced brief", async () => {

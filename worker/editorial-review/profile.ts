@@ -59,7 +59,7 @@ export function buildProfile(revisions: readonly Rating[]) {
   const histogram = [0, 0, 0, 0, 0, 0];
   const newestFirst = [...revisions].sort((a, b) => b.revision - a.revision);
   for (const rating of newestFirst) {
-    if (rating.actor !== "owner") continue;
+    if (rating.actor !== "owner" || rating.story.hostedArticle) continue;
     const source = sourceKey(rating.story.url);
     if (seenIds.has(rating.story.id)) continue;
     seenIds.add(rating.story.id);

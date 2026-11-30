@@ -10,7 +10,7 @@ export interface Rating {
   ratedAt: string;
   score: number;
   reason: string;
-  story: Story;
+  story: Story & { hostedArticle?: { url: string; textSha256: string } };
 }
 
 export const maxReasonLength = 1200;
@@ -28,7 +28,7 @@ interface RatingRow {
 function decode(row: RatingRow): Rating {
   return {
     revision: row.revision, supersedes: row.supersedes, actor: row.actor,
-    ratedAt: row.rated_at, score: row.score, reason: row.reason, story: JSON.parse(row.snapshot) as Story,
+    ratedAt: row.rated_at, score: row.score, reason: row.reason, story: JSON.parse(row.snapshot) as Rating["story"],
   };
 }
 

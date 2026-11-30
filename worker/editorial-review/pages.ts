@@ -14,13 +14,6 @@ function articleLink(label: string, url: string) {
 }
 
 function articleBody(story: Story) {
-  if (story.hostedArticle) {
-    return `<div class="hosted-article">
-        <p>Live publisher article</p>
-        <iframe src="${html(story.hostedArticle.url)}"
-          title="Publisher article: ${html(story.title)}" loading="lazy" sandbox="" referrerpolicy="no-referrer"></iframe>
-      </div>`;
-  }
   const bodyLinks = Map.groupBy(story.bodyLinks ?? [], link => link.paragraph);
   return story.body.map((paragraph, index) => {
     let offset = 0;
@@ -124,7 +117,7 @@ export function reviewQueue({ items, saved, csrf }: {
     })).join("")}</div>`);
 }
 
-function article(story: Story, { view, csrf, rating, saved = false }: {
+function article(story: Rating["story"], { view, csrf, rating, saved = false }: {
   view: "review" | "rated"; csrf?: string; rating?: Rating; saved?: boolean;
 }) {
   const inFeed = view === "review";
@@ -171,7 +164,9 @@ function article(story: Story, { view, csrf, rating, saved = false }: {
       <div class="article-links">${links}<a href="#${ratingId}">${csrf ? (inFeed || !rating ? "Rate story" : "Edit rating") : "View rating"} <span aria-hidden="true">↓</span></a></div>
     </div>
     <div class="article-body" lang="${language}">
-      ${articleBody(story)}
+      ${story.hostedArticle
+        ? "<p>This rating refers to a live publisher page that may have changed since review.</p>"
+        : articleBody(story)}
       ${story.endCredit ? `<p class="article-credit end-credit">${articleLink(story.endCredit.label, story.endCredit.url)}</p>` : ""}
     </div>
     <section id="${ratingId}" class="rating-panel" aria-labelledby="${ratingId}-title">
@@ -216,7 +211,8 @@ export function ratedList(ratings: Rating[]) {
 }
 
 export function ratedStory(rating: Rating, latest: Rating, csrf: string, saved: boolean) {
-  const editable = rating.revision === latest.revision;
+  const isLatest = rating.revision === latest.revision;
+  const editable = isLatest && !rating.story.hostedArticle;
   return layout(rating.story.title, "rated", `<div class="story-return">
     <a href="/rated"><span aria-hidden="true">←</span> All ratings</a>
     <a href="/review">Back to review <span aria-hidden="true">→</span></a>
@@ -224,7 +220,7 @@ export function ratedStory(rating: Rating, latest: Rating, csrf: string, saved: 
   ${article(rating.story, { view: "rated", rating, csrf: editable ? csrf : undefined, saved })}
   <div class="story-return history-links">
     <a data-previous-rating ${rating.supersedes ? `href="/rated?revision=${rating.supersedes}#rating"` : "hidden"}>Previous rating</a>
-    ${editable ? "" : `<a href="/rated?revision=${latest.revision}#rating">Current rating</a>`}
+    ${isLatest ? "" : `<a href="/rated?revision=${latest.revision}#rating">Current rating</a>`}
   </div>`);
 }
 

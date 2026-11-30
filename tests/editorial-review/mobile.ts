@@ -5,8 +5,6 @@ import { chromium, devices, expect } from "@playwright/test";
 import { startReview } from "../../worker/editorial-review/server";
 import { loadStories } from "../../worker/editorial-review/story";
 
-const gristUrl = "https://grist.org/energy/the-world-doesnt-need-solar-or-wind-it-needs-solar-and-wind/";
-
 async function verifyMobile() {
   const directory = await mkdtemp(join(tmpdir(), "dobrovinky-editorial-mobile-"));
   const dbPath = join(directory, "ratings.sqlite");
@@ -191,30 +189,6 @@ async function verifyMobile() {
     await expect(page.getByRole("button", { name: "0 Bad" })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Current rating" })).toHaveCount(1);
 
-    await page.route("https://grist.org/**", route => route.fulfill({
-      contentType: "text/html",
-      body: '<!doctype html><main id="content">Publisher story</main><script>document.querySelector("main").textContent="Script executed"</script>',
-    }));
-    await writeFile(corpusPath, JSON.stringify([{
-      ...stories[1], url: gristUrl, body: [], bodyLinks: undefined,
-      hostedArticle: { url: `${gristUrl}#content`, textSha256: "a".repeat(64) },
-    }]));
-    await page.goto(`${review.origin}/review`);
-    const frame = page.locator("iframe");
-    for (const width of [360, 375, 390, 412, 430]) {
-      await page.setViewportSize({ width, height: 844 });
-      await frame.scrollIntoViewIfNeeded();
-      const bounds = await frame.boundingBox();
-      expect(bounds && bounds.x >= 0 && bounds.x + bounds.width <= width && bounds.height > 300).toBe(true);
-    }
-    await expect(frame.contentFrame().locator("main")).toHaveText("Publisher story");
-    await first.getByRole("button", { name: "4 Great" }).tap();
-    await expect(first.getByRole("status")).toHaveText("Saved 4 · Great");
-    await page.goto(`${review.origin}/rated`);
-    await page.getByText(stories[1].title, { exact: true }).first().tap();
-    await expect(page.locator("iframe").contentFrame().locator("main")).toHaveText("Publisher story");
-    await writeFile(corpusPath, JSON.stringify(stories.slice(1)));
-
     const verificationCorpus = process.env.DOBROVINKY_EDITORIAL_TEST_CORPUS;
     if (verificationCorpus) {
       const expected = await loadStories(verificationCorpus);
@@ -227,12 +201,7 @@ async function verifyMobile() {
         await expect(card.getByRole("heading", { level: 2 })).toHaveText(story.title);
         expect(await card.locator(".article-intro").allTextContents()).toEqual(story.intro ? [story.intro] : []);
         expect(await card.locator(".article-body > p:not(.article-credit)").allTextContents()).toEqual(story.body);
-        const frames = card.locator("iframe");
-        if (story.hostedArticle) {
-          await expect(frames).toHaveAttribute("src", story.hostedArticle.url);
-        } else {
-          await expect(frames).toHaveCount(0);
-        }
+        await expect(card.locator("iframe")).toHaveCount(0);
         expect(await card.locator(".tags li").allTextContents()).toEqual(story.tags.map(tag => tag.replaceAll("_", " ")));
       }
       console.log("Verified headlines, intros, body paragraphs and tags for all 50 corpus stories in the browser.");
