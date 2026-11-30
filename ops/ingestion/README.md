@@ -10,6 +10,19 @@ The ingestion, editorial and release jobs have independent durable claims. Repea
 
 When restoring an older backup, replay the publisher hostname from the withdrawal receipt along with its operator-assigned publisher ID. A legacy withdrawal containing only a custom ID needs its historical hostname if the publisher row is absent from the backup. Reconcile such entries before resuming the Reddit timer.
 
+## Run with direct publisher feeds
+
+From the checkout, initialize a separate local database and poll the five direct feeds once:
+
+```sh
+npm run db:init-direct-news -- --file .local/news/news.sqlite
+npm run worker -- ingestion-tick --file .local/news/news.sqlite
+```
+
+The initializer creates the reader's categories and enables Sciencemag.cz, MIT News, Upworthy, Reasons to be Cheerful and The Optimist Daily. Both Reddit routes start disabled. It creates a new database atomically and refuses an existing path. On later runs use the existing file directly. The ingestion command can collect and prefilter RSS entries without Reddit or model credentials. Each source’s poll result and screening queue are stored in SQLite.
+
+With the approved model project, current price card, private journal and media configuration described below, run `npm run worker -- news-tick --file .local/news/news.sqlite` each quarter-hour. Set a current measured quota window in that database before processing images. For a local reader pointed at this database, set `DOBROVINKY_LOCAL_MEDIA_DIR` to the worker’s media directory **including its bucket subdirectory** and set `DOBROVINKY_LOCAL_MEDIA_MANIFEST_ORIGIN` to its identical HTTPS media origin. Keep the writer credentials out of the reader. A Czech original stays in Czech. An accepted foreign story is shown with its full Czech translation and original. [Direct source verification](../../docs/tasks/T-302-direct-live-sample.md)
+
 ## Offline validation
 
 From the repository root, with Docker Compose 2.30 or later and installed development dependencies:
@@ -18,7 +31,7 @@ From the repository root, with Docker Compose 2.30 or later and installed develo
 DOBROVINKY_INGESTION_ENV_FILE="$PWD/ops/ingestion/writer-config.example" \
   docker compose --env-file /dev/null -f ops/ingestion/compose.yaml config --quiet
 npm test -- tests/worker.test.ts tests/ingestion tests/db tests/editorial
-DOBROVINKY_NEWS_HTTP_TEST=1 npm test -- tests/editorial/news-e2e.test.ts
+DOBROVINKY_NEWS_HTTP_TEST=1 npm test -- tests/editorial/news-e2e.test.ts tests/editorial/direct-news-e2e.test.ts
 ```
 
 The Compose check parses the deployment template with blank writer fields. The CLI test intercepts the hosted HTTP transport and the cycle tests use recorded and synthetic fixture responses. Local `ingestion-tick --file FILE`, `ingestion-tick` with `DOBROVINKY_LOCAL_DB`, and `ingestion-seed --file FILE` remain available. Hosted mode rejects `--file` and the seed command.
