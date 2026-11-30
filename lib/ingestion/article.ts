@@ -41,6 +41,20 @@ function discoveredFurniture(element: Element) {
       /(?:^|[-_])(?:ad|ads|advertisement)(?:$|[-_])/.test(value));
 }
 
+const continuationNotice = /(?:unlock|(?:create|register for) (?:a |an )?(?:free )?account to (?:access|read|unlock)) (?:the |this )?(?:full|rest of (?:this|the)) (?:story|article|report)|(?:continue(?: reading)? (?:on |to )?(?:the )?(?:next page|page \d+)|read (?:the )?(?:rest|remainder) (?:of (?:this|the) (?:story|article))?\s*(?:on|at))/i;
+
+function genericAccessNotice(html: Element) {
+  // Notices can be outside the body marker, including in an aside or a button.
+  const text = plainText(html, node => visuallyHidden(node) ||
+    (hidden(node) && !["aside", "nav", "form", "button"].includes(node.name)));
+  return teaser.test(text) || continuationNotice.test(text);
+}
+
+function pageIdentity(value: unknown): string | undefined {
+  if (typeof value === "string") return value;
+  if (value && typeof value === "object" && "@id" in value && typeof value["@id"] === "string") return value["@id"];
+}
+
 function rootMatches(element: Element, id: string): boolean {
   switch (id) {
     case "sciencemag-cz": return hasClass(element, "entry") && within(element, e => e.attribs.id === "the-post");
@@ -328,6 +342,15 @@ export function extractArticle(
   if (discovered && (!headline || headlines.length !== 1 || (!canonical && !meta("og:url")) ||
       (meta("og:url") && normalizeArticleUrl(meta("og:url")!, route, url)?.href !== actual.href))) return hold("article-metadata");
 
+  if (discovered) {
+    const ogType = clean(meta("og:type"))?.toLowerCase();
+    if (ogType && !["article", "website", "newsarticle"].includes(ogType)) return hold("article-variant");
+    const identities = articleSchemas.flatMap(schema => [schema.url, schema.mainEntityOfPage, schema["@id"]]);
+    if (identities.map(pageIdentity).some(identity => identity && normalizeArticleUrl(identity, route, url)?.href !== actual.href)) {
+      return hold("article-canonical");
+    }
+    if (genericAccessNotice(html)) return hold("partial-extraction");
+  }
   const body = contentOf(roots, discovered ? discoveredFurniture : excluded);
   if (body.incomplete) return hold("partial-extraction");
   const paragraphs = id === "the-optimist-daily"

@@ -26,6 +26,10 @@ describe("articles from newly discovered publishers", () => {
   });
 
   it.each([
+    article(`<div itemprop="articleBody">${markup}</div>`, '<meta property="og:type" content="video.other">'),
+    article(`<div itemprop="articleBody">${markup}</div>`, schema({ mainEntityOfPage: { "@id": "/a-different-story" } })),
+    article(`<article><div itemprop="articleBody">${markup}</div><aside>Unlock the full story with a free account</aside></article>`),
+    article(`<article><div itemprop="articleBody">${markup}<a href="?page=2">Continue reading on page 2</a></div></article>`),
     article("", schema({ articleBody: paragraphs.join(" ") })),
     article(`<article itemprop="articleBody">${markup}</article>`, schema({ wordCount: "500" })),
     article(`<article>${markup}</article>`, schema({ articleBody: paragraphs.join(" ") + " The rest of the report follows here." })),
