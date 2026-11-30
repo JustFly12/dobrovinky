@@ -17,7 +17,7 @@ import { createNewsWorker } from "../../worker/editorial/cycle";
 import { createEditorialModel } from "../../worker/editorial/model";
 import { copyForMobileTest, nextProcess, processExit, startMobileTestServer } from "../../scripts/test/mobile-server";
 
-it("runs Reddit discovery through review, publisher extraction, Czech translation and the public reader", { timeout: 180_000 }, async () => {
+it.each([false, true])("runs Reddit to public reader with translation budget pause: %s", { timeout: 180_000 }, async pauseTranslation => {
   const dir = mkdtempSync(join(tmpdir(), "dobrovinky-news-e2e-"));
   const initial = Date.parse("2026-11-29T09:00:00Z");
   let now = initial;
@@ -27,6 +27,15 @@ it("runs Reddit discovery through review, publisher extraction, Czech translatio
   await migrator.migrate(); migrator.close();
   const writer = createWriter(target, { clock: clock.now, mediaDeliveryOrigin: "https://delivery.example.org" });
   const reader = createReader(target, { clock: clock.now, cursorKey: Buffer.alloc(32, 1) });
+  let budgetPaused = false;
+  const reserveEditorialUsage = writer.reserveEditorialUsage;
+  writer.reserveEditorialUsage = async (...args) => {
+    if (pauseTranslation && !budgetPaused && args[1].purpose === "translation") {
+      budgetPaused = true;
+      throw new Error("Current cost budget cannot authorize this attempt");
+    }
+    return reserveEditorialUsage(...args);
+  };
   try {
     await seedSources(writer);
     const mit = pilots.find(p => p.publisher.id === "mit-news")!;
@@ -35,7 +44,7 @@ it("runs Reddit discovery through review, publisher extraction, Czech translatio
     await writer.putSource({ id: "reddit-r-upliftingnews-oauth", adapterKey: "reddit-oauth", adapterVersion: "reddit-oauth/1", kind: "link", url: listing, language: "en", attribution: "r/UpliftingNews", revision: 2, enabled: true, categories: ["UpliftingNews"], hostPaths: ["https://oauth.reddit.com/r/UpliftingNews/new", "https://news.mit.edu/"] });
     const fence = (await writer.claim({ job: "setup", owner: "fixture", dueAt: now, ttlMs: 180_000 }))!;
     await writer.putCategory(fence, { id: "veda", slug: "veda", label: "Věda", active: true });
-    await writer.observeQuota(fence, { period: "fixture-month", startsAt: initial, endsAt: initial + 31 * 86400_000, measuredAt: initial, validUntil: initial + 3600_000, allocatedBytes: 2_000_000, measuredPhysicalBytes: 0, historicalPeakBytes: 0, classALimit: 100, classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0, recoveryA: 2, recoveryB: 2 });
+    await writer.observeQuota(fence, { period: "fixture-month", startsAt: initial, endsAt: initial + 31 * 86400_000, measuredAt: initial, validUntil: initial + 7200_000, allocatedBytes: 2_000_000, measuredPhysicalBytes: 0, historicalPeakBytes: 0, classALimit: 100, classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0, recoveryA: 2, recoveryB: 2 });
     await writer.finishClaim(fence, "success", 0);
     const url = "https://news.mit.edu/2026/library-garden-telescope-1101";
     const imageUrl = "https://news.mit.edu/sites/default/files/telescope.png";
@@ -51,7 +60,12 @@ it("runs Reddit discovery through review, publisher extraction, Czech translatio
       else if (request.href === listing) body = Buffer.from(JSON.stringify({ kind: "Listing", data: { children: [{ kind: "t3", data: { name: "t3_fixture1", id: "fixture1", title: "A telescope for a library garden", subreddit: "UpliftingNews", permalink: "/r/UpliftingNews/comments/fixture1/library_telescope/", created_utc: initial / 1000 - 100, score: 42, url, is_self: false, is_video: false, over_18: false, stickied: false } }, { kind: "t3", data: { name: "t3_rejected", id: "rejected", title: "A community celebration", subreddit: "UpliftingNews", permalink: "/r/UpliftingNews/comments/rejected/incident/", created_utc: initial / 1000 - 200, score: 12, url: "https://news.mit.edu/2026/community-celebration-1102", is_self: false, is_video: false, over_18: false, stickied: false } }] } }));
       else if (request.pathname === "/robots.txt") { type = "text/plain"; body = Buffer.from("User-agent: *\nAllow: /\n"); }
       else if (request.href === url) { type = "text/html"; body = Buffer.from(html); }
-      else if (request.href === imageUrl) { type = "image/png"; body = png; }
+      else if (request.href === imageUrl) {
+        if (pauseTranslation && requests.filter(value => value === imageUrl).length > 1) {
+          return { status: 503, headers: { "content-type": "text/plain" }, body: (async function* () { yield Buffer.from("unavailable"); })() };
+        }
+        type = "image/png"; body = png;
+      }
       else throw new Error("Unexpected offline request: " + request.href);
       return { status: 200, headers: { "content-type": type }, body: (async function* () { yield body; })() };
     };
@@ -82,20 +96,39 @@ it("runs Reddit discovery through review, publisher extraction, Czech translatio
     } };
     const ingestion = createIngestion({ writer, clock, ...network, redditOAuth: { clientId: "fixture-id", clientSecret: "fixture-proof", username: "fixture-user" } });
     const worker = createNewsWorker({ writer, model, storage, clock, network, ingestion });
-    for (let slot = 0; slot < 6; slot++) { await worker.tick(); now += 900_000; }
+    let observedPause = false;
+    for (let slot = 0; slot < 6; slot++) {
+      const result = await worker.tick();
+      if (result.status === "ran" && result.paused) {
+        expect(pauseTranslation).toBe(true);
+        expect(budgetPaused).toBe(true);
+        expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
+        expect(schemas).toContain("editorial_image");
+        expect(schemas).not.toContain("article_translation_v1");
+        expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(0);
+        const pausedDb = new DatabaseSync(target.filename, { readOnly: true });
+        try {
+          expect(pausedDb.prepare("SELECT count(*) AS n FROM editorial_image_selection").get()?.n).toBe(1);
+          expect(pausedDb.prepare("SELECT count(*) AS n FROM llm_usage WHERE purpose='translation'").get()?.n).toBe(0);
+        } finally { pausedDb.close(); }
+        observedPause = true;
+      }
+      now += 900_000;
+    }
+    expect(observedPause).toBe(pauseTranslation);
     const cards = await reader.scanCards({ limit: 10 });
     expect(cards.cards).toHaveLength(1);
     const article = await reader.getArticle(cards.cards[0].slug);
     expect(article).toMatchObject({ original: { paragraphs }, czech: { paragraphs: translated } });
     expect(JSON.stringify(article)).toContain(url);
-    expect(requests).toContain(imageUrl);
+    expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
     expect(requests).not.toContain("https://news.mit.edu/2026/community-celebration-1102");
     expect(JSON.stringify(cards.cards)).not.toContain("community celebration");
     expect(schemas).toEqual(expect.arrayContaining(["editorial_summary_v1", "editorial_full_v1", "editorial_image", "article_translation_v1", "article_fidelity_v1"]));
     expect(await worker.tick()).toMatchObject({ status: "ran" });
     expect(await worker.tick()).toMatchObject({ status: "coalesced" });
     expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(1);
-    if (process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
+    if (!pauseTranslation && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
       const workspace = await copyForMobileTest();
       try {
         expect(await processExit(nextProcess(workspace.app, ["build", "--webpack"]))).toBe(0);
