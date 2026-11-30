@@ -807,3 +807,5 @@ D-017 requests full originals for the seven Reddit-sourced calibration examples.
 D-018 confirms the server workflow for T-302 and T-402. The scheduled worker discovers new candidates and automatically retrieves full originals for supported publishers after summary screening. One-off calibration imports are optional. Verify the deployed timer, screening handoff and approved source routes together at G4.
 
 D-019 brings forward the integration of T-302, T-402, T-403 and a focused T-501 public-reader test. Demonstrate that a Reddit-discovered article can pass the actual worker and render on the news site with its original and Czech paragraphs. Prove rejected and incomplete stories stay unpublished. Preserve the separate G3 account check, source permissions and G4 deployment decision.
+
+D-020 (2026-11-30) expands T-302 beyond the five feed pilots. Discover new publisher domains automatically, screen each eligible link and test a previously unconfigured publisher through the normal mobile publication path. Track discovery coverage separately from complete extraction and publication.

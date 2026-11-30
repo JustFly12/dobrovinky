@@ -14,3 +14,5 @@ On 2026-11-30 the owner requested a small rating interface. A separate HTTP proc
 ## Scheduled editorial processing
 
 On 2026-11-30 the existing isolated worker gained a news cycle spanning acquisition, screening, translation and release. Schema 10 stores confirmed model output alongside its accounting receipt, and binds completed image selection to the current extraction and category. A restart can reuse either result after the same inputs are verified. The private attempt journal remains outside the container filesystem. The reader continues to use published projections. [Worker configuration](../../ops/ingestion/README.md)
+
+D-020 (2026-11-30) admits new publishers through identified Reddit submissions. Bind the anonymous publisher request to the submitted article and image requests to exact same-origin candidates. Reuse the gateway, publisher controls, extraction and release checks. Specialized pilot parsers continue to handle known templates. [Server runbook](../../ops/ingestion/README.md)
