@@ -1,6 +1,7 @@
 import type { PublisherInput, SourceInput } from "../db/types";
 import { httpsUrl, matchesPath, permitted } from "./network-policy";
 import type { FetchScope } from "./network-policy";
+import { redditListingPath, redditListingUrl } from "./reddit-policy";
 
 export interface Pilot {
   source: SourceInput;
@@ -50,10 +51,38 @@ export const unavailableReddit: SourceInput = {
   termsUrl: "https://redditinc.com/policies/data-api-terms", rank: 1, revision: 1,
 };
 
-export function sourcePilot(source: Pick<SourceInput, "id" | "adapterKey" | "adapterVersion" | "url" | "language">) {
+export const redditOAuthSource: SourceInput = {
+  id: "reddit-r-upliftingnews-oauth", kind: "link", adapterKey: "reddit-oauth", adapterVersion: "reddit-oauth/1",
+  url: redditListingUrl, language: "en", attribution: "r/UpliftingNews", categories: ["UpliftingNews"],
+  hostPaths: [redditListingPath, ...pilots.map(pilot => "https://" + pilot.publisher.domain + "/")],
+  termsUrl: "https://redditinc.com/policies/data-api-terms", rank: 1, revision: 1,
+};
+
+type SourceIdentity = Pick<SourceInput, "id" | "kind" | "adapterKey" | "adapterVersion" | "url" | "language">;
+
+export function isRedditOAuthSource(source: SourceIdentity) {
+  return source.id === redditOAuthSource.id && source.kind === redditOAuthSource.kind &&
+    source.adapterKey === redditOAuthSource.adapterKey && source.adapterVersion === redditOAuthSource.adapterVersion &&
+    source.url === redditOAuthSource.url && source.language === redditOAuthSource.language;
+}
+
+export function linkPublisher(value: string) {
+  let url: URL;
+  try { url = httpsUrl(value); } catch { return undefined; }
+  const pilot = pilots.find(candidate => candidate.publisher.domain === url.hostname);
+  const canonical = pilot && normalizeArticleUrl(url.href, pilot);
+  return pilot && canonical ? { pilot, canonical } : undefined;
+}
+
+export function sourcePilot(source: Omit<SourceIdentity, "kind">) {
   return pilots.find(pilot => pilot.source.id === source.id && pilot.source.adapterKey === source.adapterKey &&
     pilot.source.adapterVersion === source.adapterVersion && pilot.source.url === source.url &&
     pilot.source.language === source.language);
+}
+
+export function articlePilot(source: SourceIdentity, publisherId: string, canonicalUrl: string) {
+  const pilot = isRedditOAuthSource(source) ? linkPublisher(canonicalUrl)?.pilot : sourcePilot(source);
+  return pilot?.publisher.id === publisherId ? pilot : undefined;
 }
 
 export function articleRoute(url: URL, pilot: Pilot) {

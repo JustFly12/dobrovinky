@@ -7,12 +7,16 @@ import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { FetchError, httpsUrl, matchesPath, parseRobots, permitted, publicAddress } from "./network-policy";
 import type { IngestionOrigin } from "../db/types";
 import type { FetchScope } from "./network-policy";
+import { redditListingUrl, redditTokenUrl, validRedditCredentials } from "./reddit-policy";
+import type { RedditOAuthConfig } from "./reddit-policy";
 
 export type FetchKind = "feed" | "article" | "raster";
 export interface GatewayScope extends FetchScope { allows?: (url: URL) => boolean }
-type Kind = FetchKind | "robots";
+type Kind = FetchKind | "robots" | "reddit-token" | "reddit-listing";
 type Headers = Record<string, string | undefined>;
-export type Dispatch = (request: { url: URL; address: string; headers: Headers; signal: AbortSignal }) =>
+type RequestOptions = { authorization: string; userAgent: string; method?: "POST"; body?: string; contentType?: string };
+export type Dispatch = (request: { url: URL; address: string; headers: Headers; signal: AbortSignal;
+  method?: "POST"; body?: string }) =>
   Promise<{ status: number; headers: Headers; body: AsyncIterable<Uint8Array> }>;
 export interface FetchClock { now(): number; sleep(ms: number): Promise<void> }
 export interface OriginJournal {
@@ -25,12 +29,17 @@ export interface OriginJournal {
 export interface Conditional { etag?: string | null; lastModified?: string | null }
 export interface FetchResult { status: number; url: URL; headers: Headers; body: Buffer }
 
-const caps: Record<Kind, number> = { robots: 512_000, feed: 4_000_000, article: 4_000_000, raster: 12_000_000 };
+const caps: Record<Kind, number> = {
+  robots: 512_000, feed: 4_000_000, article: 4_000_000, raster: 12_000_000,
+  "reddit-token": 16_000, "reddit-listing": 4_000_000,
+};
 const types: Record<Kind, string[]> = {
   robots: ["text/plain"],
   feed: ["application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/xml", "text/xml"],
   article: ["text/html", "application/xhtml+xml"],
   raster: ["image/jpeg", "image/png", "image/webp"],
+  "reddit-token": ["application/json"],
+  "reddit-listing": ["application/json"],
 };
 export const pollIntervalMs = 900_000;
 const dayMs = 86_400_000;
@@ -56,10 +65,10 @@ async function resolveAll(hostname: string): Promise<string[]> {
   return answers.flat();
 }
 
-const dispatchHttps: Dispatch = ({ url, address, headers, signal }) => new Promise((resolve, reject) => {
+const dispatchHttps: Dispatch = ({ url, address, headers, signal, method, body }) => new Promise((resolve, reject) => {
   const family = isIP(address);
   const req = request(url, {
-    method: "GET", headers, signal, agent: false, rejectUnauthorized: true, servername: url.hostname,
+    method: method ?? "GET", headers, signal, agent: false, rejectUnauthorized: true, servername: url.hostname,
     family, lookup: (_hostname, _options, done) => done(null, address, family),
   }, response => {
     response.on("error", () => { /* The active body iterator observes the same failure. */ });
@@ -70,7 +79,7 @@ const dispatchHttps: Dispatch = ({ url, address, headers, signal }) => new Promi
     resolve({ status: response.statusCode ?? 0, headers: responseHeaders, body: response });
   });
   req.on("error", reject);
-  req.end();
+  req.end(body);
 });
 
 async function* cap(body: AsyncIterable<Uint8Array>, limit: number) {
@@ -156,7 +165,8 @@ export function createSafeFetch(options: {
     return state;
   };
 
-  async function once(url: URL, kind: Kind, delayMs: number, conditional?: Conditional, authorize?: () => Promise<void>): Promise<FetchResult> {
+  async function once(url: URL, kind: Kind, delayMs: number, conditional?: Conditional, authorize?: () => Promise<void>,
+    requestOptions?: RequestOptions): Promise<FetchResult> {
     const state = forOrigin(url.origin);
     return state.slot.run(async () => {
       const persisted = await journal?.read(url.origin);
@@ -179,7 +189,15 @@ export function createSafeFetch(options: {
           const addresses = await resolve(url.hostname).catch(() => { throw new FetchError("dns-unavailable"); });
           if (!addresses.length || addresses.some(address => !publicAddress(address))) throw new FetchError("dns-address");
           controller.signal.throwIfAborted();
-          const headers: Headers = { "user-agent": userAgent, accept: types[kind].join(", "), "accept-encoding": "gzip, br, deflate" };
+          const headers: Headers = { "user-agent": requestOptions?.userAgent ?? userAgent,
+            accept: types[kind].join(", "), "accept-encoding": "gzip, br, deflate" };
+          if (requestOptions) {
+            headers.authorization = requestOptions.authorization;
+            if (requestOptions.body && requestOptions.contentType) {
+              headers["content-type"] = requestOptions.contentType;
+              headers["content-length"] = String(Buffer.byteLength(requestOptions.body));
+            }
+          }
           if (conditional?.etag && /^([Ww]\/)?"[\x21\x23-\x7e]*"$/.test(conditional.etag) && conditional.etag.length <= 512) {
             headers["if-none-match"] = conditional.etag;
           }
@@ -191,7 +209,8 @@ export function createSafeFetch(options: {
           if (next !== undefined && next !== null) throw new FetchError("origin-delay", next);
           controller.signal.throwIfAborted();
           state.start = clock.now();
-          const response = await dispatch({ url, address: addresses[0], signal: controller.signal, headers });
+          const response = await dispatch({ url, address: addresses[0], signal: controller.signal, headers,
+            method: requestOptions?.method, body: requestOptions?.body });
           const { status, headers: incoming } = response;
           const normalized = Object.fromEntries(Object.entries(incoming).map(([name, value]) => [name.toLowerCase(), value]));
           let body = Buffer.alloc(0);
@@ -205,7 +224,10 @@ export function createSafeFetch(options: {
           if (status === 429 || status === 503 || (backoffHttpFailures && status >= 400 && !absentRobots)) {
             const failures = Math.max(state.failures, persisted?.failures ?? 0);
             state.failures = failures + 1;
-            state.retryAt = Math.max(clock.now() + backoffMs(failures), retryAfter(normalized["retry-after"], clock.now()));
+            const reset = kind === "reddit-listing" && /^\d+$/.test(normalized["x-ratelimit-reset"] ?? "")
+              ? normalized["x-ratelimit-reset"] : undefined;
+            state.retryAt = Math.max(clock.now() + backoffMs(failures), retryAfter(normalized["retry-after"], clock.now()),
+              retryAfter(reset, clock.now()));
             await journal?.finish(url.origin, state.retryAt);
             throw new FetchError("http-" + status, state.retryAt);
           }
@@ -275,7 +297,7 @@ export function createSafeFetch(options: {
     return state.loadingRobots;
   }
 
-  return async (input: string, kind: FetchKind, scope: GatewayScope, conditional?: Conditional,
+  const fetchPublic = async (input: string, kind: FetchKind, scope: GatewayScope, conditional?: Conditional,
     authorize?: () => Promise<void>): Promise<FetchResult> => {
     let url = httpsUrl(input);
     const initial = url.href;
@@ -295,6 +317,38 @@ export function createSafeFetch(options: {
     }
     throw new FetchError("redirect-limit");
   };
+
+  // These fixed, documented API routes require approved credentials. They do
+  // not reuse public crawl permissions or follow redirects with credentials.
+  async function redditRequest(kind: "reddit-token" | "reddit-listing", delayMs: number, request: RequestOptions,
+    conditional?: Conditional) {
+    const url = new URL(kind === "reddit-token" ? redditTokenUrl : redditListingUrl);
+    const result = await once(url, kind, Math.max(3000, delayMs), conditional, undefined, request);
+    if (result.status === 200 || (result.status === 304 && kind === "reddit-listing" &&
+        (conditional?.etag || conditional?.lastModified))) return result;
+    throw new FetchError(redirects.has(result.status) ? "reddit-api-redirect" : "http-" + result.status);
+  }
+
+  const redditUserAgent = (username: string) => "server:dobrovinky.cz:v1.0 (by /u/" + username + ")";
+  return Object.assign(fetchPublic, {
+    redditToken(credentials: RedditOAuthConfig, delayMs: number) {
+      if (!validRedditCredentials(credentials)) throw new FetchError("reddit-oauth-config");
+      return redditRequest("reddit-token", delayMs, {
+        authorization: "Basic " + Buffer.from(credentials.clientId + ":" + credentials.clientSecret).toString("base64"),
+        userAgent: redditUserAgent(credentials.username),
+        method: "POST",
+        body: "grant_type=client_credentials",
+        contentType: "application/x-www-form-urlencoded",
+      });
+    },
+    redditListing(token: string, credentials: RedditOAuthConfig, delayMs: number, conditional?: Conditional) {
+      if (!validRedditCredentials(credentials)) throw new FetchError("reddit-oauth-config");
+      if (!/^[\w.\-~+/=]{1,2048}$/.test(token)) throw new FetchError("reddit-oauth-token");
+      return redditRequest("reddit-listing", delayMs, {
+        authorization: "Bearer " + token, userAgent: redditUserAgent(credentials.username),
+      }, conditional);
+    },
+  });
 }
 
 export type SafeFetch = ReturnType<typeof createSafeFetch>;

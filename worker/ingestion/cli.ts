@@ -26,7 +26,10 @@ export async function runIngestionCli(args: string[]) {
       await seedSources(writer);
       console.log(JSON.stringify({ status: "seeded" }));
     } else {
-      console.log(JSON.stringify(await createIngestion({ writer }).tick()));
+      const { DOBROVINKY_REDDIT_CLIENT_ID: clientId, DOBROVINKY_REDDIT_CLIENT_SECRET: clientSecret,
+        DOBROVINKY_REDDIT_USERNAME: username } = process.env;
+      const redditOAuth = clientId && clientSecret && username ? { clientId, clientSecret, username } : undefined;
+      console.log(JSON.stringify(await createIngestion({ writer, redditOAuth }).tick()));
     }
   } finally { writer.close(); }
 }

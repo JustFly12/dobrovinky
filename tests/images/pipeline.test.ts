@@ -13,7 +13,7 @@ import { computeExtractionDigest, createWriter } from "../../lib/db/writer";
 import { createImageIndex } from "../../lib/images/candidates";
 import { imageDigest } from "../../lib/images/storage";
 import type { ImmutableStore } from "../../lib/images/storage";
-import { pilots } from "../../lib/ingestion/sources";
+import { pilots, redditOAuthSource } from "../../lib/ingestion/sources";
 import type { Dispatch } from "../../lib/ingestion/fetch";
 import { createImageWorker } from "../../worker/images/prepare";
 import type { ImageVerifier } from "../../worker/images/prepare";
@@ -39,7 +39,7 @@ const suitable: ImageVerifier = async request => ({
   alt: "Testovací krajina",
 });
 
-async function makeFixture() {
+async function makeFixture(discoveredOnReddit = false) {
   const dir = mkdtempSync(join(tmpdir(), "dobrovinky-images-"));
   cleanups.push(() => rmSync(dir, { recursive: true, force: true }));
   const filename = join(dir, "test.sqlite");
@@ -53,7 +53,8 @@ async function makeFixture() {
   cleanups.push(reader.close, writer.close);
 
   const pilot = pilots[0];
-  await writer.putSource({ ...pilot.source, enabled: true });
+  const discovery = discoveredOnReddit ? redditOAuthSource : pilot.source;
+  await writer.putSource({ ...discovery, enabled: true });
   await writer.putPublisher({ ...pilot.publisher, enabled: true });
   for (const id of ["commons", "stock"]) {
     const url = id === "commons" ? commons : stock;
@@ -71,7 +72,7 @@ async function makeFixture() {
   });
   async function item(id: string, options: { credited?: boolean } = {}, lease = fence) {
     const url = "https://sciencemag.cz/" + id + "/";
-    let state = await writer.upsertItem(lease, pilot.source.id, {
+    let state = await writer.upsertItem(lease, discovery.id, {
       id, publisherId: pilot.publisher.id, canonicalUrl: url,
       headline: "Nová komunitní zahrada", language: "cs", observedAt: clock.now(), contentDigest: imageDigest("item-" + id),
       cluster: { id: "cluster-" + id, fingerprint: imageDigest("cluster-" + id), headlineTokens: id },
@@ -87,7 +88,7 @@ async function makeFixture() {
     const bodyDigest = imageDigest("body-" + id);
     await writer.finishArticleFetch(lease, fetch.id, { kind: "received", bodyDigest });
     const extraction = {
-      id: id + "-original", fetchAttemptId: fetch.id, adapterVersion: pilot.source.adapterVersion, bodyDigest,
+      id: id + "-original", fetchAttemptId: fetch.id, adapterVersion: discovery.adapterVersion, bodyDigest,
       outcome: "clean" as const, sourceUrl: url, language: "cs", headline: "Nová komunitní zahrada",
       perex: "Sousedé otevřeli zahradu.", paragraphs: ["Příběh popisuje místo a lidi."], captions: [],
       figures: [{ url: lead, lead: true, ...(options.credited === false ? {} : { credit: "Foto vydavatele" }) }],
@@ -137,6 +138,30 @@ async function makeFixture() {
   });
   return { writer, reader, fence, item, worker, calls, memory, store, journalPath, filename, observe, clock, entries };
 }
+
+test("publishes a Reddit-discovered original with its publisher's verified credit independently of publisher RSS", async () => {
+  const f = await makeFixture(true);
+  await f.observe();
+  const item = await f.item("reddit-lead");
+  expect(await f.writer.getEnabledDiscoverySource(pilots[0].source.id)).toBeNull();
+  const result = await f.worker(suitable).prepareImages(f.fence, item, "garden");
+  expect(result).toMatchObject({ status: "verified", image: { origin: "publisher", credit: "Foto vydavatele" } });
+  if (result.status !== "verified") throw new Error(result.reason);
+  expect(f.calls).toEqual(["https://sciencemag.cz/robots.txt", lead]);
+  const prepared = await f.writer.prepareArticle(f.fence, {
+    id: "reddit-lead", slug: "reddit-lead", item, categoryId: "garden", imageId: result.imageId,
+    imageReviewId: result.imageReviewId, summaryReviewId: "reddit-lead-summary", fullReviewId: "reddit-lead-full",
+    policyVersion: "fixture", tags: [], originalId: "reddit-lead-v1",
+  });
+  const scheduled = await f.writer.schedule(f.fence, {
+    articleId: prepared.id, expectedRevision: prepared.revision, dueAt: f.clock.now(), policyVersion: "fixture",
+  });
+  await f.writer.publishReady(f.fence, { articleId: prepared.id, expectedRevision: scheduled.revision, policyVersion: "fixture" });
+  expect(await f.reader.getArticle("reddit-lead")).toMatchObject({
+    publisher: { name: "Sciencemag.cz", url: "https://sciencemag.cz/reddit-lead/" },
+    image: { credit: "Foto vydavatele", illustration: false },
+  });
+});
 
 test("selects and publishes an approved publisher lead with five immutable attributed renditions", { timeout: 15_000 }, async () => {
   const f = await makeFixture();

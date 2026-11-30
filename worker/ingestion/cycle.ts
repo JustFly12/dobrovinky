@@ -7,7 +7,10 @@ import { classifyFailure, pollSource, scopeFor, sha256 } from "../../lib/ingesti
 import { createSafeFetch, pollIntervalMs } from "../../lib/ingestion/fetch";
 import type { Dispatch, FetchClock } from "../../lib/ingestion/fetch";
 import { FetchError, permitted } from "../../lib/ingestion/network-policy";
-import { imageFetchScope, normalizeArticleUrl, pilots, sourcePilot, unavailableReddit } from "../../lib/ingestion/sources";
+import { createRedditPoller } from "../../lib/ingestion/reddit";
+import type { RedditOAuthConfig } from "../../lib/ingestion/reddit-policy";
+import { articlePilot, imageFetchScope, isRedditOAuthSource, normalizeArticleUrl, pilots, redditOAuthSource, sourcePilot,
+  unavailableReddit } from "../../lib/ingestion/sources";
 
 const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
 const leaseMs = 60_000;
@@ -20,6 +23,7 @@ export async function seedSources(writer: PublicationWriter) {
     await writer.putSource(source);
   }
   await writer.putSource(unavailableReddit);
+  await writer.putSource(redditOAuthSource);
 }
 
 export function createIngestion(options: {
@@ -29,8 +33,10 @@ export function createIngestion(options: {
   resolve?: (hostname: string) => Promise<string[]>;
   timeoutMs?: number;
   owner?: string;
+  redditOAuth?: RedditOAuthConfig;
 }) {
   const { writer, clock = clockDefault, owner = randomUUID(), dispatch, resolve, timeoutMs } = options;
+  const pollReddit = createRedditPoller(options.redditOAuth, clock.now);
 
   async function article(
     fence: Fence, item: Queued, source: Source, fetch: ReturnType<typeof createSafeFetch>,
@@ -38,9 +44,9 @@ export function createIngestion(options: {
     const commit = (result: StageCommitInput["result"]) => writer.commitStage(fence, {
       itemId: item.id, expectedStage: item.stage, expectedRevision: item.revision, inputDigest: item.inputDigest, result,
     });
-    const pilot = sourcePilot(source);
+    const pilot = articlePilot(source, item.publisherId, item.canonicalUrl);
     const url = pilot && normalizeArticleUrl(item.canonicalUrl, pilot);
-    if (!pilot || !url || item.publisherId !== pilot.publisher.id || item.language !== source.language) {
+    if (!pilot || !url || item.language !== pilot.publisher.language) {
       await commit({ kind: "hold", reason: "article-route" });
       return "held";
     }
@@ -155,7 +161,7 @@ export function createIngestion(options: {
         await writer.heartbeat(fence, leaseMs);
         const source = await writer.getEnabledDiscoverySource(item.sourceId);
         if (!source) return false;
-        const request = { sourceId: source.id, revision: source.revision, item, requestStarted: false };
+        const request = { sourceId: source.id, revision: source.revision, publisherId: item.publisherId, item, requestStarted: false };
         authority = request;
         try {
           const outcome = await article(fence, item, source, fetch);
@@ -188,7 +194,13 @@ export function createIngestion(options: {
           const check = { sourceId: source.id, expectedWatermark: source.poll.watermark, expectedSourceRevision: source.revision };
           try {
             const at = clock.now();
-            const result = await pollSource(source, fetch, await writer.findRecentClusters(at, 1000), at);
+            const reddit = isRedditOAuthSource(source);
+            if (reddit) {
+              const { retryAt } = await writer.getIngestionOrigin(new URL(source.url).origin);
+              if (retryAt > at) throw new FetchError("origin-backoff", retryAt);
+            }
+            const result = reddit ? await pollReddit(source, fetch, at)
+              : await pollSource(source, fetch, await writer.findRecentClusters(at, 1000), at);
             await writer.commitPoll(fence, { ...check, nextDueAt: dueSlot + source.periodMs, result });
             counts.polled++;
           } catch (error) {

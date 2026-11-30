@@ -100,7 +100,7 @@ export function assertCurrentItem(row: Row, expected: Pick<SourceItemState, "id"
 }
 
 export async function upsertItem(tx: Session, sourceId: string, input: SourceItemInput): Promise<SourceItemState> {
-  const source = await first(tx, "SELECT 1 FROM source WHERE id=? AND enabled=1 AND kind IN ('news','link')", [sourceId]);
+  const source = await first(tx, "SELECT kind FROM source WHERE id=? AND enabled=1 AND kind IN ('news','link')", [sourceId]);
   if (!source || !await first(tx, "SELECT 1 FROM publisher WHERE id=? AND enabled=1", [input.publisherId])) {
     throw new DbError("Discovery source or publisher is disabled");
   }
@@ -112,11 +112,21 @@ export async function upsertItem(tx: Session, sourceId: string, input: SourceIte
   const matches = await tx.query(`SELECT item_id AS id FROM item_alias WHERE source_id=? AND alias IN (${placeholders(aliases.length)})
     UNION SELECT id FROM source_item WHERE source_id=? AND (canonical_url=? OR external_id=?)`,
     [sourceId, ...aliases, sourceId, canonical, external]);
+  const discoveryPublishedAt = input.discoveryPublishedAt === undefined ? null
+    : integer(input.discoveryPublishedAt, "discovery publication time");
+  if (discoveryPublishedAt !== null &&
+      (source.kind !== "link" || discoveryPublishedAt > input.observedAt || !external || !input.discoveryUrl)) {
+    throw new DbError("Discovery publication time requires an observed link identity", 400);
+  }
+  if (matches.length > 1 && discoveryPublishedAt !== null) {
+    const original = await first(tx, "SELECT * FROM source_item WHERE source_id=? AND canonical_url=?", [sourceId, canonical]);
+    if (original) return mapItem(original);
+  }
   if (matches.length > 1) throw new DbError("Conflicting discovery aliases");
   const existing = matches[0] ? await itemRow(tx, str(matches[0], "id")) : undefined;
   const observedAt = integer(input.observedAt, "observed time");
   checkDigest(input.contentDigest);
-  const raw: Value[] = [input.discoveryUrl ? https(input.discoveryUrl, "discovery URL") : null,
+  const raw: Value[] = [input.discoveryUrl ? https(input.discoveryUrl, "discovery URL") : null, discoveryPublishedAt,
     input.score === undefined ? null : integer(input.score, "discovery score", -Number.MAX_SAFE_INTEGER),
     nonempty(input.headline, "discovery headline", 4096), input.description ?? null,
     input.leadUrl ? https(input.leadUrl, "lead URL") : null, input.language,
@@ -124,10 +134,14 @@ export async function upsertItem(tx: Session, sourceId: string, input: SourceIte
   let id: string;
   if (existing) {
     id = str(existing, "id");
+    // A link post that changes destinations does not gain a second article
+    // identity. A reshare of an existing destination preserves the first post.
+    if (discoveryPublishedAt !== null && existing.canonical_url !== canonical) return mapItem(existing);
     if (existing.publisher_id !== input.publisherId) throw new DbError("Discovery alias changed publisher");
     if (observedAt > num(existing, "observed_at") && existing.content_digest !== input.contentDigest &&
+        (discoveryPublishedAt === null || existing.external_id === external) &&
         !["blocked","ready","rejected"].includes(str(existing, "stage")) && !await first(tx, "SELECT 1 FROM article WHERE item_id=?", [id])) {
-      await tx.run(`UPDATE source_item SET discovery_url=?,score=?,headline=?,description=?,lead_url=?,language=?,
+      await tx.run(`UPDATE source_item SET discovery_url=?,discovery_published_at=?,score=?,headline=?,description=?,lead_url=?,language=?,
         published_at=?,observed_at=?,content_digest=?,stage_digest=?,stage='discovered',reason=NULL,next_eligible_at=NULL,
         revision=revision+1 WHERE id=?`, [...raw, id]);
     }
@@ -145,8 +159,8 @@ export async function upsertItem(tx: Session, sourceId: string, input: SourceIte
         VALUES (?,?,?,?,?,?)`, [clusterId, canonical, checkDigest(input.cluster.fingerprint), exact, input.cluster.headlineTokens, observedAt]);
     }
     await tx.run(`INSERT INTO source_item
-      (id,source_id,publisher_id,canonical_url,external_id,discovery_url,score,headline,description,lead_url,
-        language,published_at,observed_at,content_digest,stage_digest,cluster_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      (id,source_id,publisher_id,canonical_url,external_id,discovery_url,discovery_published_at,score,headline,description,lead_url,
+        language,published_at,observed_at,content_digest,stage_digest,cluster_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
       [id, sourceId, input.publisherId, canonical, external, ...raw, clusterId]);
   }
   for (const alias of aliases) {
@@ -187,7 +201,8 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
         const publisher = await first(tx, "SELECT enabled FROM publisher WHERE id=?", [item.publisherId]);
         if (publisher?.enabled === 0) continue;
         const current = await upsertItem(tx, input.sourceId, item);
-        if (current.stage === "discovered" && item.prefilter) {
+        if (current.stage === "discovered" && item.prefilter &&
+            (item.discoveryPublishedAt === undefined || current.inputDigest === item.contentDigest)) {
           await commitStage(tx, now, { itemId: current.id, expectedStage: current.stage, expectedRevision: current.revision,
             inputDigest: current.inputDigest, result: { kind: "prefilter", ...item.prefilter } });
         }
@@ -500,6 +515,8 @@ export async function listStageItems(tx: Session, stage: ItemStage, now: number,
     ...mapItem(row), sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), canonicalUrl: str(row, "canonical_url"),
     language: str(row, "language"), headline: str(row, "headline"), description: optionalStr(row, "description"),
     leadUrl: optionalStr(row, "lead_url"), publishedAt: optionalNum(row, "published_at"), reason: optionalStr(row, "reason"),
+    externalId: optionalStr(row, "external_id"), discoveryUrl: optionalStr(row, "discovery_url"),
+    discoveryPublishedAt: optionalNum(row, "discovery_published_at"), score: optionalNum(row, "score"),
   }));
 }
 

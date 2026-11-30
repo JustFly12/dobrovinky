@@ -56,8 +56,22 @@ function existingStory(item: FeedItem, canonicalUrl: string, language: string, c
   return close.length === 1 ? { id: close[0].id, ambiguous: false } : { ambiguous: true };
 }
 
-export function scopeFor(source: { hostPaths: string[]; minimumDelayMs: number; robotsException: DueSource["robotsException"] }) {
-  return { paths: source.hostPaths, minimumDelayMs: source.minimumDelayMs, robotsException: source.robotsException };
+export function scopeFor(source: { kind?: string; hostPaths: string[]; minimumDelayMs: number; robotsException: DueSource["robotsException"] }) {
+  return { paths: source.hostPaths, minimumDelayMs: source.minimumDelayMs,
+    robotsException: source.kind === "link" ? null : source.robotsException };
+}
+
+export function blockedArticlePath(url: URL) {
+  return /^\/(?:what-were-reading|podcast-transcript|podcast-episode)/i.test(url.pathname) ||
+    /\/podcast-(?:transcript|episode)/i.test(url.pathname);
+}
+
+export function linkPrefilter(title: string, pilot: Pilot, source: DueSource, canonical: URL): SourceItemInput["prefilter"] {
+  if (!source.categories.includes("UpliftingNews")) return { decision: "hold", reason: "discovery-category" };
+  if (obviousExclusion.test(title)) return { decision: "reject", reason: "discovery-keyword" };
+  if (!permitted(canonical, scopeFor(source))) return { decision: "hold", reason: "discovery-route" };
+  if (!imageFetchScope(pilot, scopeFor(source)).paths.length) return { decision: "hold", reason: "discovery-image-route" };
+  return { decision: "pass" };
 }
 
 function prefilter(item: FeedItem, image: string | undefined, pilot: Pilot, source: DueSource): SourceItemInput["prefilter"] {
@@ -84,8 +98,7 @@ export function normalizeItems(items: FeedItem[], pilot: Pilot, source: DueSourc
   const clusters = [...recent];
   for (const item of items) {
     const url = normalizeArticleUrl(item.url, pilot, base);
-    if (!url || /^\/(?:what-were-reading|podcast-transcript|podcast-episode)/i.test(url.pathname) ||
-        /\/podcast-(?:transcript|episode)/i.test(url.pathname)) continue;
+    if (!url || blockedArticlePath(url)) continue;
     if (seenUrls.has(url.href) || item.id && seenExternal.has(item.id)) continue;
     seenUrls.add(url.href);
     if (item.id) seenExternal.add(item.id);
@@ -117,19 +130,23 @@ export function normalizeItems(items: FeedItem[], pilot: Pilot, source: DueSourc
   return normalized;
 }
 
+export function pollValidators(result: { headers: Record<string, string | undefined> }) {
+  const etag = result.headers.etag;
+  const lastModified = result.headers["last-modified"];
+  return {
+    etag: etag && etag.length <= 512 && /^(W\/)?"[\x21\x23-\x7e]*"$/.test(etag) ? etag : undefined,
+    lastModified: lastModified && lastModified.length <= 128 && /^[\x20-\x7e]+$/.test(lastModified) &&
+      Number.isFinite(Date.parse(lastModified)) ? lastModified : undefined,
+  };
+}
+
 export async function pollSource(source: DueSource, safeFetch: SafeFetch, recent: Cluster[], at: number) {
   const pilot = sourcePilot(source);
   if (!pilot) throw new FetchError("adapter-unavailable");
   const result = await safeFetch(source.url, "feed", {
     ...scopeFor(source), allows: url => url.href === source.url,
   }, source.poll);
-  const etag = result.headers.etag;
-  const lastModified = result.headers["last-modified"];
-  const validators = {
-    etag: etag && etag.length <= 512 && /^(W\/)?"[\x21\x23-\x7e]*"$/.test(etag) ? etag : undefined,
-    lastModified: lastModified && lastModified.length <= 128 && /^[\x20-\x7e]+$/.test(lastModified) &&
-      Number.isFinite(Date.parse(lastModified)) ? lastModified : undefined,
-  };
+  const validators = pollValidators(result);
   if (result.status === 304) return { kind: "not-modified" as const, ...validators };
   const items = normalizeItems(parseFeed(result.body), pilot, source, result.url, at, recent);
   return { kind: "items" as const, items, ...validators };

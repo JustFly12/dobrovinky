@@ -13,7 +13,7 @@ import type { FocalPoint } from "../../lib/images/raster";
 import { scopeFor } from "../../lib/ingestion/discovery";
 import { createSafeFetch } from "../../lib/ingestion/fetch";
 import type { Dispatch, FetchClock } from "../../lib/ingestion/fetch";
-import { imageFetchScope, sourcePilot } from "../../lib/ingestion/sources";
+import { articlePilot, imageFetchScope } from "../../lib/ingestion/sources";
 import { decodeRaster } from "./decode";
 
 const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
@@ -134,8 +134,8 @@ export function createImageWorker(options: {
       const lookup = indexed ? writer.getEnabledMediaSource : writer.getEnabledDiscoverySource;
       const source = await lookup(candidate.sourceId);
       if (!source) continue;
-      const pilot = indexed ? undefined : sourcePilot(source);
-      if (!indexed && (!pilot || pilot.publisher.id !== subject.publisherId)) continue;
+      const pilot = indexed ? undefined : articlePilot(source, subject.publisherId, extraction.sourceUrl);
+      if (!indexed && !pilot) continue;
       const visitKey = candidate.sourceId + "\0" + normalizeImageUrl(requestedUrl);
       if (visited.has(visitKey)) continue;
       visited.add(visitKey);

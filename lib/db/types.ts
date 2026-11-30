@@ -51,6 +51,7 @@ export interface SourceItemInput {
   externalId?: string;
   aliases?: string[];
   discoveryUrl?: string;
+  discoveryPublishedAt?: number;
   score?: number;
   headline: string;
   description?: string;
