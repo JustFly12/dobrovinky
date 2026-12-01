@@ -1,0 +1,1197 @@
+{
+  "schema": "t401-increment-v1",
+  "canonicalization": "UTF-8 JSON, recursively sorted keys, no whitespace, Unicode unescaped; SHA-256",
+  "grouping": "SHA-256 of exact publisher URL; same group split by first 32 bits modulo 5",
+  "rows": [
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 0
+      },
+      "item_sha256": "2ef722122ceca453794d37f566fe979ef7773598ad747a200578d2f045650680",
+      "group_sha256": "ceaf292b12c9c23754b71f732cbfdea7aef9de092ede8439776b743f6103cb84",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "promising science; details and fit need full text",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 1
+      },
+      "item_sha256": "eda09614ab42b9920179e0b0c27555deea6ec15e9a4d4c6893427477d4757185",
+      "group_sha256": "0b788f7bad4dce6bb0e1651a88551c8d664a232fc1f6d867629f1f99f0b80402",
+      "split": "development",
+      "label": "exclude",
+      "reason": "central serious illness",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 4
+      },
+      "item_sha256": "69d5f524bf19e0b5ee2ed11313d992a1f547099add7cc831c605a831d142537f",
+      "group_sha256": "8459ea9f881fdae9d7e35558ca5d8fdb4222487464e22735bfeeaf98d0c728d2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "space research; inspect full text",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 5
+      },
+      "item_sha256": "8952fbc513fac60f4ea091b2ecc12e71963692993d0010f33596fa0c465b76fe",
+      "group_sha256": "841850dbb835f860ab03badda8fa2ec04efa43a0d5cbbe04b911b0a457bb9057",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "language and culture; inspect full text",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 7
+      },
+      "item_sha256": "e5e98f0b8ac7ef2b5c5178b759da11628f36ea4a28e54e3017dab6ad2ef5cf9d",
+      "group_sha256": "02bd02da6c1b242834008aaac6b7404d1d49fadb856a0a0f638b256b13b6db30",
+      "split": "development",
+      "label": "exclude",
+      "reason": "central killing of young animals",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 8
+      },
+      "item_sha256": "a9caa7da07e7189fc4eb7452518e8d35c07e46d316eedeb476305a269b144a07",
+      "group_sha256": "142ef44326a7367ee605bdfeb4cf571278d11f7ec15d0f2e8f00ee3fa40cb90f",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "technology claim needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencemag-cz",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 1,
+        "item_index": 9
+      },
+      "item_sha256": "2f688df6da8381786973bf0cc233fc5875c7d44f951f5ac513179f065e810869",
+      "group_sha256": "6a366f95bc1d4c6b2caf9bf6649bae7de6d07d8f4022ab3a67159c932afb0c65",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "species discovery needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 0
+      },
+      "item_sha256": "7771287ce5fa7bb5bcd6bc3a981670d52c5e64c3f3462e18d3e3bc422b22b0f9",
+      "group_sha256": "25669981f291d995bd7ca130ff4b13ac94cc7199caeafce9b863ace9c049fa8b",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "preliminary drug research; verify clinical and stress context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 1
+      },
+      "item_sha256": "4f7bf52b9132a4bbeda107aeb81f699aed612da62b531ed6d439a55c9264f385",
+      "group_sha256": "8113c742e28e60ef7ec0f7be22631d056e9349ab0c6fcc04fd4a6e9c3df4afdf",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "climate harm context requires full-text evaluation",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 2
+      },
+      "item_sha256": "c5db4a722ecdbffedc3d3cd8599dd2ba40520892c9fdbb3761501427a58ab030",
+      "group_sha256": "a4a4469c55ebd53e8f9d9812afc266283e1dac4add7a3fa4a1bc5627936b21df",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "transport innovation requires independent context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 4
+      },
+      "item_sha256": "3a6a41f22b9a61ce1230e2f4660d68372a24a36befd76fee1ac7be6331e1be49",
+      "group_sha256": "15de07f0ce6e60833b26d523d6f00a5b3575e374ddc4d355aa94cf43e1cf34f3",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "creative technology needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 5
+      },
+      "item_sha256": "0a21e1fc9593b9ced0fd2898336d4922f396570cd18690956224a943c1d967bf",
+      "group_sha256": "3e200d1afac1b497758199aae24aed4a880a3012e1ba820d4e6027ce76877d33",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "hypothetical energy use requires context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 6
+      },
+      "item_sha256": "6a94ae8fd82313246742feecd4509f0dcad4ad8994848afabd6214540cccbc66",
+      "group_sha256": "3dd10a97b031a224217c5f34c3e23bee0f7ab3b5dd48d1a2f49156a82c617998",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "personal achievement needs full story",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 7
+      },
+      "item_sha256": "19db61ed825d00c98aa4ddcf56fee95e727ad720dd2b884bafdb05989bb17e1d",
+      "group_sha256": "dfa0b937d567023b2982a3ebf0a98058d5a304e1521d378e8c44051370cd3169",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "research finding needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 8
+      },
+      "item_sha256": "bf43a594db165d0b52594c71f1eb89fdf9a77cc421a51e9f91f27ac4780a0284",
+      "group_sha256": "9999323999cb508ed8ca318ffbaebbf82ab0ad4146164d830bc9c8ef2e166055",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "healthcare policy context and fit unresolved",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 9
+      },
+      "item_sha256": "2b1b6b03c3099655d691cfeecce02a9996cb407924f9e6d519afc6c8e2a3cd85",
+      "group_sha256": "e652a8cea9964851948030d342a17563b038e04a13384a585f834044ebe4a8c0",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "engineering claim needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 10
+      },
+      "item_sha256": "278cee89887f9c161a8f6eac0567819a4cbe20129b4efba57405be2a52994991",
+      "group_sha256": "06caffa3d555e0aec626688a3188f0f0ad1a3595d110cca1675001b0cc3e587a",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "research finding needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 14
+      },
+      "item_sha256": "590a96a6a4f944fabc70146f3e538ea87d79ab4706da45bf75c4fde8d7299609",
+      "group_sha256": "091d8212ef272c4559902b055bb993531a6c54fdbe9406844dc9932e36a4e718",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "medical technology benefit needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 15
+      },
+      "item_sha256": "033e4d1a800d921c43a04638bfd3e2a375383a9f22689e34a6837514c975184a",
+      "group_sha256": "acfbda4c15acd1a276d3946d421f86574cdd5c023b162964cdcae5a0ca20c417",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "science resource and medical context need full story",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 17
+      },
+      "item_sha256": "80f16f00b2c1fc743edd66d3589bb8693aed4f0b147031facbec9985189b1551",
+      "group_sha256": "6bdfccb498eb826a94e3a974aa93f2b3ed4dfdc6fe2b22c8329eda2d6aa1b922",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "pollution harms require full-text stress assessment",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 19
+      },
+      "item_sha256": "c1bab933e7d2ce0bed64d85c0f83e5f207f9521fdfeb60184d493cd6cf775a36",
+      "group_sha256": "f4d5cc76792a20c67ba410f5e239bff2f893159b7c283e863c968c50c7865299",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "robotics demonstration needs context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 29
+      },
+      "item_sha256": "1d8ccfdea8cd22d9dcc628e0fb5a872afa8015674f323057c55a46d5b734a384",
+      "group_sha256": "fbae7cd0ca9331b4f9bf09b4c16622b437b06e2237b16a0e5aec99be4cda1adc",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "age-related brain research needs full health context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 35
+      },
+      "item_sha256": "3eeb3f92555f5bbe7ff98036aea3edd9cb68bbcff60ca229e26fd0f8288804bd",
+      "group_sha256": "6e8b7f182015360063abc73162b172117febc8753f65a02c8cf7b50e6f4a1f49",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "central death and obituary",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 2,
+        "item_index": 49
+      },
+      "item_sha256": "bf4671bedae9e20da7489602841acf2765bcca55813347826b383872416ade53",
+      "group_sha256": "3dbc47c31caae53214cc52dc94e0f7b879e140f33b7f365188ff20c52534e15d",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "elections and political conflict require full context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 0
+      },
+      "item_sha256": "99929976b0f05ec98d60a87c30ce0d26f8cef27dc6ab0de8507386d30ab9c631",
+      "group_sha256": "2a7654d3af436d5abfbf91ec3084de36de3070d74cc776f0e0cd5083c5f69b2c",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "community story needs source and full context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 1
+      },
+      "item_sha256": "4d83323ed8e11ba26c45da711ea887d8bce12c8039a36d0a39312640dde45534",
+      "group_sha256": "7c700bc09807ae89077c72a446c96be525ec13741309c86f33164d6fd9d92a14",
+      "split": "development",
+      "label": "exclude",
+      "reason": "horoscope is not a news report",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 3
+      },
+      "item_sha256": "5769dad4349be486b5ff230c54691eee8d5e00a4458df5504497fd011ac0e48d",
+      "group_sha256": "0854758b68c125687e3988b251a0105c4f4be13b963c9a86d3aca95e417a902b",
+      "split": "development",
+      "label": "exclude",
+      "reason": "central suicide-linked pesticide harm",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 4
+      },
+      "item_sha256": "5ac3b05c7a7edbfe356c104803ed5eb6a0a59f3e2f2a212368c271fc82cee8c4",
+      "group_sha256": "7281b76877163860d2d6f226b588e9f7c37af58660720b581abaf6ffdf703f0d",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "road safety study needs details",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 5
+      },
+      "item_sha256": "2184953844840cb6ac9d8544826f266691a700265d2565d917700160079d439d",
+      "group_sha256": "1b7941ce8df75245369e121e03b54b4ec9562a40302c9bbebfe2a6b9643934c4",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "aid story needs full context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 6
+      },
+      "item_sha256": "3a7da6a9f2a6ea8dbb9f24bea6acdd9deea45ea88c022e94557b60b3293aa6a2",
+      "group_sha256": "b7f2172073af6e8f2313bcf02deaecc599e1023ed3853c35173836de8e781c53",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "lost child context requires trauma assessment",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T15-33-08-833Z.json",
+        "result_index": 6,
+        "item_index": 8
+      },
+      "item_sha256": "4f01c4d514f1b19c246c21ceefaa2cafdf0a10f1d2a3aeb5dc99662d03fcf588",
+      "group_sha256": "c0d3a6e1246695eed33417b33e74d9c47dd1dc96b9bc40ef5377f4dc445833d9",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "community generosity needs full context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 0
+      },
+      "snapshot_sha256": "5ac5fa56dd1e03a012a1e6cd1c71cb53c498bf8b25502614d0b29395434c6bc2",
+      "group_sha256": "8c33eb7c0014954b26a95c1ef5b9b30e9b19d3f844ac6fc34f4eaed558730895",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 1
+      },
+      "snapshot_sha256": "d450ff39c3180013994329502fb74e9377278391cde91c947f13b36b6659a603",
+      "group_sha256": "ac77e347d5b4c5c933e9b993b6b2afd233ae74ca42921f755a1f028280add937",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 2
+      },
+      "snapshot_sha256": "2e77324726fd00a65a15a9471e7dc3e0b6213d8bfff2dd5b993a2388f0dc5f21",
+      "group_sha256": "8f6b7b352506f7a5dfdf9d12a186f9d64a1c5e9ce888641092ab2e6f8958bb90",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 3
+      },
+      "snapshot_sha256": "7da3cb1da2d324e4944a67dd7af6766439b7e0bf03d2f985d9974b223f8e2f5a",
+      "group_sha256": "d7abd273c894aff7d01ddf8bc5e6a50def99361c47db56c1187606e09120118c",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 4
+      },
+      "snapshot_sha256": "d780828f292aac795837c9e4fdf9fa1b78a68b0744fa7ee5e41cb448a7efb5be",
+      "group_sha256": "db1ca18044f0c66f8d30fc2aaf51e89e36b87e548b93a1bd3966a307e888c409",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 5
+      },
+      "snapshot_sha256": "f0823d56c80de01d3e1aa97a1851293ae2e4d8e503455f597c1147851995ec1d",
+      "group_sha256": "381616738a845d909ac2607a88ca69c9ef36c511c16b656d57be342e21ed5e81",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 6
+      },
+      "snapshot_sha256": "f45cb3387302f9990a8a1a46f439b6027fc19a2fcdd9bfa7fc15105ca201a0ea",
+      "group_sha256": "7cdc4b7662492ecd5bf62b72a0fe2edfd16f2ff4abf503e6ef2e72dfaf2d6995",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 7
+      },
+      "snapshot_sha256": "080434bd4c17021b92ed9ffe96c686f8ff73b267855b911c1503eaba0b893ef9",
+      "group_sha256": "8d7cf698b74b40ddb12411a1f459ce59de1d3809ae8d96ea39e0db9e9b953224",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 8
+      },
+      "snapshot_sha256": "e0c2c197439bea2c423a39dba320bb64ea45eb5d57da7b418f55c3f1c93070d8",
+      "group_sha256": "06caffa3d555e0aec626688a3188f0f0ad1a3595d110cca1675001b0cc3e587a",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 9
+      },
+      "snapshot_sha256": "683fce6c507056610bb9cfdc65c287ab6f68d9d93de1585b8beed258c3035c73",
+      "group_sha256": "ec06d232b5e59c57999d144aabe17bdd7f1d71b09a0d209afe9d58763b14110d",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 10
+      },
+      "snapshot_sha256": "ad6beea4e8961d306b2dcb1a6a39bb1eb5df09ff984877b568887a1654f739d6",
+      "group_sha256": "91c771d512ec5420f4730fa5650aa1ad4f174d47d08a8c1f7a6e10751c6d770f",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 11
+      },
+      "snapshot_sha256": "6ce545cc04754b55003dbd8e84521cac05df25a2661795c396fc89ecb936b44d",
+      "group_sha256": "83358504653593bd898e7fabfb6b4fadc7f76f248e54a72fb1ec214d91f4d618",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 12
+      },
+      "snapshot_sha256": "1bbbc35fff14109a5a1847760fa4af40b34345a876799041e31e742b12d0a671",
+      "group_sha256": "9ff8b9064a49b528a1052a36a6ac7a01b40af6833a76de105a260fe96da86938",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 13
+      },
+      "snapshot_sha256": "8540590c7d1ea956da36bd6d3ee9fd6d2ac51d72a0770a6236b6520298f360fc",
+      "group_sha256": "edf1ee0123e34f1112880fc35da5f9d5a597cfa2027d7c49219fec3072dd78cd",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 14
+      },
+      "snapshot_sha256": "9bb523d671180096a69d4a55c70bc3487d295d27f157a5cbf38e85e4e46d7a23",
+      "group_sha256": "ed7aed7a8831e4024501b5b2e574958d5f555565bf6cd33ad5bb0d3c56c505cf",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 15
+      },
+      "snapshot_sha256": "c1bf54855ea7ffbc72e0759f1667e688225c0d88ca4efb8f4540d08a03783412",
+      "group_sha256": "44b52ee71fafc50541bbac532bfa559a87200c628b146ffb83455b704762ad5e",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 16
+      },
+      "snapshot_sha256": "b6ad80924e5fa0a8774cf4a085b214a2f0df34d56932c08f188c92692b9d7789",
+      "group_sha256": "02bd02da6c1b242834008aaac6b7404d1d49fadb856a0a0f638b256b13b6db30",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 17
+      },
+      "snapshot_sha256": "7435f2db54fd8ba083f9ab1f0c17526e09fdca05cb6687743997ff03fe4b68c6",
+      "group_sha256": "6a366f95bc1d4c6b2caf9bf6649bae7de6d07d8f4022ab3a67159c932afb0c65",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 18
+      },
+      "snapshot_sha256": "2fc71afbf8625b688edd3bf8e0aa187b136653c34bf5100da2d1062808829ccc",
+      "group_sha256": "3516434950c4d389b8f4cefb20c6f7cc4e4bae1f3606d8fb7b77cc333472bc45",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 19
+      },
+      "snapshot_sha256": "5dc9f9ae151d1a800be21dad755ea92fb4e8d6a552abaaeb0f860494e88fdc26",
+      "group_sha256": "841850dbb835f860ab03badda8fa2ec04efa43a0d5cbbe04b911b0a457bb9057",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 20
+      },
+      "snapshot_sha256": "519259ca20af1131382f8ab137d5d298adf9bb4e4feb11e5eea1ec0a5ab881a7",
+      "group_sha256": "8124621a3ec27f00d59dc5b86ef560f46f23e5e466ecc6578ed7fc682c501ad3",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 21
+      },
+      "snapshot_sha256": "8f936269d212e7230b441cd4f0113f8762b5e0b9758df5257e1c3d3fb660af7c",
+      "group_sha256": "c20ab593a90d6ecc7b1e6bb88701360451aa2c7caa0639f3bf526e86664f7781",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 22
+      },
+      "snapshot_sha256": "20d275549e77c4c621c1b6e5e0d510d086100aa8143eead58c9bb6698fbbb971",
+      "group_sha256": "142ef44326a7367ee605bdfeb4cf571278d11f7ec15d0f2e8f00ee3fa40cb90f",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 23
+      },
+      "snapshot_sha256": "691f975e4f24b2b79cfb293e528b7d5f8defd4d7bec22b83ebbd91e277e5ca18",
+      "group_sha256": "ceaf292b12c9c23754b71f732cbfdea7aef9de092ede8439776b743f6103cb84",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 24
+      },
+      "snapshot_sha256": "9d4aa06e4f7bb1f848612bf851ff614a2d9f7c4e8250620888d17a8253135637",
+      "group_sha256": "d84bf188d6bc1798e7e5ccfd3869c02d1f9a298f58af37b22276b8571ef79742",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 25
+      },
+      "snapshot_sha256": "1f7831f0ab5bdb2fdca3292a8bb51898395aafe720d51bcd0138309223e67b6a",
+      "group_sha256": "857d223f492f268c2fc550c9d32b1edce1d23541b2b21a6aa976ba6300c87da3",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 26
+      },
+      "snapshot_sha256": "8a215832bf5ddc0159bbe3efee204f1f7bbc0eacb35a6c7d10fb23499b6f9e13",
+      "group_sha256": "e915451246b503d13e008344d93d91b0d8c0a0309fa06be3bfb9fe3012d34fae",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 27
+      },
+      "snapshot_sha256": "76d514f42e49eef91ba3a68fb50bd00f1e891f07f00f98331dbc4e8f2940ac05",
+      "group_sha256": "3cbf012c5545ff095ac32a4082e8981c5c0e5fcc81e8e3647d2d42abde449672",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 28
+      },
+      "snapshot_sha256": "07c5e42ee9753727a6d9f1f6e26559266194425f68215d7080c49e21561568af",
+      "group_sha256": "5324c466b9a44050e775a874385f29a1939f39e65c00f80698d8bfe168fc27c7",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 29
+      },
+      "snapshot_sha256": "c1d211fba168eb6dd335f5ff3566de624462ebe9a32f00195ac46c02c8b23f26",
+      "group_sha256": "c842cebd4bd1f2ab5a8ae4e2a9806d80d51a2de4b1da52a005f8092229b97a88",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 30
+      },
+      "snapshot_sha256": "10010a4fba044d3a40354871df204da8202a132e97b898484c1ceb2b98925b49",
+      "group_sha256": "acfbda4c15acd1a276d3946d421f86574cdd5c023b162964cdcae5a0ca20c417",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 31
+      },
+      "snapshot_sha256": "cfe4461b9341aae6aa8b1c011da3f64f5c9db9ff6aa825e50674a69a7e23e7f2",
+      "group_sha256": "f812f00aa91faae63e4d5356cfa0454841b0635812613373f0647280b9fc97ad",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 32
+      },
+      "snapshot_sha256": "0891f73d045030ad0a41ee8211a8cac53ebbb25e23047621fa12b4e2ab732226",
+      "group_sha256": "a4a825cbef164ec6df919b261438485844105fc28672319922fec2ca02b69a41",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 33
+      },
+      "snapshot_sha256": "a9158ff3ef128509b1abd1ba96fb53f97579ad123181726cf2eb971c9a86ec3d",
+      "group_sha256": "203181806bae900d303941a4a5cef92524b8acc34b088c5f2f8e1d3578204a4b",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 34
+      },
+      "snapshot_sha256": "7f6c039ca9e04bb750d45762ec271f10fd91ebb157ad88da83d7a7f744b0fb8b",
+      "group_sha256": "d06ee7409bea2737d13c0d512eef43ca2409f9a237ab0f488cad661a5fb7e723",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 35
+      },
+      "snapshot_sha256": "da6e2094a05adb9b7f6a579418b6b261cdd81d5a382a2667c3419dd0eef5833d",
+      "group_sha256": "b2926e8e7f4e634ac8128ac3d4abf6f9716c92ea08a22bec6d4de25b38b3ec0e",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 36
+      },
+      "snapshot_sha256": "b1bc1fc63e73606056d41c303e67f3de42d22b5c558e00f5059452ba2d2d94f9",
+      "group_sha256": "2d7ce7c4beab73ac43422b0f642128bc0155d32b7e452c0ed37d6582280158c0",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 37
+      },
+      "snapshot_sha256": "b3803725fd9779fb0f00064cd62a2238012b4bdef597ccdcf410f690a257ece3",
+      "group_sha256": "81a006ffe60597fe1965f73db41ac26ba5d8b8c9cbd1cca04a4eefe38208b819",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 38
+      },
+      "snapshot_sha256": "b8a2e6c6375a1ed079cf6b85c3de56fdaadbc001ae9d9002c8d09f0982ddcc3d",
+      "group_sha256": "37c4cb5bc87676b9b24e510817de1cd659bb7d0013fd423e0c406de7f6961cb2",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 39
+      },
+      "snapshot_sha256": "a7126ed1d12c650916174100ce0ca7cc79774be63b310b99f0fdeb548cd43ff7",
+      "group_sha256": "f4d5cc76792a20c67ba410f5e239bff2f893159b7c283e863c968c50c7865299",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 40
+      },
+      "snapshot_sha256": "5dd277033721b51abc1c069965fb1dc44d7263b8c4c2b0cfffe788bfd3baf308",
+      "group_sha256": "8459ea9f881fdae9d7e35558ca5d8fdb4222487464e22735bfeeaf98d0c728d2",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 41
+      },
+      "snapshot_sha256": "26197ab495dcd6228f2b7da6c313e908aa76d003c7ed2eaec37685632d876354",
+      "group_sha256": "0b788f7bad4dce6bb0e1651a88551c8d664a232fc1f6d867629f1f99f0b80402",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 42
+      },
+      "snapshot_sha256": "2d8eae5c193a56e3876692ed4b9485ddfd555222e6bbcab19ee39d7d7a104a77",
+      "group_sha256": "d8b6943358acd6807c15e893bdb43c2c73d1e4b526566439107068a4c561f015",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 43
+      },
+      "snapshot_sha256": "68c9d19d8e9bfed25fe7ee33339e08d00282096090c55d313e78fd513c3a4481",
+      "group_sha256": "19fb77c125fc6539c27b1d66f8053ef657c75ab0be5d9442290d4dff8504464d",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 44
+      },
+      "snapshot_sha256": "5536a55365df0ac4ae933ae01426beba3729bca8c64dca8a1328c08b727badf3",
+      "group_sha256": "c1ea461c857a994200792d0dc78facc2728840b9acfe430c4aa2f9d9aba1ca77",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 45
+      },
+      "snapshot_sha256": "3a2aaab3f2891c62336341c0fb8da7737abd11b838a7322c273307c7fd0af21c",
+      "group_sha256": "6bdfccb498eb826a94e3a974aa93f2b3ed4dfdc6fe2b22c8329eda2d6aa1b922",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 46
+      },
+      "snapshot_sha256": "e20d0a466c42ebfaf9c663ca72e3754fea7d99bad7c51590ffd0b0143578244e",
+      "group_sha256": "29c6398dc2aba28f7ebb0c95c9a0e57403b05f4e349bb0816c42ee0357d760fb",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 47
+      },
+      "snapshot_sha256": "68ac886c00d58778ee5b67bbd85f90fb52202d0f0cac58c8df16b6bc474f222d",
+      "group_sha256": "091d8212ef272c4559902b055bb993531a6c54fdbe9406844dc9932e36a4e718",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 48
+      },
+      "snapshot_sha256": "6582af1ba7dfd0a2b0b1f8762fc2d7cd90c5ceb5cce54916aa9185e2cbf7de09",
+      "group_sha256": "46dd2e436218a2d1bccfe907df2344b149980eb75865cf31882b1f86ea382831",
+      "split": "development",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories.json",
+        "index": 49
+      },
+      "snapshot_sha256": "1d410e717f1fe66582f00051dca1f2641a805819875a77a68e49baaacb8ad4fe",
+      "group_sha256": "3753f62e8e3db1aef9e0866f134b325dc666af2a907e644c1775b55973bb5404",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    },
+    {
+      "type": "desk_snapshot",
+      "pointer": {
+        "file": ".local/editorial/stories-before-czech-desk-version.json",
+        "index": 0
+      },
+      "snapshot_sha256": "2598dc746098b13023c22bac98902667c00db74778d3c7c7e226d4a8413b91bc",
+      "group_sha256": "8c33eb7c0014954b26a95c1ef5b9b30e9b19d3f844ac6fc34f4eaed558730895",
+      "split": "held_out",
+      "label": "unlabelled",
+      "label_origin": "none",
+      "scope": "desk_snapshot_only"
+    }
+  ]
+}
