@@ -97,3 +97,26 @@ it.each([
     expect((await writer.getCostBalance("2026-12")).confirmed).toBe(0);
   } finally { writer.close(); rmSync(root, { force: true, recursive: true }); }
 });
+
+it("declines a long edition request whose deadline crosses the billing day", async () => {
+  const at = Date.UTC(2026, 11, 1, 23, 59, 10);
+  const root = mkdtempSync(join(tmpdir(), "dobrovinky-edition-window-"));
+  const target = { kind: "local" as const, filename: join(root, "db.sqlite") };
+  const migrator = createMigrator(target);
+  try { await migrator.migrate(); } finally { migrator.close(); }
+  const writer = createWriter(target, { clock: () => at });
+  let dispatches = 0;
+  try {
+    const client = createEditorialModel({ writer, apiKey: "fixture", projectId: "proj_fixture", journalPath: "unused",
+      primary: { model: "fixture", priceVersion: "fixture", expiresAt: at + 180_000, contextTokens: 10_000,
+        maxOutputTokens: 100, inputMicroUsdPerMillion: 100, outputMicroUsdPerMillion: 100 },
+      now: () => at, transport: async () => { dispatches++; throw new Error("unexpected dispatch"); } });
+    const fence = (await writer.claim({ job: "review", owner: "fixture", ttlMs: 180_000, dueAt: at }))!;
+    for (const purpose of ["translation", "fidelity"] as const) {
+      await expect(client.request(fence, { purpose, subject: "story", attempt: 0,
+        prompt: { schemaName: "check", schema: {}, instructions: "fixture", input: "{}" } }))
+        .rejects.toThrow("billing window");
+    }
+    expect(dispatches).toBe(0);
+  } finally { writer.close(); rmSync(root, { force: true, recursive: true }); }
+});

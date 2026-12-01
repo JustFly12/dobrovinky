@@ -811,3 +811,5 @@ D-019 brings forward the integration of T-302, T-402, T-403 and a focused T-501 
 D-020 (2026-11-30) expands T-302 beyond the five feed pilots. Discover new publisher domains automatically, screen each eligible link and test a previously unconfigured publisher through the normal mobile publication path. Track discovery coverage separately from complete extraction and publication.
 
 D-021 (2026-12-01) allows a single local live editorial evaluation of the selected real direct-feed item once its dedicated OpenAI key is configured. The private owner preview may show the complete original for rating while the evaluation is pending. General paid scheduling and deployment retain their existing gates.
+
+D-022 (2026-12-01) updates T-402 and T-403. When a listing is inconclusive, retrieve the full story for the admission decision. An accepted story receives a Czech headline and perex. Condense longer bodies using measured Novinky news lengths, with a factual accuracy check against the complete original. Use the same rule for the snow-leopard rerun and preserve the original review and its ratings.

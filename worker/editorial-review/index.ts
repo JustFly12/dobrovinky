@@ -15,9 +15,13 @@ async function run([command = "serve", filename, ...extra]: string[]) {
     const defaultCorpus = resolve(".local/editorial/stories.json");
     const corpusPath = resolve(process.env.DOBROVINKY_EDITORIAL_CORPUS ?? defaultCorpus);
     const imports = corpusPath === defaultCorpus ? resolve(defaultImportPath) : undefined;
+    const editionPaths = corpusPath === defaultCorpus ? [
+      resolve(".local/direct-news-launch/one-story-review-v2.json"),
+      resolve(".local/direct-news-launch/ready-czech-edition.json"),
+    ] : [];
     const port = Number(process.env.DOBROVINKY_EDITORIAL_PORT ?? 3219);
     if (port === 0) throw new Error("Choose a review port between 1024 and 65535.");
-    const server = await startReview({ dbPath, corpusPath, imports, port });
+    const server = await startReview({ dbPath, corpusPath, imports, editionPaths, port });
     console.log(`Editorial review listening at ${server.origin}/review`);
     return;
   }

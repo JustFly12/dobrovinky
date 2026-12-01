@@ -92,8 +92,10 @@ export function createEditorialModel(options: {
   return { strongerModel: stronger?.model, async request(fence, call) {
     const rate = call.attempt === 1 ? stronger : primary;
     const at = now();
+    const timeoutMs = call.purpose === "translation" || call.purpose === "fidelity" ? 90_000 : 10_000;
+    const billingWindowMs = timeoutMs + 5_000;
     const day = new Date(at).toISOString().slice(0, 10);
-    if (!rate || at + 15_000 >= rate.expiresAt || new Date(at + 15_000).toISOString().slice(0, 10) !== day) {
+    if (!rate || at + billingWindowMs >= rate.expiresAt || new Date(at + billingWindowMs).toISOString().slice(0, 10) !== day) {
       throw new EditorialBudgetPause("Model billing window unavailable");
     }
     const { instructions, input, schema, schemaName } = call.prompt;
@@ -130,11 +132,11 @@ export function createEditorialModel(options: {
       appendAttemptJournal(journalPath, { kind: "usage", at, attempt: reservation });
       await writer.authorizeEditorialDispatch(fence, requestId, call.item);
       const dispatchAt = now();
-      if (dispatchAt < at || dispatchAt + 15_000 >= rate.expiresAt ||
-          new Date(dispatchAt + 15_000).toISOString().slice(0, 10) !== day) {
+      if (dispatchAt < at || dispatchAt + billingWindowMs >= rate.expiresAt ||
+          new Date(dispatchAt + billingWindowMs).toISOString().slice(0, 10) !== day) {
         throw new EditorialBudgetPause("Reserved billing window ended before dispatch");
       }
-      const timeout = AbortSignal.timeout(10_000);
+      const timeout = AbortSignal.timeout(timeoutMs);
       const signal = call.signal ? AbortSignal.any([call.signal, timeout]) : timeout;
       const response = await transport("https://api.openai.com/v1/responses", { method: "POST", redirect: "error", signal,
         headers: { authorization: "Bearer " + apiKey, "OpenAI-Project": options.projectId, "content-type": "application/json" }, body: payload });

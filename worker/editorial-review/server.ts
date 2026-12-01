@@ -4,6 +4,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { applyImportedStories } from "../../scripts/editorial/import-store";
 import { errorPage, profilePage, ratedList, ratedStory, ratingSummary, reviewQueue, reviewRatingUrl, reviewUrl } from "./pages";
+import { withReviewEdition } from "./edition";
 import { buildProfile, scoreStory } from "./profile";
 import { maxReasonLength, openRatings, type Rating } from "./ratings";
 import { loadStories, storyKey } from "./story";
@@ -90,8 +91,8 @@ function inPlace(request: IncomingMessage) {
   return request.method === "POST" && request.headers.accept === "application/json";
 }
 
-export async function startReview({ dbPath, corpusPath, imports, port = 3219 }: {
-  dbPath: string; corpusPath: string; imports?: string; port?: number;
+export async function startReview({ dbPath, corpusPath, imports, editionPaths = [], port = 3219 }: {
+  dbPath: string; corpusPath: string; imports?: string; editionPaths?: string[]; port?: number;
 }) {
   if (!Number.isInteger(port) || (port !== 0 && (port < 1024 || port > 65_535))) {
     throw new Error("The review port must be an integer between 1024 and 65535.");
@@ -112,7 +113,9 @@ export async function startReview({ dbPath, corpusPath, imports, port = 3219 }: 
   const loadCorpus = async () => {
     try {
       const stories = await loadStories(corpusPath);
-      return imports ? applyImportedStories(stories, imports) : stories;
+      let versions = imports ? applyImportedStories(stories, imports) : stories;
+      for (const path of editionPaths) versions = await withReviewEdition(versions, path);
+      return versions;
     } catch (error) {
       const message = error instanceof Error && !("code" in error)
         ? error.message : "The local stories file could not be read.";

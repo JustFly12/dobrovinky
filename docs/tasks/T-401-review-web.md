@@ -120,3 +120,7 @@ Run `npm test -- tests/editorial-review/review.test.ts` and
 `node --import tsx tests/editorial-review/mobile.ts` with loopback binds
 available. The browser runner uses Chromium and disposable files and never
 opens the default ratings database.
+
+## Czech reading editions
+
+The default local review feed checks for the selected story’s completed v2 assessment each time it displays or saves a score. A full editorial pass and a verified Czech edition replace the matching English text on screen. The original source link still works. The reading copy has its own content hash, so a score on the English version stays in the rating history and the Czech edition starts unrated. A held story continues to show its original for private review.
