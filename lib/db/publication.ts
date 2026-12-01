@@ -5,6 +5,7 @@ import {
 } from "../feed/release-clock";
 import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
 import { httpsUrl } from "../ingestion/network-policy";
+import { CzechEditionNotice, editorialRubricVersion, needsFullArticle } from "./editorial-evidence";
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
 import { assertCurrentItem, computeExtractionDigest, itemRow, recordReview } from "./discovery";
@@ -14,7 +15,7 @@ import {
 } from "./store";
 import { illustrativeImageCaption, renditionByteCaps, renditionRoles } from "./types";
 import type {
-  ArticlePreparation, CategoryInput, ExtractionMedia, HoldArticleInput, ImageCommitInput, ImageInput, ImageUse, PublicArticle, PublicImage, PreparedTranslation, ReleaseInput,
+  ArticlePreparation, CategoryInput, ExtractionMedia, HoldArticleInput, ImageCommitInput, ImageInput, ImageUse, PublicArticle, PublicImage, PreparedCzechEdition, PreparedTranslation, ReleaseInput,
   ScheduleInput, TextVersion, WithdrawalIntent, WithdrawalReceipt,
 } from "./types";
 
@@ -218,6 +219,10 @@ export function computeTranslationEvidenceDigest(input: TranslationEvidence) {
     input.perex, input.paragraphs, input.captions, input.model, input.modelVersion]);
 }
 
+export function computeEditionEvidenceDigest(input: TranslationEvidence & { scope: "full" | "shortened" }) {
+  return digest([computeTranslationEvidenceDigest(input), input.scope]);
+}
+
 function assertTranslationEvidence(input: TranslationEvidence & { fidelityDigest: string }, extraction: Row, reviewId: string) {
   if (input.extractionId !== extraction.id || input.extractionDigest !== extraction.digest ||
       input.fullReviewId !== reviewId || input.fidelityDigest !== computeTranslationEvidenceDigest(input)) {
@@ -234,6 +239,24 @@ async function assertFidelityReceipt(tx: Session, receiptId: string | null | und
   }
 }
 
+type EditionEvidence = TranslationEvidence & Pick<PreparedCzechEdition, "scope" | "fidelityDigest" | "fidelityUsageId">;
+
+async function assertEditionEvidence(tx: Session, edition: EditionEvidence, original: TextVersion, extraction: Row, fullReviewId: string) {
+  completeText(edition);
+  if (!isCzech(edition.language) || edition.captions.length !== original.captions.length ||
+      (edition.scope !== "full" && edition.scope !== "shortened") ||
+      edition.extractionId !== extraction.id || edition.extractionDigest !== extraction.digest ||
+      edition.fullReviewId !== fullReviewId || edition.fidelityDigest !== computeEditionEvidenceDigest(edition)) {
+    throw new DbError("Czech edition evidence does not match the current original and full review");
+  }
+  const receipt = nonempty(edition.fidelityUsageId, "Czech edition fidelity receipt");
+  await assertFidelityReceipt(tx, receipt, edition.fidelityDigest);
+  const assessment = await first(tx, `SELECT 1 FROM editorial_model_result WHERE usage_id=?
+    AND json_extract(response_json, '$.decision')='pass' AND json_type(response_json, '$.issues')='array'
+    AND json_array_length(response_json, '$.issues')=0`, [receipt]);
+  if (!assessment) throw new DbError("Czech edition fidelity assessment did not pass");
+}
+
 async function assertReviews(tx: Session, item: Row, image: Row, ids: { summary: string; full: string; image: string }) {
   const manifest = await loadRenditions(tx, str(image, "id"));
   if (manifest.length !== renditionRoles.length || image.enabled !== 1 ||
@@ -244,16 +267,21 @@ async function assertReviews(tx: Session, item: Row, image: Row, ids: { summary:
     ["image", imageEvidence(str(item, "stage_digest"), str(image, "id"), str(image, "digest"), manifest), ids.image],
   ];
   let alt = str(image, "alt");
+  let fullRubricVersion = "";
   for (const [stage, target, id] of inputs) {
-    const row = await first(tx, `SELECT flags FROM review
-      WHERE id=? AND item_id=? AND stage=? AND digest=? AND decision='pass'`, [id, str(item, "id"), stage, target]);
-    if (!row) throw new DbError(`Missing passing ${stage} review of current inputs`);
+    const row = await first(tx, `SELECT decision,raw_decision,stress,flags,reasons,rubric_version FROM review
+      WHERE id=? AND item_id=? AND stage=? AND digest=?`, [id, str(item, "id"), stage, target]);
+    if (!row || (row.decision !== "pass" && !(stage === "summary" && needsFullArticle({
+      decision: str(row, "decision"), rawDecision: str(row, "raw_decision"), stress: optionalNum(row, "stress"),
+      flags: parse<string[]>(row, "flags"), reasons: parse<string[]>(row, "reasons"), rubricVersion: str(row, "rubric_version"),
+    })))) throw new DbError(`Missing qualifying ${stage} review of current inputs`);
+    if (stage === "full") fullRubricVersion = str(row, "rubric_version");
     if (stage === "image") {
       const storyAlt = parse<string[]>(row, "flags").find(flag => flag.startsWith(storyAltPrefix));
       if (storyAlt !== undefined) alt = nonempty(storyAlt.slice(storyAltPrefix.length), "reviewed story alt", 1024);
     }
   }
-  return { manifest, alt };
+  return { manifest, alt, fullRubricVersion };
 }
 
 async function imageRow(tx: Session, imageId: string) {
@@ -262,7 +290,7 @@ async function imageRow(tx: Session, imageId: string) {
 }
 
 export async function prepareArticle(tx: Session, input: ArticlePreparation) {
-  const { item, translation } = input;
+  const { item, translation, edition } = input;
   if (await first(tx, "SELECT 1 FROM admin_action WHERE target_kind='article' AND target_id=?", [input.id])) {
     throw new DbError("Article has a withdrawal tombstone");
   }
@@ -274,7 +302,12 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
     AND outcome='clean' ORDER BY id LIMIT 1`, [item.id, item.inputDigest, str(sourceItem, "current_adapter")]), "Clean extraction is missing");
   const original = text(approved);
   completeText(original);
-  if (isCzech(original.language)) {
+  if (edition) {
+    if (translation || edition.semanticFidelity !== "pass" || edition.deterministicFidelity !== "pass") {
+      throw new DbError("A verified Czech edition is required");
+    }
+    await assertEditionEvidence(tx, edition, original, approved, input.fullReviewId);
+  } else if (isCzech(original.language)) {
     if (translation) throw new DbError("Native Czech articles have one original only");
   } else {
     if (!translation || translation.semanticFidelity !== "pass" || translation.deterministicFidelity !== "pass") {
@@ -285,8 +318,9 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
     await assertFidelityReceipt(tx, translation.escalationUsageId, translation.fidelityDigest);
   }
   const image = await imageRow(tx, input.imageId);
-  const { manifest } = await assertReviews(tx, sourceItem, image,
+  const { manifest, fullRubricVersion } = await assertReviews(tx, sourceItem, image,
     { summary: input.summaryReviewId, full: input.fullReviewId, image: input.imageReviewId });
+  if (fullRubricVersion === editorialRubricVersion && !edition) throw new DbError("Current editorial review requires a Czech edition");
   await assertManifestDelivery(tx, input.imageId, manifest);
   if (!await first(tx, "SELECT 1 FROM category WHERE id=? AND active=1", [input.categoryId])) throw new DbError("Article category is inactive");
   await tx.run(`INSERT INTO article (id,slug,cluster_id,item_id,extraction_id,category_id,image_id,publisher_id,summary_review_id,
@@ -312,6 +346,14 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
         originalId, nonempty(translation.model, "translation model"), nonempty(translation.modelVersion, "translation version"),
         translation.deterministicFidelity, translation.semanticFidelity, translation.escalationUsageId ?? null,
         translation.fidelityDigest, translation.fullReviewId]);
+  }
+  if (edition) {
+    const { language, headline, perex, paragraphs, captions } = edition;
+    await tx.run(`INSERT INTO czech_edition
+      (id,article_id,original_version_id,scope,payload,model,model_version,fidelity_usage_id,fidelity_digest,full_review_id)
+      VALUES (?,?,?,?,?,?,?,?,?,?)`, [nonempty(edition.id, "Czech edition ID"), input.id, originalId, edition.scope,
+      JSON.stringify({ language, headline, perex, paragraphs, captions }), nonempty(edition.model, "Czech edition model"),
+      nonempty(edition.modelVersion, "Czech edition version"), edition.fidelityUsageId, edition.fidelityDigest, edition.fullReviewId]);
   }
   array(input.tags, "article tags");
   for (const tag of new Set(input.tags)) await tx.run("INSERT INTO article_tag VALUES (?,?)", [input.id, tag]);
@@ -348,7 +390,7 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
     [str(article, "id"), str(article, "publisher_id"), str(item, "source_id"), str(image, "source_id")])) {
     throw new DbError("Article or its provenance has a withdrawal tombstone");
   }
-  const { manifest, alt } = await assertReviews(tx, item, image, {
+  const { manifest, alt, fullRubricVersion } = await assertReviews(tx, item, image, {
     summary: str(article, "summary_review_id"), full: str(article, "full_review_id"), image: str(article, "image_review_id"),
   });
   await assertManifestDelivery(tx, str(image, "id"), manifest, mode === "history" ? legacyDeliveryOrigin : undefined);
@@ -368,7 +410,22 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
   }
   completeText(extracted);
   let translated: TextVersion | null = null;
-  if (isCzech(extracted.language)) {
+  let edition: { text: TextVersion; scope: PreparedCzechEdition["scope"] } | null = null;
+  const storedEdition = await first(tx, "SELECT * FROM czech_edition WHERE article_id=?", [str(article, "id")]);
+  if (storedEdition) {
+    if (versions.length !== 1 || storedEdition.original_version_id !== original.id) throw new DbError("Czech edition original changed");
+    const payload = parse<TextVersion>(storedEdition, "payload");
+    const scope = str(storedEdition, "scope") as PreparedCzechEdition["scope"];
+    await assertEditionEvidence(tx, { ...payload, scope,
+      extractionId: str(original, "extraction_id"), extractionDigest: extractedDigest,
+      fullReviewId: str(storedEdition, "full_review_id"), model: str(storedEdition, "model"),
+      modelVersion: str(storedEdition, "model_version"), fidelityDigest: str(storedEdition, "fidelity_digest"),
+      fidelityUsageId: str(storedEdition, "fidelity_usage_id"),
+    }, extracted, extraction, str(article, "full_review_id"));
+    edition = { text: payload, scope };
+  } else if (fullRubricVersion === editorialRubricVersion) {
+    throw new DbError("Current editorial review requires a Czech edition");
+  } else if (isCzech(extracted.language)) {
     if (versions.length !== 1) throw new DbError("Native Czech article must contain one original");
   } else {
     if (versions.length !== 2 || translation?.role !== "translation" || translation.original_version_id !== original.id ||
@@ -390,7 +447,7 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
     await assertFidelityReceipt(tx, escalation, fidelityDigest);
   }
   const publisher = required(await first(tx, "SELECT name FROM publisher WHERE id=?", [str(article, "publisher_id")]), "Unknown publisher");
-  return { extraction, category, image, manifest, alt, original: extracted, translation: translated, publisher };
+  return { extraction, category, image, manifest, alt, original: extracted, translation: translated, edition, publisher };
 }
 
 async function articleRow(tx: Session, id: string) {
@@ -474,15 +531,18 @@ async function projectArticle(tx: Session, article: Row, gate: Awaited<ReturnTyp
   };
   const publisher: PublicArticle["publisher"] = { name: str(gate.publisher, "name"), url: str(gate.extraction, "source_url"),
     publishedAt: optionalNum(gate.extraction, "published_at"), byline: optionalStr(gate.extraction, "byline") };
-  const czech = gate.translation ?? gate.original;
+  const czech = gate.edition?.text ?? gate.translation ?? gate.original;
+  const hasPublicOriginal = Boolean(gate.translation || (gate.edition && !isCzech(gate.original.language)));
+  const notice = hasPublicOriginal
+    ? gate.edition ? CzechEditionNotice[gate.edition.scope] : "Český překlad původního článku."
+    : null;
   const articleId = str(article, "id");
   const categoryId = str(article, "category_id");
   const releaseSeq = num(article, "release_seq");
   await tx.run(`INSERT INTO public_article (id,slug,category_id,release_seq,released_at,headline,perex,image,publisher,czech,
-    original,translation_notice,delivery_verified) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1)`,
+    original,translation_notice,delivery_verified,edition_scope) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,1,?)`,
     [articleId, str(article, "slug"), categoryId, releaseSeq, num(article, "released_at"), czech.headline, czech.perex,
-      JSON.stringify(image), JSON.stringify(publisher), JSON.stringify(czech), gate.translation ? JSON.stringify(gate.original) : null,
-      gate.translation ? "Český překlad původního článku." : null]);
+      JSON.stringify(image), JSON.stringify(publisher), JSON.stringify(czech), hasPublicOriginal ? JSON.stringify(gate.original) : null, notice, gate.edition?.scope ?? null]);
   await tx.run(`INSERT INTO public_category_member SELECT c.ancestor_id,?,? FROM category_ancestor c
     JOIN public_category p ON p.id=c.ancestor_id WHERE c.category_id=?`, [articleId, releaseSeq, categoryId]);
 }

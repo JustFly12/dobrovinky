@@ -134,7 +134,7 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
       const row = await first(tx, `SELECT i.*,p.name FROM source_item i JOIN publisher p ON p.id=i.publisher_id
         WHERE i.id=?`, [itemId]);
       if (!row) throw new DbError("Unknown editorial item");
-      const reviews = await tx.query(`SELECT r.id,r.stage,r.decision,r.attempt,r.flags,r.tags FROM review r
+      const reviews = await tx.query(`SELECT r.id,r.stage,r.decision,r.raw_decision,r.stress,r.rubric_version,r.attempt,r.flags,r.tags,r.reasons FROM review r
         JOIN source_item i ON i.id=r.item_id WHERE i.id=? AND
         ((r.stage='summary' AND r.digest=i.content_digest) OR (r.stage='full' AND r.digest=i.stage_digest))
         ORDER BY r.attempt DESC`, [itemId]);
@@ -143,7 +143,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
         candidate: { sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), url: str(row, "canonical_url"),
           headline: str(row, "headline"), description: optionalStr(row, "description"), language: str(row, "language") },
         reviews: reviews.map(r => ({ id: str(r, "id"), stage: str(r, "stage"), decision: str(r, "decision"),
-          attempt: num(r, "attempt"), flags: parse<string[]>(r, "flags"), tags: parse<string[]>(r, "tags") })) };
+          attempt: num(r, "attempt"), rubricVersion: str(r, "rubric_version"), rawDecision: str(r, "raw_decision"),
+          stress: optionalNum(r, "stress"), reasons: parse<string[]>(r, "reasons"), flags: parse<string[]>(r, "flags"), tags: parse<string[]>(r, "tags") })) };
     }),
     prepareAndSchedule: (fence: Fence, input: ArticlePreparation) => fenced(fence, async (tx, now) => {
       const article = await publication.prepareArticle(tx, input);

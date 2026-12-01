@@ -49,7 +49,9 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     const url = pauseTranslation ? "https://news.mit.edu/2026/library-garden-telescope-1101" : "https://publisher.example.org/stories/library-telescope";
     const imageUrl = pauseTranslation ? "https://news.mit.edu/sites/default/files/telescope.png" : "https://publisher.example.org/images/telescope.png";
     const paragraphs = ["Several observers assembled their own instrument and left detailed notes for everyone who used the community garden. Careful measurements from a nearby observatory confirmed their records the following week.", "The library printed the instructions and marked the calendar with moonless evenings. Future visitors will be able to follow the same directions and verify the original set of observations for themselves."];
+    paragraphs[1] += " Club members retained their original handwritten logs for the reader to consult.".repeat(51);
     const translated = ["Několik pozorovatelů sestavilo vlastní přístroj a zanechalo podrobné poznámky pro všechny návštěvníky komunitní zahrady. Pečlivá měření z nedaleké observatoře jejich záznamy potvrdila následující týden.", "Knihovna vytiskla pokyny a vyznačila v kalendáři večery bez měsíce. Budoucí návštěvníci budou moci postupovat podle stejných pokynů a sami ověřit původní pozorování."];
+    const condensed = [translated.join(" ")];
     const body = pauseTranslation
       ? `<main><h1>Library builds a community telescope</h1><div class="news-article--dek">Library volunteers record how they assembled a new observing tool.</div><div class="paragraph--type--content-block-text"><p>${paragraphs[0]}</p><figure><img src="${imageUrl}"><figcaption>Photo: Fixture Photographer</figcaption></figure><p>${paragraphs[1]}</p></div></main>`
       : `<article><h1>Library builds a community telescope</h1><div itemprop="articleBody"><p>${paragraphs[0]}</p><figure><img src="${imageUrl}"><figcaption>Photo: Fixture Photographer</figcaption></figure><p>${paragraphs[1]}</p></div></article>`;
@@ -81,16 +83,16 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
         const payload = JSON.parse(String(init?.body));
         const schema = payload.text.format.name; schemas.push(schema);
         const input = JSON.parse(payload.input[0].content[0].text);
-        if (schema === "editorial_full_v1") fullLanguages.push(input.language);
+        if (schema === "editorial_full_v2") fullLanguages.push(input.language);
         let output: unknown;
         if (schema.startsWith("editorial_summary") || schema.startsWith("editorial_full")) output = input.headline === "A community celebration"
           ? { snapshot: input.snapshot, stress: 4, core_subject_traumatic: true, flags: [], topic_tags: ["incident"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null, decision: "reject", confidence: 1, reason: "Traumatic central subject" }
-          : { snapshot: input.snapshot, stress: 0, core_subject_traumatic: false, flags: [], topic_tags: ["astronomy"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null, decision: "publish", confidence: 1, reason: "Supported community science" };
+          : { snapshot: input.snapshot, stress: 0, core_subject_traumatic: false, flags: schema === "editorial_summary_v2" ? ["needs_context"] : [], topic_tags: ["astronomy"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null, decision: schema === "editorial_summary_v2" ? "uncertain" : "publish", confidence: 1, reason: "Community science" };
         else if (schema === "editorial_image") output = { binding: input.binding, safe: true, relevant: true, credited: true, depicts: "actual-subject", alt: "Komunitní dalekohled", crops: Object.fromEntries(input.cropOrder.map((role: string) => [role, true])) };
-        else if (schema === "article_translation_v1") {
+        else if (schema === "article_edition_v2") {
           const text: Record<string, string> = { headline: "Knihovna sestavila komunitní dalekohled", perex: "Dobrovolníci knihovny zaznamenali, jak sestavili nový pozorovací přístroj.", p0: translated[0], p1: translated[1], c0: "Foto: Fixture Photographer" };
-          output = { snapshot: input.snapshot, segments: input.segments.map((s: { id: string }) => ({ id: s.id, text: text[s.id] })) };
-        } else if (schema === "article_fidelity_v1") output = { snapshot: input.snapshot, decision: "pass", issues: [] };
+          output = { snapshot: input.snapshot, headline: text.headline, perex: text.perex, paragraphs: condensed, captions: [text.c0], scope: "shortened" };
+        } else if (schema === "article_editioncheck_v2") output = { snapshot: input.snapshot, decision: "pass", issues: [] };
         else throw new Error("Unexpected schema: " + schema);
         return new Response(JSON.stringify({ id: "receipt-" + schemas.length, model: "recorded", status: "completed", usage: { input_tokens: 100, output_tokens: 100 }, output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }] }), { status: 200 });
       } });
@@ -109,7 +111,7 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
         expect(budgetPaused).toBe(true);
         expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
         expect(schemas).toContain("editorial_image");
-        expect(schemas).not.toContain("article_translation_v1");
+        expect(schemas).not.toContain("article_edition_v2");
         expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(0);
         const pausedDb = new DatabaseSync(target.filename, { readOnly: true });
         try {
@@ -124,13 +126,13 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     const cards = await reader.scanCards({ limit: 10 });
     expect(cards.cards).toHaveLength(1);
     const article = await reader.getArticle(cards.cards[0].slug);
-    expect(article).toMatchObject({ original: { paragraphs }, czech: { paragraphs: translated }, image: { normalizedUrl: imageUrl, credit: "Fixture Photographer" } });
+    expect(article).toMatchObject({ original: { paragraphs }, czech: { paragraphs: condensed }, editionScope: "shortened", image: { normalizedUrl: imageUrl, credit: "Fixture Photographer" } });
     expect(fullLanguages).toEqual(["en"]);
     expect(JSON.stringify(article)).toContain(url);
     expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
     expect(requests).not.toContain("https://news.mit.edu/2026/community-celebration-1102");
     expect(JSON.stringify(cards.cards)).not.toContain("community celebration");
-    expect(schemas).toEqual(expect.arrayContaining(["editorial_summary_v1", "editorial_full_v1", "editorial_image", "article_translation_v1", "article_fidelity_v1"]));
+    expect(schemas).toEqual(expect.arrayContaining(["editorial_summary_v2", "editorial_full_v2", "editorial_image", "article_edition_v2", "article_editioncheck_v2"]));
     expect(await worker.tick()).toMatchObject({ status: "ran" });
     expect(await worker.tick()).toMatchObject({ status: "coalesced" });
     expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(1);
@@ -155,7 +157,7 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
           const detail = await fetch(server.url + "/clanek/" + cards.cards[0].slug);
           expect(detail.status).toBe(200);
           const detailHtml = await detail.text();
-          for (const text of [...paragraphs, ...translated, url]) expect(detailHtml).toContain(text);
+          for (const text of [...paragraphs, ...condensed, "Zkrácená česká verze článku.", url]) expect(detailHtml).toContain(text);
         } finally { await server.stop(); }
       } finally { await workspace.cleanup(); }
     }
@@ -163,6 +165,24 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     try {
       expect(db.prepare("SELECT count(*) AS n FROM llm_usage WHERE status='confirmed'").get()?.n).toBe(6);
       expect(db.prepare("SELECT stage FROM source_item WHERE external_id='t3_rejected'").get()?.stage).toBe("rejected");
+      expect(db.prepare(`SELECT decision,raw_decision,flags FROM review WHERE stage='summary' AND decision='hold'`).get())
+        .toEqual({ decision: "hold", raw_decision: "hold", flags: '["needs_context"]' });
+      expect(db.prepare(`SELECT e.scope,v.paragraphs,u.status FROM czech_edition e
+        JOIN article_version v ON v.id=e.original_version_id JOIN llm_usage u ON u.request_id=e.fidelity_usage_id`).get())
+        .toEqual({ scope: "shortened", paragraphs: JSON.stringify(paragraphs), status: "confirmed" });
     } finally { db.close(); }
+    const restoreFence = (await writer.claim({ job: "restore", owner: "fixture", dueAt: now, ttlMs: 180_000 }))!;
+    if (pauseTranslation) {
+      const writable = new DatabaseSync(target.filename);
+      try {
+        writable.exec(`UPDATE editorial_model_result SET response_json=json_set(response_json,
+          '$.decision','hold','$.issues',json_array('A material fact differed.'))
+          WHERE usage_id=(SELECT fidelity_usage_id FROM czech_edition)`);
+      } finally { writable.close(); }
+      await expect(writer.beginRestoredIncarnation(restoreFence)).rejects.toThrow("fidelity assessment did not pass");
+    } else {
+      await writer.beginRestoredIncarnation(restoreFence);
+    }
+    expect(await reader.getArticle(cards.cards[0].slug)).toEqual(article);
   } finally { reader.close(); writer.close(); rmSync(dir, { recursive: true, force: true }); }
 });

@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { parseArgs } from "node:util";
 import { completeText, digest } from "../../lib/db/store";
-import type { Fence, PreparedTranslation } from "../../lib/db/types";
+import type { Fence, PreparedCzechEdition, TextVersion } from "../../lib/db/types";
 import { createWriter, type PublicationWriter } from "../../lib/db/writer";
 import { extractArticle } from "../../lib/ingestion/article";
 import { elements, isElement, parseHtml } from "../../lib/ingestion/html";
@@ -13,11 +13,11 @@ import { buildProfile, type TasteProfile } from "../../worker/editorial-review/p
 import { openRatings } from "../../worker/editorial-review/ratings";
 import { createEditorialModel, EditorialBudgetPause, hash, readModelRates, type EditorialModel, type ModelCall } from "../../worker/editorial/model";
 import { assessScreening, matchesKeys, rubricVersion, screeningRequest, type ScreeningInput } from "../../worker/editorial/policy";
-import { translateArticle } from "../../worker/editorial/translation";
+import { writeCzechEdition } from "../../worker/editorial/edition";
 
 const localDirectory = ".local/direct-news-launch";
 const database = localDirectory + "/news.sqlite";
-const artifactPath = localDirectory + "/one-story-review.json";
+const artifactPath = localDirectory + "/one-story-review-v2.json";
 interface StoryBinding {
   id: string;
   sourceId: string;
@@ -26,8 +26,8 @@ interface StoryBinding {
   captureSha256: string;
 }
 type Assessment = ReturnType<typeof assessScreening>;
-interface ReviewArtifact {
-  schemaVersion: 1;
+export interface ReviewArtifact {
+  schemaVersion: 2;
   itemId: string;
   sourceUrl: string;
   captureSha256: string;
@@ -38,7 +38,8 @@ interface ReviewArtifact {
   ownerProfile: { revisions: number; labels: number; signals: number };
   summary?: Assessment;
   full?: Assessment;
-  czech?: PreparedTranslation;
+  original: TextVersion;
+  czech?: PreparedCzechEdition;
   receipts: { purpose: ModelCall["purpose"]; attempt: ModelCall["attempt"]; usageId: string }[];
 }
 
@@ -123,11 +124,11 @@ export async function reviewOne(options: {
   }
 
   async function assessOne(fence: Fence) {
-    const artifact: ReviewArtifact = { schemaVersion: 1, itemId: binding.id, sourceUrl: binding.url,
+    const artifact: ReviewArtifact = { schemaVersion: 2, itemId: binding.id, sourceUrl: binding.url,
       captureSha256: binding.captureSha256, rubricVersion, reviewedAt: new Date(now()).toISOString(),
-      status: "hold", reason: "summary-unavailable", ownerProfile: { revisions: profile.revisionCount,
+      status: "hold", reason: "summary-unavailable", original: input.original, ownerProfile: { revisions: profile.revisionCount,
         labels: profile.labelCount, signals: input.ownerEvidence.length }, receipts: [] };
-    const subject = "private-one-story/" + binding.id + "/" + binding.inputDigest + "/" + binding.captureSha256;
+    const subject = "private-one-story-v2/" + binding.id + "/" + binding.inputDigest + "/" + binding.captureSha256;
     let phase: "summary" | "full" | "translation" | "fidelity" = "summary";
 
     async function request(purpose: typeof phase, prompt: ModelCall["prompt"], attempt: ModelCall["attempt"]) {
@@ -151,7 +152,7 @@ export async function reviewOne(options: {
 
     try {
       artifact.summary = await screen("summary", input.summary, input.summaryPrompt);
-      if (artifact.summary.review.decision !== "pass") {
+      if (artifact.summary.review.decision !== "pass" && !artifact.summary.needsFullText) {
         artifact.status = artifact.summary.review.decision;
         artifact.reason = "summary-" + artifact.status;
         return artifact;
@@ -163,12 +164,11 @@ export async function reviewOne(options: {
         return artifact;
       }
       phase = "translation";
-      const czech = await translateArticle({ original: input.original, extractionId: "private-" + input.fullDigest,
-        extractionDigest: input.fullDigest, fullReviewId: artifact.full.review.id, id: "private-cs-" + binding.id },
+      artifact.czech = await writeCzechEdition({ original: input.original, extractionId: "private-" + input.fullDigest,
+        extractionDigest: input.fullDigest, fullReviewId: artifact.full.review.id, id: "private-cs-edition-v2-" + binding.id },
       { strongerModel: model.strongerModel, request });
-      if (czech) artifact.czech = czech;
       artifact.status = "pass";
-      artifact.reason = czech ? "full-review-and-czech-fidelity-passed" : "full-review-passed";
+      artifact.reason = "full-review-and-czech-edition-passed";
     } catch (error) {
       // The private preview preserves any completed assessment and uses an
       // operator-safe reason for failures. The shared journal keeps liability.

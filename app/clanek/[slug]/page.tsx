@@ -1,4 +1,5 @@
 import { notFound } from 'next/navigation';
+import { CzechEditionNotice } from '../../../lib/db/editorial-evidence';
 import type { TextVersion } from '../../../lib/db/types';
 import { illustrationLabel, isVisualImage, renderedImage } from '../../../lib/web/media';
 import { MobileShell } from '../../mobile-shell';
@@ -27,16 +28,16 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
   const { czech, original, publisher } = article;
   const image = renderedImage(article.image, 'article-lead');
   if (!image || !isCzech(czech.language) || !complete(czech)) notFound();
-  if (original && (isCzech(original.language) || !complete(original) || !article.translationNotice ||
-    original.paragraphs.length !== czech.paragraphs.length || original.captions.length !== czech.captions.length)) notFound();
+  const notice = article.editionScope ? CzechEditionNotice[article.editionScope] : article.translationNotice;
+  if (original && (isCzech(original.language) || !complete(original) || !notice ||
+    (!article.editionScope && original.paragraphs.length !== czech.paragraphs.length) || original.captions.length !== czech.captions.length)) notFound();
   const fixture = isVisualImage(article.image);
   const timestamp = publisher.publishedAt ?? article.releasedAt;
-  const translation = original && article.translationNotice ? {
+  const translation = original ? {
     languageName: languageName(original.language),
-    notice: article.translationNotice,
     original,
   } : undefined;
-  return <MobileShell catalog={catalog}><Article czech={czech} translated={translation} fixture={fixture}
+  return <MobileShell catalog={catalog}><Article czech={czech} translated={translation} notice={notice} fixture={fixture}
     photo={{ ...image, credit: article.image.credit, creator: article.image.creator, sourceUrl: article.image.sourcePageUrl,
       license: article.image.license, licenseUrl: article.image.licenseUrl, illustrationCaption: illustrationLabel(article.image) }}
     publisher={publisher} date={fixture ? undefined : { iso: new Date(timestamp).toISOString(), label: publisher.publishedAt !== null ? date.format(timestamp) : `Vydáno v Dobrovinkách ${date.format(timestamp)}` }} /></MobileShell>;

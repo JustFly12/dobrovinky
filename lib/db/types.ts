@@ -229,6 +229,11 @@ export interface PreparedTranslation extends TextVersion {
   escalationUsageId?: string;
 }
 
+export interface PreparedCzechEdition extends PreparedTranslation {
+  scope: "full" | "shortened";
+  fidelityUsageId: string;
+}
+
 export interface ArticlePreparation {
   id: string;
   slug: string;
@@ -242,6 +247,7 @@ export interface ArticlePreparation {
   tags: string[];
   originalId: string;
   translation?: PreparedTranslation;
+  edition?: PreparedCzechEdition;
 }
 export interface HoldArticleInput { articleId: string; expectedRevision: number; reason: string }
 export interface ScheduleInput { articleId: string; expectedRevision: number; dueAt: number; policyVersion: string }
@@ -286,6 +292,7 @@ export interface PublicArticle extends PublicCard {
   czech: TextVersion;
   original: TextVersion | null;
   translationNotice: string | null;
+  editionScope?: PreparedCzechEdition["scope"];
 }
 export type RefreshKind = "release" | "withdraw" | "source-off" | "publisher-off" | "feature" | "categories" | "jokes" | "restore";
 export interface PublicChange {

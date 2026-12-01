@@ -187,7 +187,7 @@ it("runs RSS-only news-tick across restarts and renders English and Czech publis
       const input = JSON.parse(payload.input[0].content[0].text);
       calls.push({ schema, input });
       let output;
-      if (schema === "editorial_summary_v1" || schema === "editorial_full_v1") {
+      if (schema === "editorial_summary_v2" || schema === "editorial_full_v2") {
         const reject = input.headline === rejected.headline;
         output = { snapshot: input.snapshot, stress: reject ? 4 : 0, core_subject_traumatic: reject, flags: [],
           topic_tags: ["science"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null,
@@ -195,10 +195,12 @@ it("runs RSS-only news-tick across restarts and renders English and Czech publis
       } else if (schema === "editorial_image") {
         output = { binding: input.binding, safe: true, relevant: true, credited: true, depicts: "actual-subject",
           alt: "Ilustrační popis snímku", crops: Object.fromEntries(input.cropOrder.map((role: string) => [role, true])) };
-      } else if (schema === "article_translation_v1") {
-        output = { snapshot: input.snapshot, segments: input.segments.map(({ id }: { id: keyof typeof translated }) =>
-          ({ id, text: translated[id] })) };
-      } else if (schema === "article_fidelity_v1") {
+      } else if (schema === "article_edition_v2") {
+        const native = input.original.language === "cs";
+        output = { snapshot: input.snapshot, scope: "full", headline: native ? czech.headline : translated.headline,
+          perex: native ? "Vědci popsali další výsledky společného výzkumu." : translated.perex,
+          paragraphs: native ? czech.paragraphs : [translated.p0, translated.p1], captions: native ? input.original.captions : [translated.c0] };
+      } else if (schema === "article_editioncheck_v2") {
         output = { snapshot: input.snapshot, decision: "pass", issues: [] };
       } else throw new Error("Unexpected model schema");
       return new Response(JSON.stringify({ id: "receipt-" + calls.length, model: "recorded", status: "completed",
@@ -229,8 +231,8 @@ it("runs RSS-only news-tick across restarts and renders English and Czech publis
       expect(publicArticles).toEqual(expect.arrayContaining([
         expect.objectContaining({ publisher: { name: science.publisher.name, url: czech.url,
           byline: czech.byline, publishedAt: Date.parse(published) },
-        original: null, translationNotice: null, czech: expect.objectContaining({
-          language: "cs", headline: czech.headline, perex: czech.perex, paragraphs: czech.paragraphs,
+        original: null, translationNotice: null, editionScope: "full", czech: expect.objectContaining({
+          language: "cs", headline: czech.headline, perex: "Vědci popsali další výsledky společného výzkumu.", paragraphs: czech.paragraphs,
         }), image: expect.objectContaining({ normalizedUrl: czech.image, credit: czech.credit }) }),
         expect.objectContaining({ publisher: { name: mit.publisher.name, url: english.url,
           byline: english.byline, publishedAt: Date.parse(published) },
@@ -264,10 +266,10 @@ it("runs RSS-only news-tick across restarts and renders English and Czech publis
       expect(requests.filter(request => request === url)).toHaveLength(1);
     }
     expect(requests).not.toContain(rejected.url);
-    expect(calls.filter(({ schema }) => schema === "editorial_full_v1").map(({ input }) =>
+    expect(calls.filter(({ schema }) => schema === "editorial_full_v2").map(({ input }) =>
       [input.language, input.paragraphs])).toEqual(expect.arrayContaining([["en", english.paragraphs], ["cs", czech.paragraphs]]));
     expect(calls.filter(({ schema }) => schema.startsWith("article_")).map(({ schema }) => schema))
-      .toEqual(["article_translation_v1", "article_fidelity_v1"]);
+      .toEqual(["article_edition_v2", "article_editioncheck_v2", "article_edition_v2", "article_editioncheck_v2"]);
 
     if (process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
       const now = Date.now();
@@ -288,7 +290,7 @@ it("runs RSS-only news-tick across restarts and renders English and Czech publis
             return response.text();
           };
           const home = await fetchText("/");
-          for (const text of [czech.headline, czech.perex, translated.headline, translated.perex]) expect(home).toContain(text);
+          for (const text of [czech.headline, "Vědci popsali další výsledky společného výzkumu.", translated.headline, translated.perex]) expect(home).toContain(text);
           for (const story of [rejected, incomplete, unrelated]) expect(home).not.toContain(story.headline);
           for (const publicArticle of publicArticles) {
             if (!publicArticle) throw new Error("No released article");

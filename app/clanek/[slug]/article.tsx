@@ -7,10 +7,10 @@ import styles from './article.module.css';
 type Photo = { src: string; width: number; height: number; alt: string; credit: string; creator: string | null;
   sourceUrl: string; license: string | null; licenseUrl: string | null; illustrationCaption?: string };
 type Publisher = { name: string; url: string; byline: string | null };
-type Translation = { languageName: string; notice: string; original: TextVersion };
+type Translation = { languageName: string; original: TextVersion };
 
-export default function Article({ photo, publisher, czech, translated, fixture, date }: {
-  photo: Photo; publisher: Publisher; czech: TextVersion; translated?: Translation; fixture: boolean;
+export default function Article({ photo, publisher, czech, translated, notice, fixture, date }: {
+  photo: Photo; publisher: Publisher; czech: TextVersion; translated?: Translation; notice: string | null; fixture: boolean;
   date?: { iso: string; label: string };
 }) {
   const [original, setOriginal] = useState(false);
@@ -28,7 +28,7 @@ export default function Article({ photo, publisher, czech, translated, fixture, 
         </div>}
         <p className={styles.attribution}>Vydavatel: {publisher.name}</p>
         {date && <p className={styles.attribution}>{publisher.byline && <>{publisher.byline} · </>}<time dateTime={date.iso}>{date.label}</time></p>}
-        {translated && <p className={styles.notice}>{translated.notice}</p>}
+        {notice && <p className={styles.notice}>{notice}</p>}
         <a className={styles.source} href={publisher.url}>Přejít na zdroj článku</a>
       </div>
       <figure className={styles.figure}>

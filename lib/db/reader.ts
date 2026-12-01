@@ -120,7 +120,7 @@ export function createReader(target: DatabaseTarget, options: { clock?: () => nu
     getArticle: (slug: string, expectedVisibility?: Pick<DbState, "incarnation" | "visibilityEpoch">) =>
       db.read(async tx => {
         verifyVisibility(await publicState(tx), expectedVisibility);
-        const row = await first(tx, `SELECT ${cardFields},a.publisher,a.czech,a.original,a.translation_notice,
+        const row = await first(tx, `SELECT a.*,
           c.slug AS category_slug,c.label,c.parent_id FROM public_article a
           JOIN public_category c ON c.id=a.category_id WHERE a.delivery_verified=1 AND a.slug=?`, [nonempty(slug, "slug")]);
         if (!row) return null;
@@ -130,6 +130,7 @@ export function createReader(target: DatabaseTarget, options: { clock?: () => nu
           publisher: parse(row, "publisher"), czech: parse(row, "czech"),
           original: row.original === null ? null : parse(row, "original"),
           translationNotice: optionalStr(row, "translation_notice"),
+          ...(row.edition_scope === "full" || row.edition_scope === "shortened" ? { editionScope: row.edition_scope } : {}),
         };
         return article;
       }),

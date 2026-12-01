@@ -640,7 +640,7 @@ it("restores a real v2 database without re-exposing its unbound foreign publicat
       .get(foreign.id)?.paragraph).toBe("Údaj z jiného příběhu.");
   } finally { legacy.close(); }
 
-  expect(await migrator.migrate()).toEqual({ from: 2, to: 10, applied: [3, 4, 5, 6, 7, 8, 9, 10] });
+  expect(await migrator.migrate()).toEqual({ from: 2, to: 11, applied: [3, 4, 5, 6, 7, 8, 9, 10, 11] });
   const writer = createWriter(target, { clock: f.clock, mediaDeliveryOrigin: mediaOrigin });
   const reader = createReader(target);
   closes.push(() => reader.close(), () => writer.close());

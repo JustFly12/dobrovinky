@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { needsFullArticle, releasePolicyVersion } from "../../lib/db/editorial-evidence";
 import type { Fence, SourceItemState } from "../../lib/db/types";
 import type { PublicationWriter } from "../../lib/db/writer";
 import type { ImageStorageConfig } from "../../lib/images/storage";
@@ -9,7 +10,7 @@ import { createPublicationWorker } from "../publication/cycle";
 import { imageVerifier } from "./image";
 import { EditorialBudgetPause, hash, type EditorialModel } from "./model";
 import { assessScreening, rubricVersion, screeningRequest, type ScreeningInput } from "./policy";
-import { translateArticle } from "./translation";
+import { writeCzechEdition } from "./edition";
 
 type Queued = Awaited<ReturnType<PublicationWriter["listStageItems"]>>[number];
 
@@ -22,7 +23,7 @@ export function createNewsWorker(options: {
   const { writer, model, clock, network } = options;
   const now = clock?.now ?? Date.now;
   const ingestion = options.ingestion ?? createIngestion({ writer, clock, ...network });
-  const publication = createPublicationWorker({ writer, clock: now, policyVersion: rubricVersion, deliverRefresh: options.deliverRefresh });
+  const publication = createPublicationWorker({ writer, clock: now, policyVersion: releasePolicyVersion, deliverRefresh: options.deliverRefresh });
   const lease = 180_000;
   function change(fence: Fence, item: SourceItemState, result: Parameters<typeof writer.commitStage>[1]["result"]) {
     return writer.commitStage(fence, { itemId: item.id, expectedStage: item.stage, expectedRevision: item.revision,
@@ -40,7 +41,7 @@ export function createNewsWorker(options: {
       ownerEvidence: options.ownerEvidence };
     const prompt = screeningRequest(input);
     let current: SourceItemState = item;
-    const previous = context.reviews.find(r => r.stage === stage);
+    const previous = context.reviews.find(r => r.stage === stage && r.rubricVersion === rubricVersion);
     const snapshotFlag = "screen-snapshot=" + hash(prompt.input);
     if (previous && (previous.attempt !== 0 || previous.decision !== "hold" || !model.strongerModel ||
         !previous.flags.includes(snapshotFlag))) {
@@ -49,7 +50,7 @@ export function createNewsWorker(options: {
     const attempts: Array<0 | 1> = previous ? [1] : [0, 1];
     for (const attempt of attempts) {
       await writer.heartbeat(fence, lease);
-      const result = await model.request(fence, { purpose: stage, attempt, item: current, subject: item.id + "/" + item.inputDigest, prompt });
+      const result = await model.request(fence, { purpose: stage, attempt, item: current, subject: rubricVersion + "/" + item.id + "/" + item.inputDigest, prompt });
       const assessed = assessScreening(input, result.output, { ...result, attempt,
         id: "review-" + hash(JSON.stringify([item.id, stage, item.inputDigest, attempt, result.usageId])) });
       if (assessed.canEscalate) assessed.review.flags.push(snapshotFlag);
@@ -65,7 +66,7 @@ export function createNewsWorker(options: {
 
   async function prepare(fence: Fence, item: Queued) {
     const { reviews } = await writer.editorialContext(item.id);
-    const summary = reviews.find(r => r.stage === "summary" && r.decision === "pass");
+    const summary = reviews.find(r => r.stage === "summary" && (r.decision === "pass" || needsFullArticle(r)));
     const full = reviews.find(r => r.stage === "full" && r.decision === "pass");
     const categoryId = full?.flags.find(flag => flag.startsWith("category="))?.slice(9);
     const original = await writer.getCurrentExtraction(item.id, item.inputDigest);
@@ -79,15 +80,15 @@ export function createNewsWorker(options: {
       if (result.status !== "verified") return false;
       image = result;
     }
-    const translation = await translateArticle({ original, extractionId: original.id,
-      extractionDigest: original.extractedDigest, fullReviewId: full.id, id: "cs-" + id },
+    const edition = await writeCzechEdition({ original, extractionId: original.id,
+      extractionDigest: original.extractedDigest, fullReviewId: full.id, id: "cs-edition-v2-" + id },
     { strongerModel: model.strongerModel, request: async (purpose, prompt, attempt) => {
       await writer.heartbeat(fence, lease);
-      return model.request(fence, { purpose, prompt, attempt, item, subject: item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
+      return model.request(fence, { purpose, prompt, attempt, item, subject: rubricVersion + "/" + item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
     } });
     await writer.prepareAndSchedule(fence, { id, slug: id, item, categoryId, summaryReviewId: summary.id,
       fullReviewId: full.id, imageId: image.imageId, imageReviewId: image.imageReviewId, tags: full.tags,
-      originalId: "original-" + id, translation, policyVersion: rubricVersion });
+      originalId: "original-" + id, edition, policyVersion: releasePolicyVersion });
     return true;
   }
 

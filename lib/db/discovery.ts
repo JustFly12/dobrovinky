@@ -1,3 +1,4 @@
+import { needsFullArticle } from "./editorial-evidence";
 import { isPreviousJokeAdapter, JOKE_ADAPTER_VERSION } from "../jokes/adapters";
 import { randomUUID } from "node:crypto";
 import { httpsUrl } from "../ingestion/network-policy";
@@ -300,13 +301,15 @@ export function computeExtractionDigest(input: Omit<ExtractionInput, "extractedD
 export async function recordReview(tx: Session, subjectId: string, stage: "summary" | "full" | "image" | "joke",
   targetDigest: string, review: ReviewInput) {
   const subjectColumn = stage === "joke" ? "joke_id" : "item_id";
-  const prior = await tx.query(`SELECT id,attempt,decision FROM review WHERE ${subjectColumn}=? AND stage=? AND digest=? ORDER BY attempt`,
-    [subjectId, stage, targetDigest]);
+  const screening = stage === "summary" || stage === "full";
+  const prior = await tx.query(`SELECT id,attempt,decision FROM review WHERE ${subjectColumn}=? AND stage=? AND digest=?
+      ${screening ? "AND rubric_version=?" : ""} ORDER BY attempt`,
+    screening ? [subjectId, stage, targetDigest, review.rubricVersion] : [subjectId, stage, targetDigest]);
   if (prior.length && !(prior.length === 1 && prior[0].attempt === 0 && prior[0].decision === "hold" && review.attempt === 1) ||
       !prior.length && review.attempt !== 0) throw new DbError("Review attempt already consumed or escalation unauthorized");
-  if (review.usageId && review.decision === "pass" &&
+  if (review.usageId && (review.decision === "pass" || (stage === "summary" && needsFullArticle(review))) &&
       !await first(tx, "SELECT 1 FROM llm_usage WHERE request_id=? AND status='confirmed'", [review.usageId])) {
-    throw new DbError("Passing billable review requires a confirmed usage receipt");
+    throw new DbError("Qualifying billable review requires a confirmed usage receipt");
   }
   return tx.run(`INSERT INTO review (id,item_id,joke_id,stage,digest,rubric_version,prompt_version,model,attempt,
     schema_version,stress,interest,credibility,novelty,confidence,flags,tags,reasons,image_decision,raw_decision,decision,usage_id)
@@ -344,10 +347,14 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
       stage = result.review.decision === "pass" ? (result.kind === "summary" ? "summary-passed" : "full-passed")
         : result.review.decision === "reject" ? "rejected" : result.review.attempt === 1 ? "held" : input.expectedStage;
       reason = result.review.decision === "pass" ? null : `${result.kind}-${result.review.decision}`;
+      if (result.kind === "summary" && needsFullArticle(result.review)) {
+        stage = "summary-passed";
+        reason = "summary-needs-full-text";
+      }
       break;
     }
     case "extraction": {
-      if (input.expectedStage !== "summary-passed") throw new DbError("Extraction requires an accepted summary");
+      if (input.expectedStage !== "summary-passed") throw new DbError("Extraction requires summary clearance");
       const e = result.extraction;
       const differentLanguage = e.outcome === "clean" && e.language.toLowerCase() !== str(row, "language").toLowerCase();
       const discovered = requiresRedditBinding(row);
@@ -615,7 +622,7 @@ export async function getArticleFetchAttempt(tx: Session, itemId: string) {
 export async function reserveArticleFetch(tx: Session, now: number, item: SourceItemState, sourceRevision?: number) {
   const row = await itemRow(tx, item.id);
   assertCurrentItem(row, item);
-  if (item.stage !== "summary-passed") throw new DbError("Article fetch requires a passed summary");
+  if (item.stage !== "summary-passed") throw new DbError("Article fetch requires summary clearance");
   if (sourceRevision !== undefined && sourceRevision !== num(row, "source_revision")) throw new DbError("Stale fetch source revision");
   const prior = await getArticleFetchAttempt(tx, item.id);
   if (prior) return { ...prior, created: false, url: str(row, "canonical_url") };

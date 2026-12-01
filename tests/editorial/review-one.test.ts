@@ -33,11 +33,13 @@ const capture = Buffer.from(body);
 
 it.each([
   { scenario: "summary rejection", summary: "reject", full: "publish", status: "reject", purposes: ["summary"] },
-  { scenario: "summary uncertainty", summary: "uncertain", full: "publish", status: "hold", purposes: ["summary"] },
+  { scenario: "thin summary", summary: "uncertain", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
   { scenario: "full-text rejection", summary: "publish", full: "reject", status: "reject", purposes: ["summary", "full"] },
   { scenario: "provider failure", summary: "unavailable", full: "publish", status: "hold", purposes: ["summary"] },
-  { scenario: "full pass", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "translation", "fidelity"] },
-])("keeps a $scenario private and dispatches only the legitimate stages", async ({ summary, full, status, purposes }) => {
+  { scenario: "fidelity hold", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editioncheck"] },
+  { scenario: "unnecessary shortening", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition"] },
+  { scenario: "full pass", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
+])("keeps a $scenario private and dispatches only the legitimate stages", async ({ scenario, summary, full, status, purposes }) => {
   const root = mkdtempSync(join(tmpdir(), "dobrovinky-one-story-"));
   const target = { kind: "local" as const, filename: join(root, "queue.sqlite") };
   const migrator = createMigrator(target);
@@ -87,14 +89,15 @@ it.each([
             { tag: "gardens", ratings: "high", matching: 2, total: 2 },
           ]);
           if (purpose === "summary" && summary === "unavailable") return new Response(null, { status: 503 });
-          output = { snapshot, stress: 0, core_subject_traumatic: false, flags: [], topic_tags: ["gardens"],
+          output = { snapshot, stress: 0, core_subject_traumatic: false, flags: purpose === "summary" && summary === "uncertain" ? ["needs_context"] : [], topic_tags: ["gardens"],
             interest: 3, credibility: 3, novelty: 3, category: "priroda", image_ok: null,
             decision: purpose === "summary" ? summary : full, confidence: 0.9, reason: "Fixture assessment." };
         }
-        if (purpose === "translation") {
-          output = { snapshot, segments: input.segments.map(({ id }: { id: string }) => ({ id, text: translated[id] })) };
-        }
-        if (purpose === "fidelity") output = { snapshot, decision: "pass", issues: [] };
+        if (purpose === "edition") output = { snapshot, headline: translated.headline, perex: translated.perex,
+          paragraphs: [translated.p0, translated.p1], captions: [], scope: scenario === "unnecessary shortening" ? "shortened" : "full" };
+        if (purpose === "editioncheck") output = scenario === "fidelity hold"
+          ? { snapshot, decision: "hold", issues: ["A material source fact changed."] }
+          : { snapshot, decision: "pass", issues: [] };
         return Response.json({ id: "fixture-" + purpose, model: "fixture", status: "completed",
           output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
           usage: { input_tokens: 100, output_tokens: 50 } });
@@ -114,8 +117,9 @@ it.each([
     }
     expect(sent).toEqual([]);
     const result = await reviewOne(args);
-    expect(result).toMatchObject({ schemaVersion: 1, status, sourceUrl: url, itemId: item.id });
+    expect(result).toMatchObject({ schemaVersion: 2, status, sourceUrl: url, itemId: item.id });
     if (summary === "unavailable") expect(result.reason).toBe("summary-unavailable");
+    expect(result.original.paragraphs).toEqual(paragraphs);
     expect(result.czech?.paragraphs).toEqual(status === "pass" ? [translated.p0, translated.p1] : undefined);
     expect(JSON.parse(readFileSync(artifactPath, "utf8"))).toEqual(result);
     expect(statSync(artifactPath).mode & 0o777).toBe(0o600);

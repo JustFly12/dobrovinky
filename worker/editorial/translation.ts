@@ -83,7 +83,7 @@ function monthNames(language: string) {
 
 // Restrict normalization to the document locale. A comma in English and a
 // comma in Czech have different meanings. Avoid converting through floats.
-function numericFacts(value: string, language: string) {
+export function numericFacts(value: string, language: string, includeUnit = true) {
   const parts = new Intl.NumberFormat(language).formatToParts(12345.6);
   const decimal = parts.find(p => p.type === "decimal")?.value ?? ".";
   const grouping = parts.find(p => p.type === "group")?.value ?? ",";
@@ -95,7 +95,7 @@ function numericFacts(value: string, language: string) {
     const raw = match[0].replace(new RegExp(group, "gu"), "").replace(decimal, ".").replace("−", "-");
     const before = value.slice(0, match.index);
     const after = value.slice(match.index + match[0].length);
-    return raw + ":" + quantityUnit(before, after);
+    return includeUnit ? raw + ":" + quantityUnit(before, after) : raw;
   });
 }
 
@@ -185,7 +185,7 @@ function checkGrounding(source: Segment[], target: string[], language: string) {
   }
 }
 
-function semanticPass(output: unknown, snapshot: string) {
+export function semanticPass(output: unknown, snapshot: string) {
   if (!matchesKeys(output, fidelitySchema.required) || output.snapshot !== snapshot ||
       !Array.isArray(output.issues) || output.issues.length > 100 ||
       output.issues.some(v => typeof v !== "string" || !v.trim() || v.length > 512) ||

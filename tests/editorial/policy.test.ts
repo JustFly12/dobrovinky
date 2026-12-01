@@ -30,6 +30,19 @@ describe("editorial rubric", () => {
       canEscalate: false, review: { decision: "reject" },
     });
   });
+  it("defers thin summaries to the complete text while retaining affirmative disqualifiers", () => {
+    const summary: ScreeningInput = { ...story, stage: "summary", paragraphs: undefined, captions: undefined };
+    const thin = { ...response(summary), flags: ["needs_context"], decision: "uncertain", credibility: 1, confidence: 0.4 };
+    expect(assessScreening(summary, thin, meta)).toMatchObject({
+      needsFullText: true, canEscalate: false, review: { rawDecision: "hold", decision: "hold" },
+    });
+    for (const change of [{ core_subject_traumatic: true }, { flags: ["needs_context", "outrage_bait"] },
+      { stress: 3 }, { decision: "reject", flags: [] }]) {
+      expect(assessScreening(summary, { ...thin, ...change }, meta)).toMatchObject({
+        needsFullText: false, review: { decision: "reject" },
+      });
+    }
+  });
   it("permits top-interest seniors stories, leaving the daily cap to release", () => {
     expect(assessScreening(story, { ...response(), topic_tags: ["seniors_pensions"], interest: 4 }, meta).review.decision).toBe("pass");
   });
