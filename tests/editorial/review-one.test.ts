@@ -28,7 +28,7 @@ const translated: Record<string, string> = {
 };
 const body = `<html lang="en"><head><link rel="canonical" href="${url}"></head><body>
 <h1>Neighbors expand a garden</h1><p class="subcaption">Visitors can use the shared tools.</p>
-<div class="article-text">${paragraphs.map(p => "<p>" + p + "</p>").join("")}</div></body></html>`;
+<div class="article-text">${paragraphs.map(p => "<p>" + p + "</p>").join("")}<figure><img src="https://reasonstobecheerful.world/community-garden.jpg"><figcaption>Hope Evans carries a shovel. Credit: Sam Lake</figcaption></figure></div></body></html>`;
 const capture = Buffer.from(body);
 
 it.each([
@@ -36,15 +36,22 @@ it.each([
   { scenario: "thin summary", summary: "uncertain", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
   { scenario: "full-text rejection", summary: "publish", full: "reject", status: "reject", purposes: ["summary", "full"] },
   { scenario: "provider failure", summary: "unavailable", full: "publish", status: "hold", purposes: ["summary"] },
-  { scenario: "fidelity hold", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editioncheck"] },
-  { scenario: "unnecessary shortening", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition"] },
+  { scenario: "fidelity hold", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editioncheck", "editionrevise", "editioncheck"] },
+  { scenario: "unnecessary shortening", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editionrevise"] },
+  { scenario: "blank separators", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
+  { scenario: "empty body", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editionrevise", "editioncheck"] },
+  { scenario: "blank caption", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editionrevise", "editioncheck"] },
+  { scenario: "missing photo credit", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editionrevise", "editioncheck"] },
+  { scenario: "fidelity revision", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck", "editionrevise", "editioncheck"] },
+  { scenario: "fidelity unavailable", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editioncheck"] },
   { scenario: "full pass", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
 ])("keeps a $scenario private and dispatches only the legitimate stages", async ({ scenario, summary, full, status, purposes }) => {
   const root = mkdtempSync(join(tmpdir(), "dobrovinky-one-story-"));
   const target = { kind: "local" as const, filename: join(root, "queue.sqlite") };
   const migrator = createMigrator(target);
   try { await migrator.migrate(); } finally { migrator.close(); }
-  const writer = createWriter(target, { clock: () => at });
+  let now = at;
+  const writer = createWriter(target, { clock: () => now });
   try {
     await writer.putPublisher({ ...pilot.publisher, enabled: true });
     await writer.putSource({ ...pilot.source, enabled: true });
@@ -70,9 +77,10 @@ it.each([
       profile = buildProfile(ratings.revisions());
     } finally { ratings.close(); }
     const sent: string[] = [];
-    const model = createEditorialModel({ writer, apiKey: "fixture", projectId: "proj_fixture", journalPath,
-      primary: { model: "fixture", priceVersion: "fixture", expiresAt: at + 180_000, contextTokens: 100_000,
-        maxOutputTokens: 4096, inputMicroUsdPerMillion: 750_000, outputMicroUsdPerMillion: 4_500_000 },
+    const primary = { model: "fixture", priceVersion: "fixture", expiresAt: at + 180_000, contextTokens: 100_000,
+      maxOutputTokens: 4096, inputMicroUsdPerMillion: 750_000, outputMicroUsdPerMillion: 4_500_000 };
+    const model = createEditorialModel({ writer, apiKey: "fixture", projectId: "proj_fixture", journalPath, primary,
+      stronger: scenario === "fidelity revision" ? { ...primary, model: "fixture-stronger" } : undefined,
       now: () => at,
       transport: async (_, init) => {
         const payload = JSON.parse(String(init?.body));
@@ -93,18 +101,40 @@ it.each([
             interest: 3, credibility: 3, novelty: 3, category: "priroda", image_ok: null,
             decision: purpose === "summary" ? summary : full, confidence: 0.9, reason: "Fixture assessment." };
         }
-        if (purpose === "edition") output = { snapshot, headline: translated.headline, perex: translated.perex,
-          paragraphs: [translated.p0, translated.p1], captions: [], scope: scenario === "unnecessary shortening" ? "shortened" : "full" };
-        if (purpose === "editioncheck") output = scenario === "fidelity hold"
-          ? { snapshot, decision: "hold", issues: ["A material source fact changed."] }
-          : { snapshot, decision: "pass", issues: [] };
-        return Response.json({ id: "fixture-" + purpose, model: "fixture", status: "completed",
+        if (purpose === "edition" || purpose === "editionrevise") {
+          output = { snapshot, headline: translated.headline, perex: translated.perex,
+            paragraphs: [translated.p0, translated.p1], captions: ["Foto: Sam Lake"],
+            scope: scenario === "unnecessary shortening" ? "shortened" : "full" };
+          if (purpose === "edition") {
+            if (scenario === "blank separators") output.paragraphs = [translated.p0, "", translated.p1, " \t "];
+            if (scenario === "empty body") output.paragraphs = ["", " "];
+            if (scenario === "blank caption") output.captions = [" "];
+            if (scenario === "missing photo credit") output.captions = ["Hope Evans nese lopatu."];
+          } else {
+            expect(input.original.paragraphs).toEqual(paragraphs);
+            expect(input.previousDraft.snapshot).not.toBe(snapshot);
+            if (scenario === "fidelity revision" || scenario === "fidelity hold") {
+              expect(input.feedback).toEqual({ issues: ["A material source fact changed."] });
+            } else {
+              expect(input.feedback.category).toBe(scenario === "empty body" ? "invalid-body"
+                : (scenario === "blank caption" || scenario === "missing photo credit") ? "invalid-captions" : "invalid-scope");
+            }
+          }
+        }
+        if (purpose === "editioncheck") {
+          if (scenario === "fidelity unavailable") return new Response(null, { status: 503 });
+          if (scenario === "fidelity revision" && sent.includes("editionrevise")) expect(payload.model).toBe("fixture-stronger");
+          const hold = scenario === "fidelity hold" || scenario === "fidelity revision" && !sent.includes("editionrevise");
+          output = hold ? { snapshot, decision: "hold", issues: ["A material source fact changed."] }
+            : { snapshot, decision: "pass", issues: [] };
+        }
+        return Response.json({ id: "fixture-" + purpose, model: payload.model, status: "completed",
           output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
           usage: { input_tokens: 100, output_tokens: 50 } });
       },
     });
     const binding = { id: item.id, sourceId: pilot.source.id, url, inputDigest: item.inputDigest, captureSha256: hash(body) };
-    const args = { writer, model, binding, capture, artifactPath, profile, now: () => at };
+    const args = { writer, model, binding, capture, artifactPath, profile, now: () => now };
     await expect(reviewOne({ ...args, capture: Buffer.from(body + "tampered") })).rejects.toThrow("capture");
     const canonical = `<link rel="canonical" href="${url}">`;
     const invalidCaptures = ["", '<link rel="canonical">', '<link rel="canonical" href="#fragment">',
@@ -124,6 +154,16 @@ it.each([
     expect(JSON.parse(readFileSync(artifactPath, "utf8"))).toEqual(result);
     expect(statSync(artifactPath).mode & 0o777).toBe(0o600);
     await expect(reviewOne(args)).rejects.toThrow("exists");
+    if (scenario === "fidelity revision") {
+      now += 1_000;
+      const replay = await reviewOne({ ...args, artifactPath: join(root, "replay.json") });
+      expect(replay.czech).toEqual(result.czech);
+      expect(replay.receipts).toEqual(result.receipts);
+      expect(new Set(result.receipts.map(receipt => receipt.usageId)).size).toBe(purposes.length);
+      expect(result.receipts.at(-1)?.attempt).toBe(1);
+      expect(result.czech?.fidelityUsageId).toBe(result.receipts.at(-1)?.usageId);
+      expect(result.czech?.escalationUsageId).toBe(result.czech?.fidelityUsageId);
+    }
     expect(sent).toEqual(purposes);
     expect(readAttemptJournal(journalPath)).toHaveLength(purposes.length);
     expect(await writer.getItemState(item.id)).toEqual(item);
@@ -132,7 +172,7 @@ it.each([
       expect(db.prepare("SELECT COUNT(*) AS count FROM review").get()?.count).toBe(0);
       expect(db.prepare("SELECT COUNT(*) AS count FROM article").get()?.count).toBe(0);
       expect(db.prepare("SELECT status FROM llm_usage").all().map(row => row.status))
-        .toEqual(summary === "unavailable" ? ["unknown"] : purposes.map(() => "confirmed"));
+        .toEqual(purposes.map((purpose, i) => (summary === "unavailable" || scenario === "fidelity unavailable") && i === purposes.length - 1 ? "unknown" : "confirmed"));
     } finally { db.close(); }
   } finally { writer.close(); rmSync(root, { force: true, recursive: true }); }
 });
