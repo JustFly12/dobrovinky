@@ -25,7 +25,7 @@ The first slot publishes nothing. Two candidates ultimately publish with summary
 
 | Injected fault | Observed result |
 | --- | --- |
-| Publisher feed returns 503 | The previously published publisher's poll records `http-503`, observes backoff and eventually clears the error after a good response. No additional model call is made during the feed faults. |
+| Publisher feed returns 503 | The previously published publisher's poll records `http-503` and eventually clears the error after a good response. No additional model call is made during the feed faults. |
 | RSS contains an item followed by malformed XML | The poll records `feed-malformed`. None of the partial batch is admitted. |
 | Editorial model returns 503 during summary screening | The candidate is held with `editorial-screening-failed`, makes no publisher article request and leaves one unknown billing liability. |
 | Publisher HTML lacks the required article body template | The candidate is held with `article-template`. No full review is requested. |
