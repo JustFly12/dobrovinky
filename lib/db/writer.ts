@@ -9,7 +9,7 @@ import * as discovery from "./discovery";
 import { hasDueRelease, releaseDue } from "./release";
 import * as publication from "./publication";
 import * as jokes from "./jokes";
-import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, optionalNum, parse, siteState, str } from "./store";
+import { assertFence, DbError, emitChange, expectChange, first, integer, nonempty, num, optionalNum, optionalStr, parse, siteState, str } from "./store";
 import type {
   ArticleFetchReceipt, ArticlePreparation, BuildJokePoolInput, CategoryInput, ClaimInput, DatabaseTarget, Fence, HoldArticleInput, ImageCommitInput, ItemStage, JokeInput, JokePoolInput, ObservedJokeInput,
   ObjectOperation, PollCommitInput, PublicChange, PublisherInput, QuotaObservation, ReleaseInput, RestoreInputs, ReviewInput,
@@ -140,6 +140,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
         ORDER BY r.attempt DESC`, [itemId]);
       const recent = await tx.query("SELECT headline FROM public_article ORDER BY release_seq DESC LIMIT 20");
       return { item: discovery.mapItem(row), publisher: str(row, "name"), recent: recent.map(r => str(r, "headline")),
+        candidate: { sourceId: str(row, "source_id"), publisherId: str(row, "publisher_id"), url: str(row, "canonical_url"),
+          headline: str(row, "headline"), description: optionalStr(row, "description"), language: str(row, "language") },
         reviews: reviews.map(r => ({ id: str(r, "id"), stage: str(r, "stage"), decision: str(r, "decision"),
           attempt: num(r, "attempt"), flags: parse<string[]>(r, "flags"), tags: parse<string[]>(r, "tags") })) };
     }),

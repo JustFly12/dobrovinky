@@ -1,0 +1,125 @@
+import { mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { expect, it } from "vitest";
+import { readAttemptJournal } from "../../lib/db/attempt-journal";
+import { createMigrator } from "../../lib/db/migrator";
+import { createWriter } from "../../lib/db/writer";
+import { pilots } from "../../lib/ingestion/sources";
+import { reviewOne } from "../../scripts/editorial/review-one";
+import { createEditorialModel, hash } from "../../worker/editorial/model";
+import { buildProfile } from "../../worker/editorial-review/profile";
+import { openRatings } from "../../worker/editorial-review/ratings";
+import { parseStory } from "../../worker/editorial-review/story";
+
+const at = Date.UTC(2026, 11, 1, 21);
+const pilot = pilots.find(pilot => pilot.source.id === "reasons-to-be-cheerful")!;
+const url = "https://reasonstobecheerful.world/community-garden/";
+const paragraphs = [
+  "Neighbors stocked a garden shed with tools and posted instructions beside the entrance. Volunteers meet there every weekend to share seeds and discuss which crops suit the soil.",
+  "The organizers recorded each planting in a common notebook at the library. Readers can use the notes to plan the next growing season and avoid repeating earlier mistakes.",
+];
+const translated: Record<string, string> = {
+  headline: "Sousedé rozšířili zahradu",
+  perex: "Návštěvníci mohou využít společné nářadí.",
+  p0: "Sousedé vybavili zahradní domek nářadím a vyvěsili pokyny u vchodu. Dobrovolníci se tam scházejí každý víkend, vyměňují si semena a probírají, kterým plodinám se v této půdě daří.",
+  p1: "Pořadatelé zapsali každou výsadbu do společného sešitu v knihovně. Čtenáři mohou podle poznámek naplánovat příští pěstitelskou sezónu a vyhnout se dřívějším chybám.",
+};
+const body = `<html lang="en"><head><link rel="canonical" href="${url}"></head><body>
+<h1>Neighbors expand a garden</h1><p class="subcaption">Visitors can use the shared tools.</p>
+<div class="article-text">${paragraphs.map(p => "<p>" + p + "</p>").join("")}</div></body></html>`;
+const capture = Buffer.from(body);
+
+it.each([
+  { scenario: "summary rejection", summary: "reject", full: "publish", status: "reject", purposes: ["summary"] },
+  { scenario: "summary uncertainty", summary: "uncertain", full: "publish", status: "hold", purposes: ["summary"] },
+  { scenario: "full-text rejection", summary: "publish", full: "reject", status: "reject", purposes: ["summary", "full"] },
+  { scenario: "provider failure", summary: "unavailable", full: "publish", status: "hold", purposes: ["summary"] },
+  { scenario: "full pass", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "translation", "fidelity"] },
+])("keeps a $scenario private and dispatches only the legitimate stages", async ({ summary, full, status, purposes }) => {
+  const root = mkdtempSync(join(tmpdir(), "dobrovinky-one-story-"));
+  const target = { kind: "local" as const, filename: join(root, "queue.sqlite") };
+  const migrator = createMigrator(target);
+  try { await migrator.migrate(); } finally { migrator.close(); }
+  const writer = createWriter(target, { clock: () => at });
+  try {
+    await writer.putPublisher({ ...pilot.publisher, enabled: true });
+    await writer.putSource({ ...pilot.source, enabled: true });
+    const fence = (await writer.claim({ job: "fixture", owner: "fixture", dueAt: at, ttlMs: 180_000 }))!;
+    const observed = await writer.upsertItem(fence, pilot.source.id, {
+      id: "one-story-fixture", publisherId: pilot.publisher.id, headline: "Garden news",
+      description: "A neighborhood story about shared tools.", canonicalUrl: url, language: "en", observedAt: at,
+      contentDigest: hash("fixture-feed"), cluster: { id: "fixture-cluster", fingerprint: hash("cluster"), headlineTokens: "garden news" },
+    });
+    const item = await writer.commitStage(fence, { itemId: observed.id, expectedStage: observed.stage, expectedRevision: observed.revision,
+      inputDigest: observed.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+    await writer.finishClaim(fence, "success", 1);
+
+    const artifactPath = join(root, "result.json");
+    const journalPath = join(root, "journal.ndjson");
+    const ratings = openRatings(join(root, "ratings.sqlite"));
+    let profile;
+    try {
+      for (const id of ["one", "two"]) {
+        ratings.save({ story: parseStory({ id, title: "Other story", body: ["Private text"], url: "https://example.org/" + id,
+          publisher: "Fixture publisher", language: "en", tags: ["gardens"] }), score: 5, reason: "Private reason", previous: null });
+      }
+      profile = buildProfile(ratings.revisions());
+    } finally { ratings.close(); }
+    const sent: string[] = [];
+    const model = createEditorialModel({ writer, apiKey: "fixture", projectId: "proj_fixture", journalPath,
+      primary: { model: "fixture", priceVersion: "fixture", expiresAt: at + 180_000, contextTokens: 100_000,
+        maxOutputTokens: 4096, inputMicroUsdPerMillion: 750_000, outputMicroUsdPerMillion: 4_500_000 },
+      now: () => at,
+      transport: async (_, init) => {
+        const payload = JSON.parse(String(init?.body));
+        const input = JSON.parse(payload.input[0].content[0].text);
+        const purpose = payload.text.format.name.split("_")[1];
+        sent.push(purpose);
+        const snapshot = input.snapshot;
+        let output: Record<string, unknown> = { snapshot };
+        if (purpose === "summary" || purpose === "full") {
+          expect(input.sourceUrl).toBe(url);
+          expect(input.subjectId).toBe(item.id);
+          expect(input.paragraphs).toEqual(purpose === "full" ? paragraphs : undefined);
+          expect(input.ownerEvidence.map((signal: string) => JSON.parse(signal))).toEqual([
+            { tag: "gardens", ratings: "high", matching: 2, total: 2 },
+          ]);
+          if (purpose === "summary" && summary === "unavailable") return new Response(null, { status: 503 });
+          output = { snapshot, stress: 0, core_subject_traumatic: false, flags: [], topic_tags: ["gardens"],
+            interest: 3, credibility: 3, novelty: 3, category: "priroda", image_ok: null,
+            decision: purpose === "summary" ? summary : full, confidence: 0.9, reason: "Fixture assessment." };
+        }
+        if (purpose === "translation") {
+          output = { snapshot, segments: input.segments.map(({ id }: { id: string }) => ({ id, text: translated[id] })) };
+        }
+        if (purpose === "fidelity") output = { snapshot, decision: "pass", issues: [] };
+        return Response.json({ id: "fixture-" + purpose, model: "fixture", status: "completed",
+          output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
+          usage: { input_tokens: 100, output_tokens: 50 } });
+      },
+    });
+    const binding = { id: item.id, sourceId: pilot.source.id, url, inputDigest: item.inputDigest, captureSha256: hash(body) };
+    const args = { writer, model, binding, capture, artifactPath, profile, now: () => at };
+    await expect(reviewOne({ ...args, capture: Buffer.from(body + "tampered") })).rejects.toThrow("capture");
+    expect(sent).toEqual([]);
+    const result = await reviewOne(args);
+    expect(result).toMatchObject({ schemaVersion: 1, status, sourceUrl: url, itemId: item.id });
+    if (summary === "unavailable") expect(result.reason).toBe("summary-unavailable");
+    expect(result.czech?.paragraphs).toEqual(status === "pass" ? [translated.p0, translated.p1] : undefined);
+    expect(JSON.parse(readFileSync(artifactPath, "utf8"))).toEqual(result);
+    expect(statSync(artifactPath).mode & 0o777).toBe(0o600);
+    await expect(reviewOne(args)).rejects.toThrow("exists");
+    expect(sent).toEqual(purposes);
+    expect(readAttemptJournal(journalPath)).toHaveLength(purposes.length);
+    expect(await writer.getItemState(item.id)).toEqual(item);
+    const db = new DatabaseSync(target.filename, { readOnly: true });
+    try {
+      expect(db.prepare("SELECT COUNT(*) AS count FROM review").get()?.count).toBe(0);
+      expect(db.prepare("SELECT COUNT(*) AS count FROM article").get()?.count).toBe(0);
+      expect(db.prepare("SELECT status FROM llm_usage").all().map(row => row.status))
+        .toEqual(summary === "unavailable" ? ["unknown"] : purposes.map(() => "confirmed"));
+    } finally { db.close(); }
+  } finally { writer.close(); rmSync(root, { force: true, recursive: true }); }
+});
