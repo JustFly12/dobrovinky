@@ -103,6 +103,15 @@ it.each([
     const binding = { id: item.id, sourceId: pilot.source.id, url, inputDigest: item.inputDigest, captureSha256: hash(body) };
     const args = { writer, model, binding, capture, artifactPath, profile, now: () => at };
     await expect(reviewOne({ ...args, capture: Buffer.from(body + "tampered") })).rejects.toThrow("capture");
+    const canonical = `<link rel="canonical" href="${url}">`;
+    const invalidCaptures = ["", '<link rel="canonical">', '<link rel="canonical" href="#fragment">',
+      canonical.replace("community-garden", "another-article"), canonical + canonical,
+      canonical + canonical.replace("community-garden", "another-article")].map(invalid => body.replace(canonical, invalid));
+    invalidCaptures.push(body.replace(canonical, "").replace("<body>", "<body>" + canonical));
+    for (const wrong of invalidCaptures) {
+      await expect(reviewOne({ ...args, capture: Buffer.from(wrong), binding: { ...binding, captureSha256: hash(wrong) } }))
+        .rejects.toThrow("publisher canonical");
+    }
     expect(sent).toEqual([]);
     const result = await reviewOne(args);
     expect(result).toMatchObject({ schemaVersion: 1, status, sourceUrl: url, itemId: item.id });

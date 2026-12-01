@@ -7,7 +7,8 @@ import { completeText, digest } from "../../lib/db/store";
 import type { Fence, PreparedTranslation } from "../../lib/db/types";
 import { createWriter, type PublicationWriter } from "../../lib/db/writer";
 import { extractArticle } from "../../lib/ingestion/article";
-import { pilots } from "../../lib/ingestion/sources";
+import { elements, isElement, parseHtml } from "../../lib/ingestion/html";
+import { normalizeArticleUrl, pilots, type ArticleRoute } from "../../lib/ingestion/sources";
 import { buildProfile, type TasteProfile } from "../../worker/editorial-review/profile";
 import { openRatings } from "../../worker/editorial-review/ratings";
 import { createEditorialModel, EditorialBudgetPause, hash, readModelRates, type EditorialModel, type ModelCall } from "../../worker/editorial/model";
@@ -41,6 +42,21 @@ interface ReviewArtifact {
   receipts: { purpose: ModelCall["purpose"]; attempt: ModelCall["attempt"]; usageId: string }[];
 }
 
+function requirePublisherCanonical(capture: Buffer, url: string, route: ArticleRoute) {
+  const document = parseHtml(new TextDecoder("utf-8", { fatal: true }).decode(capture));
+  const canonicals = elements(document, element => element.name === "link" &&
+    element.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  const declaration = canonicals[0];
+  const head = declaration?.parent;
+  const html = head?.parent;
+  const href = declaration?.attribs.href;
+  if (canonicals.length !== 1 || !head || !isElement(head) || head.name !== "head" ||
+      !html || !isElement(html) || html.name !== "html" || html.parent !== document ||
+      !href || normalizeArticleUrl(href, route)?.href !== url) {
+    throw new Error("Saved capture requires one matching publisher canonical URL");
+  }
+}
+
 async function prepare(writer: PublicationWriter, binding: StoryBinding, capture: Buffer, profile: TasteProfile) {
   if (createHash("sha256").update(capture).digest("hex") !== binding.captureSha256) {
     throw new Error("Saved article capture failed SHA-256 verification");
@@ -53,6 +69,7 @@ async function prepare(writer: PublicationWriter, binding: StoryBinding, capture
       !await writer.isEnabledPublisher(candidate.publisherId)) {
     throw new Error("Selected queue item no longer matches the review binding");
   }
+  requirePublisherCanonical(capture, binding.url, route);
   const extracted = extractArticle(capture, new URL(binding.url), route);
   if (extracted.kind !== "whole" || extracted.original.sourceUrl !== binding.url ||
       extracted.original.language !== candidate.language) {
