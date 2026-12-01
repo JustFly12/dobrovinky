@@ -23,6 +23,20 @@ The initializer creates the reader's categories and enables Sciencemag.cz, MIT N
 
 With the approved model project, current price card, private journal and media configuration described below, run `npm run worker -- news-tick --file .local/news/news.sqlite` each quarter-hour. Set a current measured quota window in that database before processing images. For a local reader pointed at this database, set `DOBROVINKY_LOCAL_MEDIA_DIR` to the worker’s media directory **including its bucket subdirectory** and set `DOBROVINKY_LOCAL_MEDIA_MANIFEST_ORIGIN` to its identical HTTPS media origin. Keep the writer credentials out of the reader. A Czech original stays in Czech. An accepted foreign story is shown with its full Czech translation and original. [Direct source verification](../../docs/tasks/T-302-direct-live-sample.md)
 
+## Configure the private OpenAI project
+
+1. Open [OpenAI project settings](https://platform.openai.com/settings/organization/projects) and select the dedicated Dobrovinky project. In **Limits**, set the monthly budget to **$10**, enable **Enforce a hard limit** where offered, and save. Spend alerts send notifications. Provider enforcement can lag slightly. The worker separately reserves each request’s maximum charge against its own daily and monthly limits. [OpenAI project settings guide](https://help.openai.com/en/articles/9186755-managing-projects-in-the-api-platform)
+2. Under that project’s **API Keys**, create a project key with permission to write to the Responses API. Copy the project ID from the same project. On this Mac the private file is `.local/direct-news-launch/openai.env`, mode 0600. Set `DOBROVINKY_OPENAI_PROJECT_ID` and `DOBROVINKY_OPENAI_API_KEY` there. Keep this file outside the web app, Git and chat.
+3. D-021 covers the private evaluation of the selected story. Leave the regular batch worker stopped for that run. Use the same SQLite cost ledger and the verified model price card for the evaluation. A held story can still be read and rated privately.
+
+The local one-story command reads the owner-selected manifest and its saved publisher page. Its free preflight verifies the canonical publisher URL, current queue digest, image captions, price card and preferences from the owner's actual ratings. From the project root:
+
+```sh
+node --env-file=.local/direct-news-launch/openai.env --import tsx scripts/editorial/review-one.ts --check
+```
+
+For the authorized evaluation, omit `--check`. The worker uses the same local cost ledger for summary and full screening and, on a pass, Czech translation and fidelity review. It saves the private result under `.local/direct-news-launch`. The queued article and the public release schedule stay separate from this private rating workflow.
+
 ## Offline validation
 
 From the repository root, with Docker Compose 2.30 or later and installed development dependencies:

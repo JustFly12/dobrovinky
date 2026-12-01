@@ -809,3 +809,5 @@ D-018 confirms the server workflow for T-302 and T-402. The scheduled worker dis
 D-019 brings forward the integration of T-302, T-402, T-403 and a focused T-501 public-reader test. Demonstrate that a Reddit-discovered article can pass the actual worker and render on the news site with its original and Czech paragraphs. Prove rejected and incomplete stories stay unpublished. Preserve the separate G3 account check, source permissions and G4 deployment decision.
 
 D-020 (2026-11-30) expands T-302 beyond the five feed pilots. Discover new publisher domains automatically, screen each eligible link and test a previously unconfigured publisher through the normal mobile publication path. Track discovery coverage separately from complete extraction and publication.
+
+D-021 (2026-12-01) allows a single local live editorial evaluation of the selected real direct-feed item once its dedicated OpenAI key is configured. The private owner preview may show the complete original for rating while the evaluation is pending. General paid scheduling and deployment retain their existing gates.
