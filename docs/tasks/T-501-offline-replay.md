@@ -1,0 +1,51 @@
+# T-501 offline replay and fault coverage
+
+Verified locally on 2026-12-01, Europe/Prague. T-501 remains partial. The six required faults and five mobile widths are covered. The saved source archive contains one five-publisher RSS poll. A separate 96-slot simulation exercises the worker through release and the resulting feed through the production reader. [Plan acceptance](../../Dobrovinky_implementation_plan_v2.md#phase-5--integration-operations-and-deployment) · [Test](../../tests/editorial/t501-offline-replay.test.ts)
+
+## Saved RSS poll
+
+The T-302 manifest dates the five 200 responses to November 29, 20:14:34–20:14:48 UTC (21:14 Prague). Each file matched its recorded byte size and SHA-256. The ordinary ingestion worker read those exact XML bodies through its injected transport into a fresh database. All five polls succeeded. Of 90 parsed entries, 84 were admitted as distinct source items. The worker queued 68 and held 16. The replay produced zero public rows. Original feed bytes stayed in ignored local storage. [Hash and size fixture](../../tests/editorial/fixtures/t501-replay.ts) · [T-302 intake evidence](T-302-direct-live-sample.md)
+
+| Source | Nov 29 XML entries | Nov 29 queued / admitted | Nov 30 live queued / admitted |
+| --- | ---: | ---: | ---: |
+| Sciencemag.cz | 10 | 5 / 10 | 5 / 10 |
+| MIT News | 50 | 41 / 48 | 41 / 48 |
+| Upworthy | 10 | 8 / 10 | 9 / 10 |
+| Reasons to be Cheerful | 10 | 7 / 8 | 7 / 8 |
+| The Optimist Daily | 10 | 7 / 8 | 7 / 9 |
+| **Total** | **90** | **68 / 84** | **69 / 85** |
+
+The separate November 30 live poll had one more queued Upworthy item and one fewer Upworthy hold, plus one more Optimist hold. The remaining source totals match. The counts come from distinct polls and do not establish which individual articles changed. Only seven entries in the November 29 XML carry a publication timestamp within November 29 Prague time, even though all five feeds were fetched that evening. [November 30 independent intake review](T-501-direct-news-review.md#direct-feed-intake-and-publication)
+
+## Portable 96-slot simulation
+
+The test starts at 20:15 UTC immediately after the recorded poll and advances the worker through 96 quarter-hour slots. Its feeds reuse the five existing reduced RSS structures and sample publication timestamps. Test-authored routes, headlines, previews, article bodies, image credits and artificial rasters keep the fixture redistributable. The reduced entries exercise both eligible and excluded categories. Publisher and model response bodies are supplied in process. DNS and HTTP cannot fall through to real publishers or providers. The worker opens a fresh writer per slot and uses real SQLite, extraction, spending receipts, local image storage, release scheduling and reader projections. [Reduced RSS structures](../../tests/ingestion/fixtures) · [Replay fixture](../../tests/editorial/fixtures/t501-replay.ts)
+
+The first slot publishes nothing. Two candidates ultimately publish with summary, full-article, image and Czech fidelity passes in the stored receipts. The native Czech story has a prepared Czech edition and the English story retains its complete original alongside the Czech edition. A summary rejection receives no publisher article request. An alternate article template and a category hold stay private. The test checks the public rows for unexpected headlines as releases accumulate. After the two releases it checks that each complete public row and its corresponding publication state survives the injected failures and subsequent slots.
+
+| Injected fault | Observed result |
+| --- | --- |
+| Publisher feed returns 503 | The previously published publisher's poll records `http-503`, observes backoff and eventually clears the error after a good response. No additional model call is made during the feed faults. |
+| RSS contains an item followed by malformed XML | The poll records `feed-malformed`. None of the partial batch is admitted. |
+| Editorial model returns 503 during summary screening | The candidate is held with `editorial-screening-failed`, makes no publisher article request and leaves one unknown billing liability. |
+| Publisher HTML lacks the required article body template | The candidate is held with `article-template`. No full review is requested. |
+| Immutable file-store create throws | One write is attempted after image review. Its reservation stays unknown and the candidate is held with `image-storage-or-commit-held`. |
+| Worker database path is removed temporarily | Opening the writer fails before any source or model dispatch. The unreviewed candidate is still queued after restoration and only then gets a fresh simulated rejection. The warmed web reader separately returns 503 while the primary is absent and serves both reviewed articles and their digest-verified WebP leads after the file is restored. |
+
+## Mobile result
+
+Production Next.js and headless Chromium tested the resulting two-story feed at **360, 375, 390, 412 and 430 CSS px**, height 844. At each width, the home and category routes displayed both Czech headlines and unclipped previews, the expected lead image proportions and the home thumbnail dimensions. All four reader routes fit the viewport, with no blank joke placeholders. The English article switched headline, preview, body and caption together and back, retained the same photo and issued zero requests on toggle. The native Czech article rendered without a language switch. The browser blocked and tracked any request off the isolated loopback origin. [Browser assertions](../../tests/editorial/fixtures/t501-replay-mobile.ts)
+
+Reproduce the full checkpoint with the ignored archive available and local Playwright Chromium installed:
+
+```sh
+DOBROVINKY_T501_CAPTURE_DIR=.local/tasks/t302/recorded-feeds \
+  DOBROVINKY_T501_MOBILE=1 DOBROVINKY_NEWS_HTTP_TEST=1 \
+  npm test -- --maxWorkers=2
+```
+
+With no archive, the portable worker and fault test still runs. `DOBROVINKY_T501_MOBILE=1` enables the replay-specific browser assertions independently. The separate `npm run test:visual -- --workers=2 --update-snapshots=none` run passed 13 checks on its larger synthetic data set, including layouts that the two-story replay does not populate.
+
+## Remaining recorded-day evidence
+
+Closing the original recorded-day criterion requires a timestamped full day of representative source poll responses, including conditional status and validators where applicable, and matching original publisher HTML and credited lead image bytes for a bounded publication cohort. The cohort also needs digest-bound, adjudicated model responses for replay, or explicitly labelled offline stand-ins if the aim is pipeline coverage. The T-103 sampler archive contains parsed metadata and observation gaps. The November 30 extraction sample follows a later intake and covers selected publisher pages. The private December 1 live run is a single held story. These archives provide complementary checks while leaving the complete as-observed pipeline replay unverified. Hosted dependency recovery and live editorial yield remain outside this offline test. [Sampler record](../sampling/README.md) · [Selected-page sample](T-302-direct-live-sample.md) · [Private edition review](T-501-czech-edition-review.md)
