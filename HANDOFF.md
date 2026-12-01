@@ -1,42 +1,79 @@
-# Dobrovinky hub handoff
+# Dobrovinky handoff
 
-## Current checkpoint · 2026-11-30 Europe/Prague
+Updated 2026-12-01, Europe/Prague. **Start the next chat here.** Keep this file as the single current overview. At each accepted checkpoint the hub updates the state, evidence and next ticket below. The original implementation plan supplies ticket definitions, the ledger supplies history, and linked reports supply detail when a ticket needs it.
 
-Use the existing local checkout on main. The new hub took over at 9dcfb93. T-301 through T-306 are independently accepted locally. The T-305 and T-306 implementers and reviewers have finished. Verify the actual checkout, index and process state before new work.
+## Resume in the same checkout
 
-Read the parent and project AGENTS.md, the workspace knowledge-base project summary, [SPEC.md](SPEC.md), [DECISIONS.md](DECISIONS.md) and [LEDGER.md](LEDGER.md). The original transfer at 9dcfb93 remains in Git. The ledger records earlier task and review evidence.
+Use `/Users/evgeniy-mac-home/evg-repoz/dobrovinky` on local `main`. The last product and live-review checkpoint was `976e4a7`. The tree and index were clean before this documentation change. Check `git status --short --branch`, `git log -3 --oneline` and current listeners before writing or starting a service. The previous implementation and independent review workers finished. Give the next worker the **first ready ticket** below.
 
-| Task | Accepted work | Evidence |
+Apply the [workspace instructions](../AGENTS.md), [project instructions](AGENTS.md) and [workspace summary](../knowledge-base/projects/dobrovinky.md). Read the [current requirements](SPEC.md), [decision index](DECISIONS.md) and relevant entries in the [ledger](LEDGER.md). Later owner decisions supersede older plan language. Local commits are authorized. Pushing, provisioning, domain registration and changes to the unrelated bot require separate authorization.
+
+## Models and ticket ownership
+
+The coordinating hub is GPT-6.2 Sol. Keep each worker in a fresh context with one ticket, the relevant paths and fixtures, a concrete acceptance check and the applicable spending permission. Give reviewers the changes and acceptance criteria. The native profiles below are the configured assignments.
+
+| Work | Default assignment |
+|---|---|
+| Fixtures, inventories, documentation and routine checks | `dv_routine` · Terra low, the project’s fallback for Luna |
+| Source research, corpus and Czech copy checks | `dv_researcher` · Terra medium |
+| Mobile comparisons | `dv_visual` · Terra high |
+| Implementation and integration | `dv_builder` · Sol medium |
+| Independent code review and difficult debugging | `dv_reviewer` · Sol high |
+| Rare feedback on a consequential unresolved architecture or security question | `dv_architect` · Astra high, with one specific question and the smallest relevant evidence packet |
+
+Routine coordination, implementation and first-line review use Terra or Sol. An older ticket naming the architect can use its Sol fallback. The hub records the reason when it escalates to Astra. These are development models. The deployed application's API model, subscription credits and runtime limits are separate.
+
+Run at most two workers, or one when both ready tickets need Sol. Each agent validates and commits its own task, with one exclusive staging window at a time, explicit paths and the repository secret/path checks. Get independent review where the ticket requires it. Allow at most two correction attempts per task, each with a changed instruction. The hub owns the ledger, this handoff and required workspace knowledge maintenance.
+
+## Product and accepted work
+
+Dobrovinky is a mobile Czech good-news reader for the owner and friends. Stories should feel calm, interesting and credible. The owner rates examples to calibrate future selection. Routine publication is designed to work unattended. The mobile widths are 360, 375, 390, 412 and 430 px. Keep anonymous access, robots exclusion, visible perex and images. Omit empty ad/joke slots. Desktop work, the header redesign and whole-site language selection remain deferred.
+
+| Tickets | Outcome |
+|---|---|
+| T-000–003 | Environment, native agent profiles, G0 worker smoke test and repository scaffold completed. |
+| T-101–106 | Completed the Novinky mobile audit, source/extraction research, preliminary image and joke feasibility, and architecture choice. The owner closed T-103 after retrospective evidence. The stopped sampler retains 53 runs, 624 candidate observations and 118 benchmarks. Preserve the captures and leave it stopped. [Sampling record](docs/sampling/README.md) |
+| T-201–206, T-307 | Mobile feed, cards, articles, language switching, populated joke cards and visual suite accepted. G2 approved. T-307 retired the visitor password and retained indexing controls. T-207 is deferred. |
+| T-301–306 | Persistence, ingestion, images, joke rotation, feed/release assembly and database-backed mobile reader accepted locally. T-305 added Prague release scheduling and snapshot cursors. T-306 verified writer-to-reader behavior, including withdrawal and restore. [Database guide](docs/database/README.md) |
+| T-401–403, T-501 | The private calibration desk, screening, budget controls, edition generation, factual checks and offline reader integration work. Schema 11 preserves the publisher original, Czech edition and its verified evidence. The latest independent run passed **338/338** tests, including both production HTTP workflows. Five-width mobile checks, typecheck, lint and security checks passed. Representative-day coverage, editorial calibration and the full failure matrix remain open. [Independent review](docs/tasks/T-501-czech-edition-review.md) |
+
+## Direct publisher newsroom
+
+Five enabled RSS sources supply candidates directly: Sciencemag.cz, MIT News, Upworthy, Reasons to be Cheerful and The Optimist Daily. The real intake stored **85 distinct items**, including **69 queued for screening** and 16 held by the category filter. Six of seven live sample pages extracted across the five feeds. The private rerun left the snow-leopard candidate in the intake queue and created zero public article rows. [Ingestion and restart instructions](ops/ingestion/README.md) · [Live extraction sample](docs/tasks/T-302-direct-live-sample.md)
+
+Reddit is a discovery source. Follow a submission to its publisher and retain discovery and publisher attribution separately. The November 23–29 browser lookback found 113 posts, 111 distinct outbound URLs and 70 hostnames. D-020 supports previously unseen publishers. Recorded inputs passed the automated path to the mobile reader. Reddit Help acknowledged the free read-only access request on November 30. Approval, deletion handling and live unattended discovery still need verification. Both live Reddit routes are disabled. [Reddit access and evidence](docs/tasks/T-302-reddit-acquisition.md)
+
+The worker checks enabled sources roughly every 15 minutes when scheduled. A clear exclusion can stop a candidate early. **A summary that lacks detail advances to the complete publisher article.** Assess wholesomeness and reader fit before writing. A passing story receives a Czech headline, informative perex and readable body. Long originals generally aim for 300–450 body words and a 35–60-word perex. Short stories can stay short. Nine complete Novinky articles had a 361-word median body and 48-word median perex. Preserve the complete original, attribution, material caveats and photo credits. The worker allows one targeted content revision followed by a fresh factual check. A failed check holds publication. [Length evidence](docs/research/novinky-story-length.md) · [Edition decision](docs/adr/0003-czech-editorial-editions.md)
+
+## Owner story review
+
+[Read and rate the Czech snow-leopard story](http://127.0.0.1:3219/review?edition=cs#story-ImFydGljbGUtOGMzM2ViN2MwMDE0OTU0YjI2YTk1YzFlIg). The desk has 50 real examples from 11 publishers in one scrolling feed. Each has tags, an optional reason and six 0–5 buttons on one line. Ratings are bound to the text shown. The latest read-only check found **33 revisions across 28 stories**. The English snow-leopard original and the private Czech edition each received **4/5**, revisions 32 and 33. Genuine ratings inform future screening without requiring the owner to approve each story. Five of seven Reddit examples have full publisher text. The Guardian and American Red Cross examples remain labelled briefs pending usable originals. [Desk runbook](docs/tasks/T-401-review-web.md) · [Corpus provenance](docs/tasks/T-401-story-examples.md)
+
+**What happened to the snow-leopard story.** The first live assessment rejected the sparse summary. Under D-022 the same summary advanced and all 21 source paragraphs passed editorial review for low stress, credible local reporting and a hopeful community-led outcome. The 1,567-word original warranted shortening. One draft dispatch timed out, another produced 880 words, and the shorter draft and its revision were held. The automated revision changed a Himalayan ibex into a tahr. A separately edited **41-word Czech perex and 308-word body** passed independent Czech review after a more precise attribution. The API checker also held that copy, citing in part qualifications already present. The displayed Czech copy is private and labelled accordingly. The owner’s rating and the automated publication decision are separate evidence. [Recorded results](LEDGER.md) · [Review of the automatic drafts](docs/tasks/T-501-czech-edition-review.md)
+
+**Runtime spending.** The dedicated OpenAI project showed an enforced $10 monthly limit and $93 in organization credits before the first run. The worker reserves each request against $0.32/day and $10/month. The first evaluation used `gpt-5.4-mini-2026-03-17` and cost $0.001445. D-022 added $0.046025 confirmed, bringing the two runs to **$0.047470 confirmed**, plus **$0.059610 reserved** for a timed-out request with unknown billing. Keep that reservation until provider reconciliation. The local restricted Responses key had a one-day expiry and the original price card expires December 3 at 00:00 UTC. D-021/D-022 authorized these private runs. Recurring paid calls, another paid benchmark and deployment still need their respective approvals.
+
+## Local services and private evidence
+
+All three ports had loopback listeners at handoff. Recheck before restarting any process. Keep private captures, databases, credentials and model outputs outside Git.
+
+| Location | Purpose |
+|---|---|
+| [Rating feed](http://127.0.0.1:3219/review) | Current private reading copy and version-specific ratings. If stopped, start with `npm run editorial:review`. Corpus and ratings live under `.local/editorial/`. The prior English corpus is `stories-before-czech-desk-version.json` there. |
+| [RSS preview](http://127.0.0.1:3221/) | Isolated mobile preview with two released fixtures and a card linking to private review. Uses `.local/tasks/direct-news-recovered/snapshot.sqlite`. If stopped, run `cd .local/tasks/direct-news-app && ./node_modules/.bin/next dev --webpack --hostname 127.0.0.1 --port 3221`. |
+| [Mobile demo](http://127.0.0.1:3000/) | Earlier 43-story fixture reader, isolated from the real intake. Its fixture database is `.local/preview-t306/visual.sqlite`. |
+| `.local/direct-news-launch/` | Real `news.sqlite`, schema-10 backup, selected publisher capture, immutable v1/v2 reviews, draft/recovery artifacts, ledger and journal. `private-czech-reading-copy.json` is the separately edited copy. Use saved artifacts or a disposable DB copy for offline investigations. The worker-only configuration stays private. |
+
+Jokes are secondary to news quality. T-304 counted 65 deterministic fit passes and zero quality approvals at its last acceptance. Czech jokes use existing wording. D-015 also adds sourced Chuck Norris jokes, preserving originals and faithful Czech translations. Two such examples and one Czech draft were recorded. [Joke source evidence](docs/research/chuck-norris.md)
+
+## First ready ticket and remaining queue
+
+| Ticket | Worker and deliverable | Done when |
 |---|---|---|
-| T-301 through T-304 | Persistence, ingestion, image verification, verbatim joke ingestion and offline rotation. Six joke routes disabled, 65 fit-proven candidates, zero editorial approvals at their last verification. | [Database guide](docs/database/README.md), [images](docs/images/README.md), [joke review](docs/tasks/T-304-review.md) |
-| T-305 | Implementation 7d8daf3, correction 98f73eb, independent acceptance ba35e29. Schema v8. Prague drip scheduling, frozen hourly features, signed snapshot cursors, displayed-image and joke placement, retryable signed refresh events. | [Producer interfaces](docs/tasks/T-305-report.md), [review](docs/tasks/T-305-review.md) |
-| T-306 | Implementation 37f528c, correction c7777f0, independent acceptance 93acaf5. Database-backed home, category and article routes, version switching, local manifest media, primary-aware text cache and refresh handler. | [Integration](docs/tasks/T-306-report.md), [review](docs/tasks/T-306-review.md) |
+| **T-401 · Calibrate the Czech factual check, offline** | **Start here with Terra** (`dv_researcher` for Czech judgment, `dv_routine` for fixture preparation). Use the saved original, the automatic revision, the privately edited copy and exact owner ratings. Catalogue material errors, harmless omissions and verifier objections whose qualifications are already in the text. | A short evidence table and replay cases distinguish the real species substitution from supported wording. Preserve the automatic hold and original ratings. Sol reviews the evidence before a rule change. No new API call is needed. |
+| T-401 / T-402 / T-403 · Extend calibration | Terra prepares the labelled set and hard negatives. Sol implements scoped improvements to screening or edition verification using that evidence. | Report progress toward the plan’s ≥200 examples and ≥60 hard negatives. Keep genuine owner judgments distinct from provisional labels. Prove the proposed changes on held-out examples and preserve real-error holds. |
+| T-501 · Close integration coverage | Sol builder with Terra mobile verification. Replay a representative recorded day and inject failures across source, model, extractor, storage, database and feed. | Record mobile results and prove no unreviewed item publishes and prior releases survive. Keep accepted checks from the 338-test checkpoint. |
+| T-404 / T-405 · Live evaluation and joke quality | Terra research/routine after G3 authorization. Compare quality and cost, including Czech editions. Review existing jokes separately. | Quantified results against the budget and editorial targets, with reasons for rejection. |
+| T-502–505 · Operate and deploy | After dependencies, Sol handles operations, security work and deployment planning. Rare Astra feedback may address a specific high-risk unresolved question. | Verify restore, withdrawal, monitoring, provider headroom, source reuse and worker isolation. Obtain G4 before provisioning or deployment. The later deployment soak is separate from the closed sampler. |
 
-Final T-306 validation included 197 unit tests, typecheck, lint, four repository security tests, 60 mobile browser checks and production HTTP scenarios for 0, 1 and 500 stories. The independent reviewer exercised real writer-produced articles, earlier image projections, withdrawal, restore and cursor scope. Twenty own screenshot baselines were updated for visible illustration labels. All five mobile page dimensions, the reference tests and their negative controls were preserved.
-
-## Local preview
-
-On 2026-11-30 at 00:41 Prague the existing server at http://127.0.0.1:3000/ returned 200 for the 43-story demo home, six-story /kategorie/priroda and /clanek/demo-02. All three returned noindex. The development-only configuration reads the ignored .local/preview-t306/visual.sqlite, with a frozen fixture clock and a separate local cursor key in ignored .env.development.local. Both files are owner-readable/writable. Keep keys, database files and reference captures out of version control. Test servers use independent disposable copies and ports. The earlier LAN preview at port 3017 had no listener on the last check. Local setup instructions are in the [database guide](docs/database/README.md).
-
-### Direct publisher newsroom
-
-On December 1 the local mobile preview gained a real review card above the two released fixtures. It links to the complete publisher original of “Making Peace With a Himalayan ‘Ghost’” and its 0–5 controls on the private review server. The real article is a review candidate. The owner can rate it before model processing. [Read and rate the story](http://127.0.0.1:3219/review#story-ImFydGljbGUtOGMzM2ViN2MwMDE0OTU0YjI2YTk1YzFlIg).
-
-D-022 on December 1 brought the selected story through full-text screening. The full review passed. The automatic factual check held a Czech draft and its revision. The revision contained a species error. The private review feed now opens a separately edited Czech reading copy with a 41-word perex and 308 body words. Independent Czech editorial review passed the corrected copy. The automated verifier retained its hold, and no public article was created. The Czech card starts unrated, and the English 4/5 remains in history. Read the [private Czech edition](http://127.0.0.1:3219/review?edition=cs#story-ImFydGljbGUtOGMzM2ViN2MwMDE0OTU0YjI2YTk1YzFlIg). The previous corpus is in the ignored `.local/editorial/stories-before-czech-desk-version.json`. Keep the timed-out draft’s reservation outstanding until billing can be reconciled.
-
-A separate [loopback RSS preview](http://127.0.0.1:3221/) shows two synthetic stories released by the regular worker, with source attribution, full text and working local WebP images. At 390 px the headlines and previews wrapped without horizontal overflow. It uses the ignored `.local/tasks/direct-news-recovered/snapshot.sqlite` and an isolated app with private settings. To restart the preview from this checkout, run `cd .local/tasks/direct-news-app && ./node_modules/.bin/next dev --webpack --hostname 127.0.0.1 --port 3221`. Its foreground launcher can be stopped independently of the 3000 and 3219 servers.
-
-The real November 30 intake is in `.local/direct-news-launch/news.sqlite`. It has 85 distinct items, including 69 awaiting editorial screening across all five feeds; the Reddit routes are disabled. Keep this queue intact for the configured model run. [Setup and controls](ops/ingestion/README.md#run-with-direct-publisher-feeds) · [Live extraction evidence](docs/tasks/T-302-direct-live-sample.md) · [Deployment and domain options](docs/tasks/T-106-deployment-options.md)
-
-### Owner story review
-
-Open [the rating page on this Mac](http://127.0.0.1:3219/review). It shows 50 real stories from 11 publishers in one continuous feed. Every article ends with an optional reason and six inline scores. Tapping saves in place. The review app runs as a separate loopback process. Of the seven Reddit-discovered entries, five now display fixed full publisher texts with a short introduction, and the Red Cross and Guardian entries await supplied originals. The 43 other articles keep their previous review versions. To add an owner-supplied original from this Mac, copy the article text and run `npm run editorial:import -- guardian --clipboard`, or supply saved HTML with `npm run editorial:import -- red-cross --file <path>`. If pasting the command into Terminal, paste it before copying the article, then return to Terminal and press Enter. Add `--preview` to inspect the result first. Refresh the review page after import. Scores and reasons survive restarts in the private editorial SQLite database. If the computer restarts, run `npm run editorial:review` from the checkout. The routine queue, the source captures and the reader demo have separate storage. [Review runbook](docs/tasks/T-401-review-web.md) · [Corpus provenance](docs/tasks/T-401-story-examples.md)
-
-## What can proceed next
-
-- D-019 connects the quarter-hour news worker from approved Reddit OAuth discovery through LLM screening, full publisher extraction, image review, Czech translation and release. A production-mode localhost test reached the public reader with recorded Reddit, publisher and model responses. The hosted system is inactive. No live OAuth or model credential was available, the provider budget page required sign-in, and live source coverage and G4 are still pending. D-020 extends that implementation to previously unseen publishers. The original five pilot routes matched one of 111 distinct URLs in the retrospective. Current discovery and extraction evidence is in the acquisition report. [Server runbook](ops/ingestion/README.md) · [Reddit access](docs/tasks/T-302-reddit-acquisition.md)
-- The owner closed T-103 on November 30. The hub verified and stopped the original collector at 08:54 Prague. Its 53 saved runs and the separately dated Reddit retrospective remain available. Leave the collector stopped. [Sampling record](docs/sampling/README.md)
-- T-401 can proceed. The local editorial queue contains 50 real examples for the owner's judgments. The offline news path is integrated. The owner-labelled evaluation, live fidelity measurements and full failure suite remain outstanding. The separate Chuck Norris candidates and Czech draft are documented in [source research](docs/research/chuck-norris.md).
-- G0 and G2 passed. D-021 authorizes one local paid editorial evaluation after the dedicated project is configured. Recurring G3 API use and G4 provisioning/deployment await owner approval. The runtime API cap is $10/month. Do not push or change the unrelated bot.
-- Mobile widths are 360/375/390/412/430. Desktop work needs explicit permission. Keep anonymous access, robots exclusion, visible article previews and omission of empty ad/joke reservations. Header and whole-site language backlog remains deferred.
-- Continue with named native profiles, fresh contexts and independent review. At most two workers, one when both ready tasks require Sol. Preserve the two-correction cap, exclusive explicit-path staging and per-task commits. The hub owns the ledger and workspace knowledge maintenance.
+The hosting proposal uses Vercel’s generated address, hosted libSQL, private R2 media and an isolated outbound worker on the existing Hetzner host. A single-host alternative was studied. Free-tier headroom and domain registrability still need verification. No domain was purchased and no hosted launch was authorized. [Domain, cost and deployment options](docs/tasks/T-106-deployment-options.md)

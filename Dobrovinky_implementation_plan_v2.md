@@ -1,5 +1,7 @@
 # Dobrovinky.cz — Implementation plan
 
+For the active checkpoint, operating permissions, worker assignments and next ticket, start with [the maintained project handoff](HANDOFF.md).
+
 **Plan v2 · 28 November 2026 · Planner: Claude Fable 5.2 (Anthropic) · Executor: the owner's Codex environment**
 **Product baseline:** `Dobrovinky_project_brief_v6.md` (Revision 6), as amended by the owner decisions in Section 3.1. Place both files in the repository.
 
@@ -813,3 +815,5 @@ D-020 (2026-11-30) expands T-302 beyond the five feed pilots. Discover new publi
 D-021 (2026-12-01) allows a single local live editorial evaluation of the selected real direct-feed item once its dedicated OpenAI key is configured. The private owner preview may show the complete original for rating while the evaluation is pending. General paid scheduling and deployment retain their existing gates.
 
 D-022 (2026-12-01) updates T-402 and T-403. When a listing is inconclusive, retrieve the full story for the admission decision. An accepted story receives a Czech headline and perex. Condense longer bodies using measured Novinky news lengths, with a factual accuracy check against the complete original. Use the same rule for the snow-leopard rerun and preserve the original review and its ratings.
+
+D-023 (2026-12-01) adopts HANDOFF.md as the single current project overview. The fresh hub uses Sol and assigns bounded tickets to Terra or Sol. Earlier architect assignments use the Sol fallback by default. Reserve Astra for rare, focused feedback or independent review. The handoff records the current routing and next ticket.
