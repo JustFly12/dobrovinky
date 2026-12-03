@@ -61,3 +61,13 @@ Choose a small cohort under a rule declared before recording, aimed at a Czech o
 The saved-poll checkpoint, simulated day, both production HTTP workflows and replay-specific browser checks were rerun with the archive enabled. All 340 tests passed. The full recorded day remains pending.
 
 [Implementation plan for the one-shot recorder and replay](../superpowers/plans/2026-12-03-t501-recorded-day-capture.md).
+
+## First recorded window (2026-12-03 to 2026-12-04)
+
+The owner approved a 14-hour first run on the Mac. The isolated recorder started at **23:02:52 Prague on December 3** and has 56 quarter-hour slots ending at **13:02:52 Prague on December 4**. At startup AC power was present. The detached recorder PID was `15508` and its `caffeinate` child PID was `15510`. Before sending any signal, verify the live process identity and the `20261203T220252Z` run argument. The new capture does not use the retired sampler or the live publication database.
+
+The first slot received HTTP 200 from all five feeds. The recorder held a Czech candidate without a credited lead and captured a foreign publisher article with its credited image. Verified the lengths and SHA-256 digests of all eight recorded bodies. The private archive is `.local/t501-captures/20261203T220252Z/` and its sanitized log is `.local/t501-captures/20261203T220252Z.log`. `session.json` describes the planned window, `slot-*.json` contains observations, and `manifest.json` is written only after the scheduled end. A one-time follow-up is due at 13:08 Prague on December 4. Keep partial observations and do not infer coverage from the planned end alone.
+
+For an explicitly approved separate capture, invoke `caffeinate -is node --import tsx scripts/test/run-recorded-day.ts --hours 14 --run YYYYMMDDTHHMMSSZ` from the checkout with a new run ID. The CLI writes a fresh private destination and caps it at 256 MiB. Keep the Mac connected to power with the lid open through the window. Real requests stay behind the existing safe gateway. The 14-hour run is bounded recorded evidence and the original full 24-hour criterion remains open.
+
+The recorder passed seven focused offline tests, 347 tests in the full replay-enabled suite, typecheck and lint. The remaining replay work consumes the final archive.
