@@ -2,7 +2,8 @@ import { mkdir, realpath } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
-import { createSafeFetch } from "../../lib/ingestion/fetch";
+import { createSafeFetch, pollIntervalMs } from "../../lib/ingestion/fetch";
+import { FetchError } from "../../lib/ingestion/network-policy";
 import { recordFeedDay } from "./recorded-day";
 
 async function main() {
@@ -17,8 +18,17 @@ async function main() {
   const directory = join(root, values.run);
   const startAt = Date.now();
   const clock = { now: Date.now, sleep };
-  const manifest = await recordFeedDay({ directory, startAt, slots: Number(values.hours) * 4, clock,
-    fetch: createSafeFetch({ clock, backoffHttpFailures: true }),
+  const slots = Number(values.hours) * 4;
+  const endsAt = startAt + slots * pollIntervalMs;
+  const fetch = createSafeFetch({ clock, backoffHttpFailures: true, journal: {
+    read: async () => ({ lastStartedAt: null, retryAt: 0, failures: 0 }),
+    start: async () => {
+      if (clock.now() >= endsAt) throw new FetchError("window-ended");
+      return null;
+    },
+    finish: async () => {},
+  } });
+  const manifest = await recordFeedDay({ directory, startAt, slots, clock, fetch,
     onSlot: slot => console.log(JSON.stringify({ slot: slot.index, outcome: slot.outcome,
       feeds: slot.feeds.map(feed => ({ source: feed.sourceId, status: feed.status, reason: feed.reason })),
       cohort: slot.cohort.map(row => ({ source: row.sourceId, outcome: row.outcome, reason: row.reason })) })),

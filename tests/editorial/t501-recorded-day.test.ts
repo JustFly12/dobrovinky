@@ -20,7 +20,7 @@ function reply(status: number, mime: string, value: string | Buffer, headers: Re
     body: (async function* () { yield Buffer.from(value); })() };
 }
 
-async function setup(publisherDispatch: Dispatch, oversleep = false) {
+async function setup(publisherDispatch: Dispatch, oversleep = false, robotsStatus = 200) {
   const dir = await mkdtemp(join(tmpdir(), "dobrovinky-recorded-day-"));
   scratch.push(dir);
   let time = firstSlot;
@@ -34,9 +34,10 @@ async function setup(publisherDispatch: Dispatch, oversleep = false) {
   };
   const fetch = createSafeFetch({ clock, backoffHttpFailures: true, resolve: async () => ["93.184.216.34"],
     dispatch: async request => request.url.pathname === "/robots.txt"
-      ? reply(200, "text/plain", "User-agent: *\nAllow: /\n") : publisherDispatch(request),
+      ? reply(robotsStatus, "text/plain", "User-agent: *\nAllow: /\n") : publisherDispatch(request),
   });
-  return { directory: join(dir, "capture"), startAt: firstSlot, slots: 2, clock, fetch, sources: [native.pilot] };
+  return { directory: join(dir, "capture"), startAt: firstSlot, slots: 2, clock, fetch, sources: [native.pilot],
+    advance: (ms: number) => { time += ms; } };
 }
 
 it("links an unchanged feed to the saved body and retains its requested validator", async () => {
@@ -120,4 +121,64 @@ it("holds an incomplete extraction and a denied image, without retrying either a
   expect(manifest.slots[1].cohort).toEqual([]);
   expect(requests).not.toContain(native.image);
   expect(requests.filter(url => url === foreign.url)).toHaveLength(1);
+});
+
+it("does not start any more feed or cohort requests after the window ends inside a slot", async () => {
+  let advance: (ms: number) => void = () => { throw new Error("Uninitialized clock"); };
+  const requests: string[] = [];
+  const options = await setup(async ({ url }) => {
+    requests.push(url.href);
+    advance(slotMs);
+    return reply(200, "application/rss+xml", emptyFeed);
+  });
+  advance = options.advance;
+  const manifest = await recordFeedDay({ ...options, slots: 1, sources: [native.pilot, foreign.pilot] });
+  expect(requests).toEqual([native.pilot.source.url]);
+  expect(manifest.slots[0].feeds).toMatchObject([{ reason: "window-ended" }, { reason: "window-ended" }]);
+  expect(manifest.slots[0].feeds[0].bodySha256).toBeUndefined();
+});
+
+it("identifies a robots denial as preflight evidence with no upstream feed status", async () => {
+  const options = await setup(async () => { throw new Error("Unexpected publisher request"); }, false, 403);
+  const manifest = await recordFeedDay({ ...options, slots: 1 });
+  expect(manifest.slots[0].feeds[0]).toMatchObject({ stage: "preflight", reason: "http-403" });
+  expect(manifest.slots[0].feeds[0].status).toBeUndefined();
+});
+
+it("preserves a malformed body without reusing its validators", async () => {
+  let calls = 0;
+  const options = await setup(async ({ headers }) => {
+    if (++calls === 1) return reply(200, "application/rss+xml", "<not-rss>", { etag: '"malformed"' });
+    return headers["if-none-match"] ? reply(304, "application/rss+xml", "") : reply(200, "application/rss+xml", emptyFeed);
+  });
+  const manifest = await recordFeedDay(options);
+  const [first, second] = manifest.slots.map(slot => slot.feeds[0]);
+  expect(first).toMatchObject({ status: 200, reason: "feed-malformed", bodySha256: digest("<not-rss>") });
+  expect(second).toMatchObject({ status: 200, bodySha256: digest(emptyFeed) });
+  expect(second.requestedValidators).toBeUndefined();
+});
+
+it("does not fetch an image URL carrying a signed-access parameter", async () => {
+  const signed = native.image + "?token=fixture";
+  const options = await setup(async ({ url }) => {
+    if (url.href === native.pilot.source.url) return reply(200, "application/rss+xml", reducedFeed(native));
+    expect(url.href).toBe(native.url);
+    return reply(200, "text/html", publisherPage({ ...native, image: signed }));
+  });
+  const manifest = await recordFeedDay({ ...options, slots: 1 });
+  expect(manifest.slots[0].cohort).toMatchObject([{ outcome: "held", reason: "image-provenance" }]);
+  expect(manifest.slots[0].cohort[0].image).toBeUndefined();
+});
+
+it("holds an image with an incomplete raster even when its dimensions are readable", async () => {
+  const complete = await sharp({ create: { width: 800, height: 600, channels: 3, background: "#789" } }).png().toBuffer();
+  const truncated = complete.subarray(0, complete.length - 12);
+  const options = await setup(async ({ url }) => {
+    if (url.href === native.pilot.source.url) return reply(200, "application/rss+xml", reducedFeed(native));
+    if (url.href === native.url) return reply(200, "text/html", publisherPage(native));
+    expect(url.href).toBe(native.image);
+    return reply(200, "image/png", truncated);
+  });
+  const manifest = await recordFeedDay({ ...options, slots: 1 });
+  expect(manifest.slots[0].cohort).toMatchObject([{ outcome: "held", reason: "image-decode", image: { bodySha256: digest(truncated) } }]);
 });

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import sharp from "sharp";
-import { publisherCandidates } from "../../lib/images/candidates";
+import { publicProvenanceUrl, publisherCandidates } from "../../lib/images/candidates";
+import { fingerprintRaster } from "../../lib/images/raster";
 import { extractArticle } from "../../lib/ingestion/article";
 import { normalizeItems, pollValidators, scopeFor, sha256, type DueSource } from "../../lib/ingestion/discovery";
 import { parseFeed } from "../../lib/ingestion/feed";
@@ -26,6 +26,7 @@ interface Observation {
   bodySha256?: string;
   priorBodySha256?: string;
   bytes?: number;
+  stage?: "preflight" | "request";
   reason?: string;
   retryAt?: number;
 }
@@ -70,6 +71,7 @@ export interface RecordFeedDayOptions {
 
 export interface FeedDayManifest {
   schemaVersion: 1;
+  receiptVersion: 2;
   startsAt: number;
   endsAt: number;
   requestedSlots: number;
@@ -129,7 +131,8 @@ export async function recordFeedDay(options: RecordFeedDayOptions): Promise<Feed
   }
   const archive = await openArchive(directory, archiveLimitBytes);
   const end = startAt + slots * pollIntervalMs;
-  const session = { schemaVersion: 1 as const, startsAt: startAt, endsAt: end, requestedSlots: slots, intervalMs: pollIntervalMs };
+  const session = { schemaVersion: 1 as const, receiptVersion: 2 as const, startsAt: startAt, endsAt: end,
+    requestedSlots: slots, intervalMs: pollIntervalMs };
   await archive.json("session.json", { ...session, sources: sources.map(p => ({ id: p.source.id, url: p.source.url })) });
 
   const previous = new Map<string, { digest: string; validators: Conditional }>();
@@ -139,18 +142,24 @@ export async function recordFeedDay(options: RecordFeedDayOptions): Promise<Feed
 
   async function observe(url: string, kind: FetchKind, scope: Parameters<SafeFetch>[2], conditional?: Conditional) {
     const request = { requestUrl: url, startedAt: clock.now(), ...(conditional ? { requestedValidators: conditional } : {}) };
+    let authorized = false;
     let response: Awaited<ReturnType<SafeFetch>>;
-    try { response = await fetch(url, kind, scope, conditional); }
+    const checkDeadline = () => { if (clock.now() >= end) throw new FetchError("window-ended"); };
+    try {
+      checkDeadline();
+      response = await fetch(url, kind, scope, conditional, async () => { checkDeadline(); authorized = true; });
+    }
     catch (error) {
       if (!(error instanceof FetchError)) throw error;
-      const status = messageStatus.exec(error.reason)?.[1];
-      const receipt: Observation = { ...request, finishedAt: clock.now(), reason: error.reason, retryAt: error.retryAt,
-        ...(status ? { status: Number(status) } : {}) };
+      const status = authorized ? messageStatus.exec(error.reason)?.[1] : undefined;
+      const receipt: Observation = { ...request, finishedAt: clock.now(), stage: authorized ? "request" : "preflight",
+        reason: error.reason, retryAt: error.retryAt, ...(status ? { status: Number(status) } : {}) };
       return { receipt };
     }
     const receipt: Observation = { ...request, finishedAt: clock.now(), status: response.status,
       finalUrl: response.url.href, mime: response.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase(),
       validators: pollValidators(response) };
+    if (receipt.finishedAt >= end) return { receipt: { ...receipt, reason: "window-ended" } };
     if (response.status === 200) {
       receipt.bodySha256 = await archive.body(response.body);
       receipt.bytes = response.body.length;
@@ -167,13 +176,16 @@ export async function recordFeedDay(options: RecordFeedDayOptions): Promise<Feed
     if (extraction.kind === "hold") return { ...record, reason: extraction.reason };
     const [lead] = publisherCandidates(extraction.original, source.id);
     if (!lead) return { ...record, reason: "no-credited-lead" };
-    const { receipt: image, response: raster } = await observe(lead.assetUrl, "raster", imageFetchScope(pilot, scope, lead.assetUrl));
+    const imageScope = imageFetchScope(pilot, scope, lead.assetUrl);
+    const allowsRaster = (url: URL) => {
+      try { return publicProvenanceUrl(url.href) === url.href && (imageScope.allows?.(url) ?? true); }
+      catch { return false; }
+    };
+    if (!allowsRaster(new URL(lead.assetUrl))) return { ...record, reason: "image-provenance" };
+    const { receipt: image, response: raster } = await observe(lead.assetUrl, "raster", { ...imageScope, allows: allowsRaster });
     const withImage = { ...record, image, credit: lead.credit };
     if (!raster) return { ...withImage, reason: image.reason };
-    const metadata = await sharp(raster.body, { limitInputPixels: 40_000_000 }).metadata().catch(() => undefined);
-    if (!metadata?.width || !metadata.height || !["jpeg", "png", "webp"].includes(metadata.format ?? "")) {
-      return { ...withImage, reason: "image-decode" };
-    }
+    if ((await fingerprintRaster(raster.body)).status !== "ok") return { ...withImage, reason: "image-decode" };
     return { ...withImage, outcome: "captured" as const };
   }
 
@@ -195,7 +207,6 @@ export async function recordFeedDay(options: RecordFeedDayOptions): Promise<Feed
         } });
       }
       if (!response || !feed.bodySha256) continue;
-      previous.set(source.id, { digest: feed.bodySha256, validators: feed.validators ?? {} });
       let candidates: ReturnType<typeof normalizeItems>;
       try { candidates = normalizeItems(parseFeed(response.body), pilot, source, response.url, clock.now(), []); }
       catch (error) {
@@ -203,6 +214,7 @@ export async function recordFeedDay(options: RecordFeedDayOptions): Promise<Feed
         feed.reason = error.reason;
         continue;
       }
+      previous.set(source.id, { digest: feed.bodySha256, validators: feed.validators ?? {} });
       feed.admitted = candidates.length;
       feed.prefilterHeld = candidates.filter(item => item.prefilter?.decision !== "pass").length;
       const language = source.language === "cs" ? "cs" : "foreign";
