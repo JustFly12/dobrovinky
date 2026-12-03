@@ -817,3 +817,13 @@ D-021 (2026-12-01) allows a single local live editorial evaluation of the select
 D-022 (2026-12-01) updates T-402 and T-403. When a listing is inconclusive, retrieve the full story for the admission decision. An accepted story receives a Czech headline and perex. Condense longer bodies using measured Novinky news lengths, with a factual accuracy check against the complete original. Use the same rule for the snow-leopard rerun and preserve the original review and its ratings.
 
 D-023 (2026-12-01) adopts HANDOFF.md as the single current project overview. The fresh hub uses Sol and assigns bounded tickets to Terra or Sol. Earlier architect assignments use the Sol fallback by default. Reserve Astra for rare, focused feedback or independent review. The handoff records the current routing and next ticket.
+
+### Proposed Hetzner browser test for Reddit discovery — 2026-12-03
+
+Add a one-off T-302 test to find out whether the Dobrovinky worker can load the public `r/UpliftingNews/new` listing from the Hetzner host. The last [host inventory](../knowledge-base/infrastructure/hetzner.md#verified-server-state) recorded Ubuntu 22.04.5 LTS on x86-64. Verify the host and Chrome availability when the test runs. If Chrome is needed, use an isolated test environment so the existing services are unaffected.
+
+1. Start Chrome headless from the isolated worker test. Check startup and rendering against a small local feed fixture with a title and an external publisher link. The browser test skips the worker’s `robots.txt` preflight.
+2. For the live navigation check, open the public listing once and record the browser mode and whether the page renders post cards, returns a denial or challenge, or fails locally. If headless Chrome fails to start or render for a local reason, retry with regular Chrome in an isolated graphical session. Treat a Reddit denial or challenge as the result and end the test there.
+3. Keep the live check to navigation and rendering. Test extraction of titles and outbound links on a local fixture, and exercise queue admission with disposable data. Keep recurring discovery and live automated collection subject to the applicable Reddit permission and project gates. Record which steps ran and whether the result supports a follow-up.
+
+Result on December 3 at 21:20 UTC. The offline fixture passed and Reddit returned HTTP 403 to the single headless Chrome navigation from Hetzner. The test stopped at the denial. [Verification and limits](docs/tasks/T-302-reddit-acquisition.md#one-off-hetzner-browser-test-2026-12-03)
