@@ -1,0 +1,13 @@
+{
+  "schema": "t401-group-audit-v1",
+  "base_manifest": "t401-increment-v1.json",
+  "verified_on": "2026-12-03",
+  "overlaps": [
+    {
+      "primary_group_sha256": "8459ea9f881fdae9d7e35558ca5d8fdb4222487464e22735bfeeaf98d0c728d2",
+      "overlapping_group_sha256": "d06ee7409bea2737d13c0d512eef43ca2409f9a237ab0f488cad661a5fb7e723",
+      "split": "development",
+      "evidence": "The weekly science roundup covers the same Hera/DART crater finding as the standalone report. Keep both versions and their ratings intact. Assign them to the same evaluation group and prefer the standalone report when counting one example per group."
+    }
+  ]
+}

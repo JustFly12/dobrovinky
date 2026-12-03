@@ -1,0 +1,2184 @@
+{
+  "schema": "t401-increment-v3",
+  "base_manifest": "t401-increment-v2.json",
+  "canonicalization": "UTF-8 JSON, recursively sorted keys, no whitespace, Unicode unescaped; SHA-256",
+  "grouping": "SHA-256 of exact publisher URL; same group split by first 32 bits modulo 5",
+  "rows": [
+    {
+      "type": "sample_summary",
+      "source": "reasons-to-be-cheerful",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 6,
+        "item_index": 9
+      },
+      "item_sha256": "aa8eed981e8c67a8cf757571057d45eee01c636be192de6e0f1a339852d28411",
+      "group_sha256": "1b89a608c41bf1cc9da5366584415ef8f296ed8d8bde618c612e8a361f9583cd",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "the summary opens with wildfire damage while the headline concerns tourism; full text must establish the central subject",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 30
+      },
+      "item_sha256": "dbb4b71a0b7f6e2d6bb54a62381b178feecaae0f67868aa369b9012f106d099b",
+      "group_sha256": "d3be46be9f751bacc0b7c889a9bd83d08f06bc6dbc5d74796a494ae8517c54c5",
+      "split": "development",
+      "label": "exclude",
+      "reason": "ballot result centers partisan conflict over abortion",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 1
+      },
+      "item_sha256": "5aea9332e17d41422908413fc12213814269f852478eb33f644a23c8aaead182",
+      "group_sha256": "5b4cc53991d0b1a51ac97cdaae23aa178453e6f9e08514e26416513ea9b46b9c",
+      "split": "development",
+      "label": "exclude",
+      "reason": "positive statistic centers deaths in road accidents",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 11
+      },
+      "item_sha256": "ded640515bef5cc85148fc189019e99c903566b4ba3dd36414f5ba2f58460411",
+      "group_sha256": "ee924c86c1821a9b99b5c83e3259cac1dea54bc3aa088a07a666ae87988572c4",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "volunteer farming funds student scholarships",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 12
+      },
+      "item_sha256": "95aacfbf53b0d6309d2ad5c6bb28f0f90a9a29bda411caa9c3ebda02882bccef",
+      "group_sha256": "a4ff02b00ea603f85a0002685d6e3dca4c04d35764e44797a8c7260940b5d372",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "documentary profiles a joyful friendship",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 15
+      },
+      "item_sha256": "d04869cf7d0359928d22370b7dcbaa6c88b2a59254c1be8d48a1f184067a744c",
+      "group_sha256": "168384425d27bf54d4c37973d7522a8a28eb78770f5cf9a92c02c0b9a2508316",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "Mongolian tomb contains Roman glass",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 16
+      },
+      "item_sha256": "b9007d7ff0512c6b55f83e505cb511117486d0766bd77955494f981a787b8bf4",
+      "group_sha256": "454c88f0a8e485a874f46c0d592cf069bbd7e1c32800645a7fb28cbd9fd72777",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "repair shop gives refurbished cars to neighbors",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 17
+      },
+      "item_sha256": "ab864214c23f1a12bc7d28137ed50723dcacd055eb92f39637866fd3dee9a962",
+      "group_sha256": "a039f5e3a8f95b622b069af3c5d57ff763df3a3c712e894571429e8c79eda6f7",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "salt marsh land returned to Indigenous ownership",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 20
+      },
+      "item_sha256": "16ddf7c1697acc9eb86f1e46204525d2c511facf6f52b9afcc13de38ced100d8",
+      "group_sha256": "b2ec2be64cee45a6ffa4febff93e1a3f707a6f63f6c29bc461099b215d021af8",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "old instruments become bird feeders",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 21
+      },
+      "item_sha256": "7f7b0d9c81b003ea303bed35228fada8dfb2e46994841b987ce5a6f410c48ffc",
+      "group_sha256": "40b528f3878a1a8c8692a2241ab3807ee6db4c88e69905c209d2fabc61f2b114",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "volunteers provide holiday meals to families",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 22
+      },
+      "item_sha256": "f36da7a289bbd79c0bbe3f83b5c94066eb5656619d67a7d73a4b3a0fe74dfd4d",
+      "group_sha256": "769de9b354489faa6b22f33b4ee72b1e325e4a33b6a871cd84d357661faf63a9",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "island school accepts coconuts toward tuition",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 26
+      },
+      "item_sha256": "001303f67e2b82b4b15bd7a1a4c4e5cb86d36954767ad60cab2a9f4958e6d5e0",
+      "group_sha256": "b2caefbf368fd093a29e4e72f93e0ab468ad750955b16c3392029863f93934fd",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "Alaskan walrus habitat receives protection",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 29
+      },
+      "item_sha256": "3b98554ca7d47abb9d06925cabc5227dc8ae8443b72e222111303e8da3954702",
+      "group_sha256": "ea9c9c9cdbe13ab6a87a2339202903b4cc3611eb83a6eb87991117a7ef9a739b",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "three supermoons and viewing times",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 35
+      },
+      "item_sha256": "c1bd85f0606f595ad118615b9e0f7ec4974fa1dda6205e5a016521f59c620b5e",
+      "group_sha256": "c2e8e88afa5eb3407c506d1eda7a1b58473840be1cff2c1d5b67d222491b4a70",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "whale breath sampled for genome sequencing",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 36
+      },
+      "item_sha256": "6bb0af383d4def8ed32c380500ddfbf1fcdbfbec8b216b053f130b150a4df5d3",
+      "group_sha256": "a319c67cdb83f449300a1da745a04c1cd959bed3ea1b5af312f3ac382a30762f",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "pub owner creates festive lights for town",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 41
+      },
+      "item_sha256": "dafab27a9356fb327900f2d0016a1a15203b41ac417e55493e7ed313c3822e85",
+      "group_sha256": "5afa9c8ae5e61fd616370f606c2dc64f3d9fd798b8eb2c4f9be1c07834fc861a",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "family makes paper from rhino dung",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 42
+      },
+      "item_sha256": "7103d2f470aa8c049af484ffbaab460595c8e6c2eab8533b0b4a8d6ca20d6d54",
+      "group_sha256": "db3097b3c1b9d81605f75bc1f8e336a89f1ef54b2844a79e509618ac528f903f",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "chef makes meals from food bank ingredients",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 45
+      },
+      "item_sha256": "e6cbb6befba53a931909d817ed7d370798ee33823d36997fd20860c0e67ce7c0",
+      "group_sha256": "3207502dc267c827fe2ead466044062d6076f4c945f9061241d0aede708b1f9f",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "building lights celebrate Voyager distance milestone",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 46
+      },
+      "item_sha256": "eff50509a411b02f63c626f911b7f53a3af64e0bc2fa5a3cb57197f730352cb3",
+      "group_sha256": "c75eda2df4bc1cdf442d437e5d2066a86aa17ab6a7d8dbc75821beb0a9f820d4",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "Alpine cave contains many extinct bear skeletons",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 48
+      },
+      "item_sha256": "e100cccdff3a31d76b3fbdf220e91f431690800e03eb4ebc4e91851229afda14",
+      "group_sha256": "9d7d96eccd3170a573856d0c9680c6d3c3582ac48a81c551cff68ade7ba9e27f",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "students work to conserve a local wildflower",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "reasons-to-be-cheerful",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 6,
+        "item_index": 5
+      },
+      "item_sha256": "9355671abdc4a89910c7d26c91e0c5d59f322d236077f504a4f9cf9cd372e7ca",
+      "group_sha256": "c2c7168f15d92714720ee8b301590035253359cd8a9c14fd84d3d2fda89d45e0",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "laundry technology uses carbon dioxide; details incomplete",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 1
+      },
+      "item_sha256": "46ecf0f67f167d5a181172559fc24d9197fffd1908fb74bc290b6b3c1242e4fd",
+      "group_sha256": "24de4c8a528372147eb46a4cb1c9a59ec20e50f1c2907eb052ac49269f1dc074",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "shelter pets receive Thanksgiving treats",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 2
+      },
+      "item_sha256": "de1176b23a9efd899cf3d0901c7d66cde8adb709d2a56d9d1655125005635c1a",
+      "group_sha256": "4ee7d8cf3d5c3fc0b8a2fa83d7e2f554d6dc849c037bb883731862e05537fa60",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "schools add Indigenous foods to lunch menus",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 3
+      },
+      "item_sha256": "0d6c36a19b97ad5d2814e0f3afc99c72cc220ac694e5c28917f618d64eea051d",
+      "group_sha256": "3097c4e67a2be6024965634ea0f2b8a25b0f46dff8be6d11641950487a2e1a72",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "women lead reforestation and education initiative",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 5
+      },
+      "item_sha256": "7dd714f2662508a846505cec4004409784eb176653ba2d3ec8d5a4e1ddcf77ce",
+      "group_sha256": "4dcbdaf9f06bc2be8e6333b21d72e4bf54a90e9551432e0ae2824c70649b28df",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "film cast supports an Indigenous language",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 6
+      },
+      "item_sha256": "65d0fe00f27c2cad77613e2c45bfa451332d70e382837fb2c19562386220c1b6",
+      "group_sha256": "33cda23cd1f6c3e352c01cac97129a72529f92b91abe166b4317b4d23f2c2007",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "libraries provide access to films",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 7
+      },
+      "item_sha256": "15f20168985cf56198b39526c5a3038f7eb12a02738c41cb795930c3e1514458",
+      "group_sha256": "82d08cbc57e7cd1dcb80ae74f8080221ef3dafd147c2c2381e32326409578b32",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "university volunteers preserve handwritten letters",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 8
+      },
+      "item_sha256": "f0e6ad7f298c8dbff69eafe5e2f4397d96e728c8c62737943d7791b49aa5a28e",
+      "group_sha256": "1d5814825071d7f2cdab5d8ce84c91dd6b0c889ca92b94100784b31366fb2c92",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "projects preserve work of Black cartographers",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 14
+      },
+      "item_sha256": "71dcf3234d70f8ca4fea41117c466a9c5b97d90e0448fdb1d59fda0152e91084",
+      "group_sha256": "1d40078692b5e673e819b252fa956b4599a157829c34774104f082a3a1512901",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "captive breeding supports rare pheasant chicks",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 15
+      },
+      "item_sha256": "bb3913c61ce29b715e16487bd20b6ce954e3e12df7473bf08f627a223a5244d1",
+      "group_sha256": "ff7398e811c05c342187ebcd2cc75bfdffa76f7f97d16b351e9c68e7273fd603",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "research compares stories with facts in motivating action",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 21
+      },
+      "item_sha256": "88cabd0b11960ec1e4863ed133596faf5faf7cfa1ee5b9a2973447422906a0bb",
+      "group_sha256": "b670c03756bb25094f3d748c70572e487e2b4a4c4919c343e96056bcdcf780c5",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "farm uses predators to control gophers",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 23
+      },
+      "item_sha256": "25c36ed2ba0c9469e9dc34440e9f29dd6f6e036161fd41e48530743db7096fab",
+      "group_sha256": "77bc35cdaccc68efde0b141ad3c5487b1744beb0d5a8d144ca9e3ca50b163e1e",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "study links friendships with mental wellbeing",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 34
+      },
+      "item_sha256": "d14b78672aa8678fe81c4b86494e48d2da3719364411facfc1f6b87c13ef64e5",
+      "group_sha256": "6b631ccdcce9981e2bf0ac5fec2b6e586360c2bd4067536351d5358bd5720a24",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "rare bat recorded far from previous location",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 35
+      },
+      "item_sha256": "9065d3f2a7101b2a1cec1412a267b653c863f6216b16cbc6d88b30c6e3ff8b74",
+      "group_sha256": "5eaa39a1cd3d0a8d7db0a7f2d000d34c124a27d2628af066171708c2cb7a29f2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "Dutch funding pledged for tropical forest conservation",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 37
+      },
+      "item_sha256": "a1c71da7eb88b7386c2073c193b98615bf403fe356167057e963a9f358343444",
+      "group_sha256": "3c4293bde280e22426c6c8de4c8a490dc883ddf421af3697242ac7acccaf8e90",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "research explores hive ecology and disease resistance",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 38
+      },
+      "item_sha256": "91974190eb139842138ab29592910c740ac998dbb9bcfaf606409e8ef275a420",
+      "group_sha256": "a3caad46c10bdcb3d669b102392d5ef6d0ab7e93d06c4e230a285d2351f70429",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "rare Mekong dolphins and local cultural significance",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 39
+      },
+      "item_sha256": "35df47a29b0a62d86d76b9eecce92c20cb5ecaa51f5a568638719bffbd1dde0d",
+      "group_sha256": "d3fe237fb1431fb1bb6aef9581f541f8bfdfbfe1d3cd3c297b0f85d6092ea2cd",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "study tests buoys and kites to protect seabirds",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 41
+      },
+      "item_sha256": "39b3814b5866a02d134ea2cbb858a935f232c822a3924078d4700c8306848c92",
+      "group_sha256": "9059cf29b9a387da17b14dea6ef1795cc451273e13eb2d40e60ed2cf208e05e4",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "zoo otters play with pumpkins for seafood rewards",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 45
+      },
+      "item_sha256": "da2a99cc7267e03ecc7002fb0b3e464b915f63307f2a6998b72f336fd01c3f0e",
+      "group_sha256": "04f97ac669b228e165e753354cc15dcfa197aab185b7d22e19a56aa3251d6d86",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "tribes work to restore culturally important fish",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 46
+      },
+      "item_sha256": "8786f187d9cba8458c179c86dd19875cef28c094706b6835462df38e83e2ceaf",
+      "group_sha256": "5fe3354af786e6cdbac926c24472c862859859f17cc68a0a1a96477693a92e42",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "research missions in Peru found new frog species",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 49
+      },
+      "item_sha256": "58f298ee9bc97e362c7c8565544251855d0379cad96a3fd0beaba7d1b86fdb10",
+      "group_sha256": "79f530b6860f4884b39d62ea475be3a3868ceba68971e0f7b0fdad93418b2338",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "remote work study; summary gives limited findings",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 3
+      },
+      "item_sha256": "851d19fa19cbe7e8e796c399128730a6a1a3f35ec82e554b7f415efbdcbc107e",
+      "group_sha256": "10547bccb05fab92dbc552bdede5ccc88c1530f28448f57c7df36360734d83ab",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "Czech family travels and educates children on road",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 5
+      },
+      "item_sha256": "b8236a6bc6ee52db3d1049ba1caeaaef3a275069cfc77ab25b94692116e00945",
+      "group_sha256": "03af6dccb3f67f7f9ba8fc1882305a261e43dce071fd7a20dbd23cc53bb20a43",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "public statistics show historical municipal populations",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 7
+      },
+      "item_sha256": "a4238060b94fb6b432a592f838a5e4e654967efeaa0328464fe2f7ed5c9c17d0",
+      "group_sha256": "3018d02997103a846688281d18d7271a5104e44cf3849ad1d9bfafbf410c3050",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "financial arbiter handles consumer disputes outside court",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 9
+      },
+      "item_sha256": "6ec82475571ef846a483d5a371ca32f599666d4d47c4898ee5db31bd12aaf923",
+      "group_sha256": "588f690e1ca6b3d8742cd4bce34db48fde4664c9c464bd8befe65a52b8f1da6c",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "observations describe sodium cloud around Europa",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 10
+      },
+      "item_sha256": "724164e6fe7c25144262a63ae93df7e90a6ffac2d9bcf4a42acf49c2eaa93627",
+      "group_sha256": "3215c4840375d3926f98fc6cbf2b9bf36517f5af40d31ccae871afdf664ca991",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "gardening advice for flowering cherry branches",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 12
+      },
+      "item_sha256": "e5f5dbd21ef5289df3baf80d567eb15fc25a55bf682d848128996caf0927958f",
+      "group_sha256": "672f4b0e7e969c411d893c07495c94b11863b17f74101d6e7967f7bbb3a8931e",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "land registry offers property change notifications",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 13
+      },
+      "item_sha256": "0aa18583956b8bc91d1416650e996b2d7732fc40bbadb0faf41a907447ec6e51",
+      "group_sha256": "350f054859ad7de26e904fbbca1aa2f7bb3200d0e7ef815945eedd830271c6f1",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "statistics compare historical access to flush toilets",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 15
+      },
+      "item_sha256": "3585b753c8cd63a9c0d383a7af9a9b27130078e7d9bdd81b13bf7446630c53ab",
+      "group_sha256": "8b16de2bcf20ee8262158f3b3286fe2b20d77fdc0506872bd02d400b2f287324",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "four people describe isolated Mars simulation",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 16
+      },
+      "item_sha256": "c8e5b12834c73c11ca4dbc8d30b842aaea579a2154278309a13e7aeafcd2ad6c",
+      "group_sha256": "ceeba5c4226a51c69d6b692ff8894921b1c9fb6ada15f59e78e77e2404b5b5dd",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "study examines self-powered pacemaker",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 17
+      },
+      "item_sha256": "89ca2d331215cc9526cb83f88d4fd964fa56c935028868242dd9898c75a3ee3d",
+      "group_sha256": "0ebf283220cb9c6b59dafac9db708d0b33d6ee8307a2af635c704bf903d0dfa9",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "Mars volcanic gas may indicate heat; uncertain",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 18
+      },
+      "item_sha256": "f832dfb4727844bd890214f38ad4c72920b0464e9b93ce7fc2168099a014ff2d",
+      "group_sha256": "c19e49e78025183bb625e1987b7944f0f0be1c1b4d5db515f3cad417b7e3683f",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "restaurant drink tax change may affect prices",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 21,
+        "item_index": 19
+      },
+      "item_sha256": "50b7fa83847d52e5e009d516d03620b765223a6e1ffe50225001f39b66a5dc8a",
+      "group_sha256": "4d3d00690bdd40e8fbed6bd01139311e433a87181b358e714ead454b4a01a7ed",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "small study compares coffee and water intake",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 2
+      },
+      "item_sha256": "a7c289daaa509ae1f938896e01e89ffccdc524d8c32c6c47134a76b9fcbb2789",
+      "group_sha256": "5a9aa9b5ef92d06b38354cb5ce69fd60f14224793a263ddd5ab40e3b8cadf732",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "health insurers offer activity and dental contributions",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 4
+      },
+      "item_sha256": "2924cd541e4f3e58ca2aaf4ca5390e5b7ffce566ccace427b4159e874e0131a3",
+      "group_sha256": "8465ef4392aa6c2d9496fb56ae9f3f586dc75cb3b0be5f2819f63e35b25cd4f0",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "peace index ranks Czechia and compares neighbors",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 5
+      },
+      "item_sha256": "a39d1e72276d5762d6cff4e100cdb0e6e0c447aac87ed4cc23b22723bc520452",
+      "group_sha256": "da45c351e3cfb5ba0e8af9878c755a3ef1c69b4d60609e8a41cee65eb53e9d5c",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "experiment studies cat vocalization around owners",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 6
+      },
+      "item_sha256": "1cae25b4fb5f822badef578f5516e17e41076e3a3901e2629c871ba64884dce3",
+      "group_sha256": "db52b2586d8f7bb4acc1d94ccda4669f8c161112e5316e5ad30fa58339b22cc9",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "astronomers observe one star engulf another",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 7
+      },
+      "item_sha256": "a5e42f958fa552d2290b826e44dd363b9cf90320847a51ab21b4c05eecc8befd",
+      "group_sha256": "b04995debe10342f418062a8b25bbc02566089de4848ea713e80f9190ab56cbb",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "statistics compare Czech district life expectancy",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "pozitivni-zpravy",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T08-11-22-959Z.json",
+        "result_index": 21,
+        "item_index": 9
+      },
+      "item_sha256": "1e067c02ed583a218c8b61b1b85d68173521382e3b07489f3277d2f45240dcbb",
+      "group_sha256": "d61160504450923a55f26f12a98cec9cde75537631ef5f2538e94184befd593d",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "history of Christmas trees and traditional decorations",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T14-49-02-645Z.json",
+        "result_index": 5,
+        "item_index": 43
+      },
+      "item_sha256": "74985ed2f772c041e31be962fe659074f8982d429f431eaf7320166d42e91168",
+      "group_sha256": "061916f5f95b178f216c65a0111d79feba22e6e51a86e2ea809f2a2b7cb20f06",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "turtle hatchlings released after storm threatened nest",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T14-49-02-645Z.json",
+        "result_index": 5,
+        "item_index": 47
+      },
+      "item_sha256": "fb91f0fec0afd56d90ddd88f0065b0b456bd11d3098e48fb6d9d0f8211c8f755",
+      "group_sha256": "2caf6ce5ae8de4fb7b7bd617afa2a17c63f6ee4e9d22656158c359bb2beab2c2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "weather photography award winners announced",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T22-04-30-088Z.json",
+        "result_index": 6,
+        "item_index": 1
+      },
+      "item_sha256": "54b2b2139701b3cba28a89ab88cb97afdf239e84728c9d36e0a347be3d4687dc",
+      "group_sha256": "21f85c197a48bb533be621a2d98b182d04829927b14bfaae245f0cfca5173eff",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "quarterback pays for shoppers’ groceries",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "the-optimist-daily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-30T01-12-31-390Z.json",
+        "result_index": 5,
+        "item_index": 0
+      },
+      "item_sha256": "f5e15509168d197cf8a9cd82b93c949a0f7b2be0c87c3835b2188392be05f025",
+      "group_sha256": "f65b404e8ca12a544b60a86e28445ff83fed008107f956a167e7f02f73f5f09c",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "small household adjustments can save heating energy",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T21-27-20-744Z.json",
+        "result_index": 6,
+        "item_index": 0
+      },
+      "item_sha256": "a73f096190cb61ed4fff7a099e4152db238dceba9ea4528a479fbaf15b660ff2",
+      "group_sha256": "e7b02aba98ec233ebbc4da3a3db0d9809677140f326f40ce9bb3bceecf2c3a0b",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "unexpected auction value of Chinese coins",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 10
+      },
+      "item_sha256": "936d2b37815eb1de8040fdf58bef8194181be6b2836a6abcc8c3140ae189f373",
+      "group_sha256": "d38e781e69fd269d5ac7a74e9c9ea08c3586dfa1a0ceaa22ffc1ea65c01ffd17",
+      "split": "development",
+      "label": "exclude",
+      "reason": "longer survival in mice centers a degenerative neurological disorder",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-29T13-47-23-309Z.json",
+        "result_index": 7,
+        "item_index": 8
+      },
+      "item_sha256": "0da300b60ae2c2d0473c10c4ba6f8c1e7efa25fa9c0f5d9148f88217acaf9744",
+      "group_sha256": "0d2a7909fe048be4c5149874231058065cb7193e85c598e0706f529a62e1ff48",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "experimental improvement centers Alzheimer’s disease and cognitive decline",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 0
+      },
+      "item_sha256": "6a4eeafc375c320e3acf3bcc929582f635f2a48699fcd877b7e9ca4e654ad7b9",
+      "group_sha256": "12ac6ee968fcddaa49e05dd7392179e3ccbcbef0cf6ced9ecac29691df9e5472",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "gravitational-wave telescope sensitivity and observations; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 1
+      },
+      "item_sha256": "f020e5fa92f61529974ce5ae8636186a9338782fb056e4b3d3fe24893179de9a",
+      "group_sha256": "b2707c8f0e6a236535d58dfd7c229a3fc1366355b164a4f031b6f1476a9b4ef8",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "hemp construction materials tested for strength and fire resistance; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 2
+      },
+      "item_sha256": "22d3a76fa268d0035f4571591cbd3de192ea3208c56c82b06e425e913cdca09a",
+      "group_sha256": "2c3bcaaaa8bd4258be231a5e8f6762f008ca436b1befed2d6e263c65de54a689",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "cross-border church restoration for community use; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 4
+      },
+      "item_sha256": "b66793518f89bbf159e425e43da1bfbdd83a3ba466556735b3f51a19e611faaa",
+      "group_sha256": "23c9defa27d33c393ad7ba87e8d77fe35b80cc0e87daa8557c09817dc8b5c4f6",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "light-activated textiles to reduce microbes and pollutants; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 5
+      },
+      "item_sha256": "cc8b67d15687cafb19e70b6831ee4ce6bb59e467e5816963bb87d170efdb17ca",
+      "group_sha256": "ad0344912036e11b3ee8ce76a2fae68b358e39ea6de83a54271ecae051114303",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "tree survival after drought and forestry context; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 6
+      },
+      "item_sha256": "0afef046a67697fd4aa2492c6f10efe7e8fc1e3f6c49045259933afcb1ffb1ff",
+      "group_sha256": "61f8977c481003dce5de55af94244627bff162295e687e07a49a6f085ac17a5d",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "Brno historic library receives UNESCO national listing; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 7
+      },
+      "item_sha256": "1e2666747761da245c6b21c5dafc8184aefb2395c605449cd1a3815c3e2b3372",
+      "group_sha256": "daeccdf14e4a56adfb058f12ed6db4354f221cb5aaa0b3ec25fc0be18bdaae35",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "botanical garden exhibition features rare orchids; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 10
+      },
+      "item_sha256": "a2af7995e149fa02a0d88131f8eab70c6cdd0b0ce680f2c86cc12aef7e2424ae",
+      "group_sha256": "59614d71501f1883a83b1d8fb274a89e00d182c30a7212f6fdf82e3943b95089",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "nature film festival introduces children to biodiversity; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 11
+      },
+      "item_sha256": "f10bdb93487d95b19693773878b75bf11b8e60a0cb9217c564a282bd675ae450",
+      "group_sha256": "29d3b7d9ab798669d74ed6b93bfd82c5d2f8532b362e619d0aebe7215e047a41",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "zoo begins breeding rare aye-ayes; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 14
+      },
+      "item_sha256": "55cbe44f619fcfd3f50c9d2c119c74622c25a5a4e08893d0cf03801ce9401fcc",
+      "group_sha256": "cf6a94f1ca03d424432ed29934f9987ab8ebb5182290d9638d1a8ae2c7b17d2a",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "gas odorant increase aims to detect leaks; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 15
+      },
+      "item_sha256": "e9d66edf344f04cf20f931d54808e7a140ea7583c4fd1996d69c6c6640d0b30b",
+      "group_sha256": "279b8fc2aa8a5e4881d5bcd8c0f4db96a2bb08066f19fbac52128b45bb4e6bc2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "fewer livestock deaths and wolf coexistence; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 16
+      },
+      "item_sha256": "14caba2513aedeb75fabf1390ccfbd619dc72f592bddfb50f037188556e580f2",
+      "group_sha256": "b45199be29cd5efa60b251cc41f9efde2cbe94ede4e113a6bcc9d788b478a0ef",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "grassland experiment aims to restore biodiversity; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "irozhlas-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 1,
+        "item_index": 19
+      },
+      "item_sha256": "ae19806433b9457021133c9921bae1ec81be484d9bcdb8f7c3c70e151100071a",
+      "group_sha256": "c7dff704a3ea5c49041e8c885a2cc0ab0b4cd8177e460d37933d9747d850d183",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "railway crossing safety upgrades use donated signaling; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 3
+      },
+      "item_sha256": "731d1e674cb19f1eb51ec833fb0519e00ec5e59b2e6137ca5d152515d8c1fbfb",
+      "group_sha256": "d2bb4ee42ef962daed864dcfb9733a49497de3a0ad14352d005c5d000d6ea3ac",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "energy initiative reflects on past and future challenges; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 21
+      },
+      "item_sha256": "520831b14b6d80c58183c934f7a27ad33bf31dcfa483708883762486645debc9",
+      "group_sha256": "13c2df5f0c1dbc668a2bb47660a0dd9de1c19b0c0ad061f5bb3f5825c5172519",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "program helps professional athletes plan future careers; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 22
+      },
+      "item_sha256": "bca10f61a2ad226ab781679a51c82961556d7c4fb68f2e9e32dd9bb521754513",
+      "group_sha256": "55cafb7085284a5343558100f0548c632f792165157b9a265f54fa0ef8f12cad",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "AI detector training aims to adapt to new models; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 24
+      },
+      "item_sha256": "421ef1fe7dc4b0c04860ae118fa3d6684830b5e45424de0e3f3fdff102ca0d19",
+      "group_sha256": "685512f6ef114dea767cae43edefcca33b774a084d429dde41ab82a812d35f94",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "educator discusses foundational mathematics in an AI era; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 25
+      },
+      "item_sha256": "6db2768be86cc8ef9851185cc68abfbfb6c7d505276d3c4b69f0a2fef2cba3cd",
+      "group_sha256": "c294f20baa0eb9528141c867901c3b4b0b61c7acc792d03789467195a1f637f4",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "computational foundations of language learning; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 30
+      },
+      "item_sha256": "3306cf6939eb60a5d62f462553f2ab3fcc5b68cce03064b0f8ed00fef63f7252",
+      "group_sha256": "babb1d695637283d5ca3646f8300aeecbe29c83848d74c59fb63eb8c9b884bb8",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "AI design tool asks engineers for structural feedback; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 31
+      },
+      "item_sha256": "584ef76246dff83688acdce9365e5f13cd38dcc404c7873ace229367a942a436",
+      "group_sha256": "e07fedf840f05ba0c75f180915438a4f218cccd56c6c01824d7cb808da40287d",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "factory robots designed to collaborate with workers; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 32
+      },
+      "item_sha256": "d059671d572393649662cbfa0c584cdec56fa17b5e3210c04ef5f656554d276d",
+      "group_sha256": "d652bf4e1f2db5615f136d8f8675842657b484f5637968a7a13607497d412676",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "training method aims for faster climate simulations; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 33
+      },
+      "item_sha256": "8420768a2dc2906a4887fae7e135b6ceb6a06970a643524dcbb69f9752fa8a24",
+      "group_sha256": "6a04fea506ef51727378580d2decf7d488c16f5785fdc829fbc48585b92e2661",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "nature-inspired networks could improve impact absorption; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 37
+      },
+      "item_sha256": "0e66088860ba01212f4f6e732bbc628ac183d54a66d03b06eee1c90ddffe15fc",
+      "group_sha256": "402b7703cbe7b02e66fb3040f504cba14ba334614026f534dec21fe077429a50",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "metal production combines printing and software; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 40
+      },
+      "item_sha256": "400cd2159d620edf16d066e834f71fc01f1901788bb88b9b2def6f236a2bb28a",
+      "group_sha256": "6fbb9cbc09ce7eb4c3adf9c43170af03eb13ba8f72ea96e438a6243b06de5665",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "model simulates movement of materials from sand to proteins; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 41
+      },
+      "item_sha256": "ddaf8730a512ce429812583978f07c10151d62350d15641118d8b8ccf064c6b6",
+      "group_sha256": "f2b130fea883df692eb4729986e799d57b6fc93e94a4c9319bfcf5ef5fcc7a67",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "robot learning system aims to interpret household commands; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 42
+      },
+      "item_sha256": "2851f383733c95ca4fe1d59eab4cc5859e5641d275145d87b6d3ac7d0ee8eceb",
+      "group_sha256": "f9463ae2b34cb02e2b2d79bc6f23261b28fd0d77daad13deaa548d68f964cc03",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "bacterial research explores host-cell functions; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 43
+      },
+      "item_sha256": "73c685aeb0feb9ec4a8c22d6e3f3e278332a50ceeccb8fa8f47a258706bb6f49",
+      "group_sha256": "d4d36af74f2a2095a54a50c074364e4dfedb67b0869cbfa7a816b216232808cc",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "method predicts particle movement in quark-gluon plasma; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 44
+      },
+      "item_sha256": "cb25400ee8d42c99fedad6691d36a8a5479e4d6302c9d91fea8f9deb88e75908",
+      "group_sha256": "87631feae5b67cf18cdcb5b113339245a0a7246f6b1497bc7d5582713b1425ab",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "robot memory system corrects unreliable object descriptions; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 46
+      },
+      "item_sha256": "0d97ac4dc3edd21914f59bae54dc1a0a3e3dbbccb0a17b5261e909164a59ccd5",
+      "group_sha256": "8ab749438eee347af72bc5a0612f53ae5435e8ac1297aa77ab887836f9abd1d4",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "flexible connectors could enable new nanoparticle materials; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "mit-news",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 8,
+        "item_index": 48
+      },
+      "item_sha256": "ae74470cb61857467d60c7a59dd3ed0512d2a730c75dd83c79f5b918b88a3f20",
+      "group_sha256": "09573cf26432bf09b46941be3126aecdf6d7bc276e99f290ef6059404541923c",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "silk microneedles could vaccinate farmed fish; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 0
+      },
+      "item_sha256": "f243eba836295508a015effbd214aacbd83f0b084482f31f7d70503c0e470e1f",
+      "group_sha256": "8741809fb21ab4d37714664540624a84694bb1baefe948d67812c1d89e5f2f26",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "UV light chip could support compact quantum devices; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 1
+      },
+      "item_sha256": "2edba2d01cd6834f08083b6ad5a4d1e67dbde1cbdccf896d42887cd3447a9185",
+      "group_sha256": "8ac033fb31a1e35f23674c66f1d891d9a7ef1d93c02cf23721e85ba0a51eae1f",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "X-ray study reveals microscopic spiral structure of narwhal tusks; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 2
+      },
+      "item_sha256": "72e4a3b5b7b0ad6dd4751babbdddae37e32f525c8305856989462448a17af45d",
+      "group_sha256": "b2ee18e4937b5328b9526d2be29f12e4cf47cb31f35fd45ff9c8411c2c6eec75",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "exercise-linked molecule may help muscles; health claims need context; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 3
+      },
+      "item_sha256": "357d26997e251b48f26e5fd63b496fa3133cb7a5dcb796564382b1890afbf4bc",
+      "group_sha256": "2f60d24207b6324a64a60e14f1791d87349168079f8b942267fda67ef0627269",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "process turns discarded PVC into lubricant material; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 7
+      },
+      "item_sha256": "0eacf4402156f9e5f3df7698e30fca912141768d99c4596363c6d4e6befb8a77",
+      "group_sha256": "3a5c9166e16e27f35ecb7caa22f23bb45a09de176696daff100a5d5ed3da42f9",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "study reexamines sex differences in prehistoric mammals; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 8
+      },
+      "item_sha256": "5a948bdd3d1898b9ee3e39b3f0dd5e7276682afa12c45230c6a0d5fccc8320a6",
+      "group_sha256": "3774591d4c1a4162ef59625de854a1b5a849766bbe5663e99ecca046298a9091",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "X-ray imaging revises identification of an ancient fossil; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 9
+      },
+      "item_sha256": "f4768c8c8dfe3bec75e1c97de98a651a875fec3ac9858f74de1f483e4eb49781",
+      "group_sha256": "32bf3d88280dfe55c1930b6c43d01d9461e815d6308bb7b2ab73deb3421c200d",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "study compares multitasking and conversation between sexes; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 11
+      },
+      "item_sha256": "af1ecf108fca18ca5cdea08adcf0de9ab522df9707e7c0bffb751eb638756e5f",
+      "group_sha256": "80a8669b7125068076d7b9998e983f0430319e322f0652a6fd6d3b473677f7c2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "mouse brain recordings challenge assumptions about specialized neurons; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 12
+      },
+      "item_sha256": "5452fffea55c2b7f50f77e0573ed87148c1302ac783fc97dcd8547930395e52e",
+      "group_sha256": "5c3dccd510440a80694d44e63583d0800527a90b479e3813137de939401019a5",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "deep Red Sea brine pools contain microbes; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 18
+      },
+      "item_sha256": "cb71ed853af64b08fdf17c3396149b4dfb93f55ca516b79573cf4600f050bf7b",
+      "group_sha256": "30c1d7d0e5f1596709a05951d4b08da468808d93a111dfd86dcb9b1a1a16b15a",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "buried cave systems explain Australian surface trenches; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 19
+      },
+      "item_sha256": "9e69a4c8bba26004fabec7cbfd2de799f615ebda7725dad4f0b27b4770f8e413",
+      "group_sha256": "374d23061d7d6bfa3b17127e8e11cac6bb0b4f9e1bc9314170d7160dabbd00a0",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "energy expenditure finding and experimental obesity treatment; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 21
+      },
+      "item_sha256": "d807b60499e7b20720e6b804480976f21a3b2d5e857809dbc057154de7e77866",
+      "group_sha256": "1813758cb7de35bf779356b922846b1a5810f02a065513462b27301cea25bc25",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "Euclid telescope discovers an unexpectedly distant comet; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 22
+      },
+      "item_sha256": "addf3154235643ae4a276b51c4fcc87216b4a6f9682fc1b62de27f519c400998",
+      "group_sha256": "ee6f330c1f7d25f147c16989ef9627c3b7dffad668d80618788faadfec4200e2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "trapped positron could enable more precise antimatter comparison; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 23
+      },
+      "item_sha256": "aaf0dda8106b4f1f522c0ef54eb6ee5144103c1bf9ae9fa144167535970d93a9",
+      "group_sha256": "d447e1fbf6ae517597c72bc0a0f77181c7cab504ae83ba46f4de82d43cbe2eb3",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "animal study of vascular aging needs full medical context; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 24
+      },
+      "item_sha256": "34addeb654ce8feb48456f3da348b5adfa18a9570667b2c2fd9edf3236237594",
+      "group_sha256": "6e234b292265db031cd4d242c16d493e21bf6e1613e58ac1cf1383747f3ea2cb",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "brain-scan findings on ADHD and anxiety need full context; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 25
+      },
+      "item_sha256": "7a6ec43be3f31ca74b766fa1d0d0d4290e57fb0ed287aeff9a857f430fbe2dc5",
+      "group_sha256": "7995a803ec79638d0046fb65187ed14dfcb3a9a47ee160680ed9b75c2db477b1",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "proposed chemical memory theory needs review of evidence; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 26
+      },
+      "item_sha256": "cf9e6707f6dace1ecbcb82b216a7260ec270f0c485ee3a7cbbf47d3dae098632",
+      "group_sha256": "9ab5a26a6b8ba7fbb6bfbb01da205062e23cad72120485b659eccecae7b639d8",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "shipwreck coatings reveal ancient waterproofing and routes; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 27
+      },
+      "item_sha256": "5479521a18828eb8a014bc14ff2a4d5f6f989578cd4fd2b8f6e5ebcd3a8cbacb",
+      "group_sha256": "100da820af9598026a7490056c90014be35cfbe3fa40e8392ba8edcfe8b35f33",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "small peppermint oil trial needs context on blood pressure claims; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 28
+      },
+      "item_sha256": "5d5911490d5e9476944edfb8a965bfb8162cb5bd72e52e9d81aaf8f1fc6ee506",
+      "group_sha256": "d83e678a69dc6f57de8a1bf61594b22316c37faae6bfe6307e8a57f80571b43b",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "quantum calculation and error detection claims need context; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 34
+      },
+      "item_sha256": "6c86154197825e35d16a9b39a3e132f57cdb5e3c78d5000b7bbd5538f373cb66",
+      "group_sha256": "13e796e3855f2e259210f513333831c3e174a409f95840d414602718f39d21a4",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "gravity experiment transmits a message through a wall; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 35
+      },
+      "item_sha256": "67cf0bb5cf9812ddefd3f55f15817f0b0170f5b6d1c98e0d900f5362a82358e0",
+      "group_sha256": "762d3a7d13459defcd7c40c12df8e3d8a77deabaf7320318d94f4254154455a2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "new magnetic behavior may inform quantum materials; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 38
+      },
+      "item_sha256": "5db129808b6ec9056c84287398415589b67f4f2fc0f834d7f302eb8573c4d824",
+      "group_sha256": "07d4fa894fae28028b395286341c5b591c596bcfca322e33b28afa73e2374313",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "volcanic carbon signature may trace material from Earth’s core; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 39
+      },
+      "item_sha256": "966f2cadb46f55b4d86b9ac2df499f1da18a02982c722e14834c54a2036ffb54",
+      "group_sha256": "eff647e87c64d2d350641a12b727dff00d45db116622ccba071550f8aaf5051e",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "possible primordial black hole detection remains uncertain; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 40
+      },
+      "item_sha256": "9612ee41ee4ab040ff3f12871bfb0cba4399f6c0dc99a810110b3f1c5e82d2a6",
+      "group_sha256": "4ad86a1fd7c6a3f3eb6510c403cfc458838d431ed85ceb000ecce02b9d56ac8d",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "small spider has unusually large genome; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 42
+      },
+      "item_sha256": "d4e03998c4124daa204a57a46e97e33b47838d64502a8020b19cb3e8ac3a6a6b",
+      "group_sha256": "033d22728b37c286d0166722daad523b818f32e40269f8c7c82f5d4dce846cfa",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "analysis revises timing of oxygen accumulation in ancient oceans; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 43
+      },
+      "item_sha256": "fd149c337cad8e0a9d4b003e7b12c4093cb66949eea997c20cb830c395784b98",
+      "group_sha256": "81ea18f2f5e526e35e871a564cbb04126bdd2d232b72ae41d5735733a95ffe73",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "archaeological evidence reexamines an Iron Age ruler’s identity; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 44
+      },
+      "item_sha256": "0263f48b6439c0a544b916628b7b170cc35c422ef6845cf8322ba59dbb08c986",
+      "group_sha256": "a816a2c016ac7d026dbb43bccf4a2f04daeb9744b1c945f88fe73bb2e20a58d5",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "mouse sleep-cell experiment needs animal welfare context; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 49
+      },
+      "item_sha256": "3a617cefbfa6b77d4b3adb26d4968b5533aa3457641b20ff42e74db16a3dabf1",
+      "group_sha256": "af40d0b63650a7b8aaa120be46ab14f53a51a21af68c4cfde18f3246844264d2",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "self-moving materials may enable soft robots; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 50
+      },
+      "item_sha256": "9eaa2f24980d40087baa1d9afbae2267fdeddb667500ccb3a7aeb226b7749c40",
+      "group_sha256": "23722000ee2369d6d6d3860be7226773b4e78f2dc20d72a479a15967e1a02c70",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "Moon rocks suggest asteroid impacts declined gradually; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 53
+      },
+      "item_sha256": "78b1d0d0776dee97bee32e6daaf6b08a4f6cc65fd2951fe470a93d25fd786819",
+      "group_sha256": "19d1c77d2e19f466adf32814cfeb502c39d2b6932eec811cbcb54a947a1eea5e",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "tortoise genetics research explores exceptional longevity; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 54
+      },
+      "item_sha256": "693875c497083bdadbac5770d5ae41a4597af18bb3bbef4788c98da580102852",
+      "group_sha256": "97ed3ec8705eacca4ddbc4e8ffe81c187fd70d588cd23b9225164a555aee57e4",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "DNA component may have helped early life tolerate ultraviolet radiation; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 55
+      },
+      "item_sha256": "abdb5f1d72cedcc8a806327bbaa0e670ac2468a654e1334b770553826b5e4c22",
+      "group_sha256": "fcc4f724f2541fd9bcd24edea51a1957d54ed03384d108cf431aa566e824c517",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "merger patterns suggest stars may collapse without supernovas; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    }
+  ]
+}

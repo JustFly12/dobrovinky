@@ -1,0 +1,59 @@
+{
+  "schema": "t401-increment-v4",
+  "base_manifest": "t401-increment-v3.json",
+  "canonicalization": "UTF-8 JSON, recursively sorted keys, no whitespace, Unicode unescaped; SHA-256",
+  "grouping": "SHA-256 of exact publisher URL; same group split by first 32 bits modulo 5",
+  "rows": [
+    {
+      "type": "sample_summary",
+      "source": "the-optimist-daily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 20,
+        "item_index": 4
+      },
+      "item_sha256": "24a3865f634f4eb4f98c0871aac99cc12dacc6bcdd0e9ac7950cbfc61df51dcc",
+      "group_sha256": "44b52ee71fafc50541bbac532bfa559a87200c628b146ffb83455b704762ad5e",
+      "split": "development",
+      "label": "exclude",
+      "reason": "trial reports slower cognitive decline in people with Alzheimer’s disease",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "the-optimist-daily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 20,
+        "item_index": 9
+      },
+      "item_sha256": "44f902d7e276d2fbddafd45bc97ff03680eb7b9da7fe0501a0cbff7503a99ef7",
+      "group_sha256": "9ff8b9064a49b528a1052a36a6ac7a01b40af6833a76de105a260fe96da86938",
+      "split": "development",
+      "label": "exclude",
+      "reason": "treatment progress centers disabling stiff person syndrome",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "the-guardian-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 13,
+        "item_index": 13
+      },
+      "item_sha256": "7ee2753acb65fd238998e1484a0232335c31ee40d39875cc6ca12de8d45e85b2",
+      "group_sha256": "59c3b32d1b1f8fdbfd3459f63572ff1c39e0e2aecd1b03a57dfb82eaaa14fa02",
+      "split": "development",
+      "label": "exclude",
+      "reason": "a hopeful public-health response is framed around an ongoing severe Ebola outbreak",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    }
+  ]
+}

@@ -1,0 +1,705 @@
+{
+  "schema": "t401-increment-v2",
+  "canonicalization": "UTF-8 JSON, recursively sorted keys, no whitespace, Unicode unescaped; SHA-256",
+  "grouping": "SHA-256 of exact publisher URL; same group split by first 32 bits modulo 5",
+  "base_manifest": "t401-increment-v1.json",
+  "rows": [
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 10
+      },
+      "item_sha256": "8618cd64f82a69620b24f60f1b8cf525b4b7345f45f26d7c88be4dcb685cf0ce",
+      "group_sha256": "9b12af3efea8f8cd5cdbca262cd2ead6b0d3de96936bfe632be06468b3379250",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "hopeful recovery centers an infant’s life-threatening brain cancer",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 14
+      },
+      "item_sha256": "916ee5c58bcdf66fdc9b2b376b05a8cb1daf6e27e8b6b70e231ac5d2da5c042b",
+      "group_sha256": "d3a9cd3675249f423cb493638668163c770255d8f14626e71654ac14bb8c8e73",
+      "split": "development",
+      "label": "exclude",
+      "reason": "art recovery is framed around an extended theft and criminal investigation",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 32
+      },
+      "item_sha256": "5fd3338cdba3509b466226584b594f95ba5c30d9d03235b0e6bfeeb7770ab3d8",
+      "group_sha256": "6297da26f1160e00f99e6987e512a5e446054330978a9422993ffd48b485df70",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "museum achievement is anchored in a child’s fatal illness and death",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 40
+      },
+      "item_sha256": "8831e14952ee6b9462d41144a23056640995d2491890054bc31f7bf5693e3b07",
+      "group_sha256": "908a78ce1f7a1905ec4574a3e7bcd7f11c7560da0efe7055e193272b525d1f37",
+      "split": "development",
+      "label": "exclude",
+      "reason": "community support follows a central theft of business equipment",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 9
+      },
+      "item_sha256": "5c15063c6e5f8c3672f9041fcdcb7b93373a08cd7366864d74b322642d646364",
+      "group_sha256": "8cf8934bd1c11dcf9328320e25f7899ad521d48746a2637481ca90da4767592d",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "procedural improvement centers sexual misconduct allegations",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 19
+      },
+      "item_sha256": "d57858f7bcbc67fdb02e9913029106338f06a9e0a103672e09deb149b72f10fc",
+      "group_sha256": "d6ef1a35eaceb164f7033d52e17352dbeaa36f3f92b66f20fe8a29c87924520b",
+      "split": "development",
+      "label": "exclude",
+      "reason": "support initiative is framed around the death of a bullied child",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 20
+      },
+      "item_sha256": "d800fc4b0c1ac05c17a47585f255d0e5eb2e8cb0fd11847cd5c37959cbff736c",
+      "group_sha256": "3b46183980f3065ece6eb7ec55e83ffb8659f33fdb5975c66ab1b30881b23ed6",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "animal rescue addresses central organized dogfighting and abuse",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 53
+      },
+      "item_sha256": "22cc51e390298a0e76c7075fa46a8a3ecf6cf8c5209c07b2fdcc3d45d7baa360",
+      "group_sha256": "60e8c4b5cef8302ecec03330d8e1204624989edf6e889cda4970815efbe95b62",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "positive trend is a report on homicide and violent crime",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 32
+      },
+      "item_sha256": "281fcb85d0dd81e7acaeab20c41f9dce6975a28d5ff45d4dcac66e36d259d42a",
+      "group_sha256": "80fb9865b68d295e9a4e40f30947435c3c05b7e4e113268eecf5b9648c21368b",
+      "split": "development",
+      "label": "exclude",
+      "reason": "prevention research centers colon cancer and tumor risk",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 37
+      },
+      "item_sha256": "9f10ac55a47548e6250fbad43799adb90f008bba6fc7062a3d56342b713c2d7a",
+      "group_sha256": "a5297f9bcc2bd62dcf5f51887373627196bdaae1165652c106808226ab10485d",
+      "split": "development",
+      "label": "exclude",
+      "reason": "experimental intervention centers Alzheimer’s disease and severe cognitive decline",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T14-01-53-960Z.json",
+        "result_index": 9,
+        "item_index": 8
+      },
+      "item_sha256": "47e6931d49cfb11b80a5862c29e51bf2a6e0b66c1ad06b1e2b9e4374d98aad9a",
+      "group_sha256": "3894bb6916979523edc04664ec6068df9b0d5c13a3893840909fce86d6d1a560",
+      "split": "development",
+      "label": "exclude",
+      "reason": "hopeful research centers the spread of colon cancer",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T14-01-53-960Z.json",
+        "result_index": 9,
+        "item_index": 12
+      },
+      "item_sha256": "ced9c493a4054f7bf099f0486799f3c7ad68ca278c98a4ddbaaac59cb091cee0",
+      "group_sha256": "328153fed65816e66368dfeaf838581d2ba4914cb8d50c8a4b580a4d7eac61fa",
+      "split": "development",
+      "label": "exclude",
+      "reason": "experimental treatment centers aggressive cancers and tumor spread",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T14-49-02-645Z.json",
+        "result_index": 5,
+        "item_index": 41
+      },
+      "item_sha256": "428066c51c97684c14cfa6cbef75152b2922f995a25abfa080747c374db85ca7",
+      "group_sha256": "161bb50f43601cb71a0d65d7e6cae7ba4b43b3a58de8f013fb032a668f5b57d9",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "promising animal research centers deadly childhood brain cancer",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 19
+      },
+      "item_sha256": "beb24c4dc97cb613b3d2efe0d4fcb4f51ff03c6ec0671f997bf97ef6b160a6bb",
+      "group_sha256": "16f0defd139578b8d06d6b3197a97565d160aa245e4d1665f47588da8ebd9135",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "disease prevention results need context on central harms and fit",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 24
+      },
+      "item_sha256": "58f8f8cb69ba4d1e54def9686a209127ddc7d4380c7434e68fbb92f7c82fb210",
+      "group_sha256": "c8d7c1cd3c47e21d0fc757a0c3ea8dd2db6cfbf5a37b8b522dfccbcd01fef840",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "letters and a wounded veteran need full story to establish central focus",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 31
+      },
+      "item_sha256": "4b5819090cc82d96ed3bbcd75a0b3f6c79782231162f4f89a06a92797a943f8a",
+      "group_sha256": "4789ddcb138059abf976dbb93fe08b2c07e258ed26c02e7ad2eb01b18c5aaf30",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "arthritis treatment and severity need full context for fit",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 33
+      },
+      "item_sha256": "695a054b47ef8a3b63b18f771f0f5c0efffdd7ce5c9e216d26981190f021188c",
+      "group_sha256": "471011b216678a4cf76e2e0e3323603edaec257ca9ae73357c4f4205ce92176f",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "blood pressure treatment claim requires full medical context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 37
+      },
+      "item_sha256": "49e488e65f34884827b2ba0964407a04c59994d74a9426da8acb9b8797e94050",
+      "group_sha256": "6e9a91ca1fca203bfa7fa7a4e8ab9a1dd45c3a1b115eccacbce9e148f7284c1c",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "cholesterol intervention and trial claims need medical context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 44
+      },
+      "item_sha256": "653a300317e75f185120463d994a79990b9b949fa6c58b20c9bdc461365f7e14",
+      "group_sha256": "62957f4c9a2621b6b873acc5fa6deadf4e287f81a685cf5af1b603f7e4d08fba",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "community support and chronic illness need full context on central focus",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 12
+      },
+      "item_sha256": "1414d21f8de0589f6f1b53b7a4f006ae70ddbb83ffc85b1cf39dfc958c532452",
+      "group_sha256": "6e9867e4e5ab4c5f3362af5ae730006300e31dee6f648f4a9b993de798ee067e",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "novel about living with OCD needs context and fit review",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 17
+      },
+      "item_sha256": "266e7dcc917b7050765cfc5026aaeef158f978ab8ee55184fe4e5db1c3c28026",
+      "group_sha256": "cca968f4f4b43dad6a4fe5e548f565dd0ef7dbc98e1e90445022d7badeaab992",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "political rights efforts need context on conflict and central focus",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 22
+      },
+      "item_sha256": "abb87d7db6e0b32e093afb6e3e1d55e1025f608b7bf95116804de9a2b19450fc",
+      "group_sha256": "44a953e695129af2b3eaffe2e0c730ae8b3cc163e35c3045a00be2fd778724e8",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "surgical policy change needs full context and fit review",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 24
+      },
+      "item_sha256": "b35ea188141f660d265089845439ebd9b9cac4eab1c31f5e842c6cfbb2b31ed2",
+      "group_sha256": "97c9bbd3a647bc4dcaf965eeb074bff6da881684e593b4ab19c5d9cf038ab253",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "historic election representation requires full political context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 25
+      },
+      "item_sha256": "b2f0ff4ad2df3477d3b4351dd767cb0b3c9d720979f67514668f0abd762e982b",
+      "group_sha256": "7cb161c7152a0d8ac3445a007f21b7fb47359b78123522b3be54e05def93430b",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "election representation requires full political context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 28
+      },
+      "item_sha256": "4b19e79fcb3be339785e3b19525425b42b3a0a2efd4caa3edf73385b9e461393",
+      "group_sha256": "f3a780158c8d78b3a6225eb1f27e1ac81a5cbf131cc07b38c6aa5bbd951726f0",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "election outcome and climate policy require full conflict context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 43
+      },
+      "item_sha256": "f623b68fb133f9d7e059ba2e12a0039dd5ffcbd575ac802ee769f4ddc98c72a5",
+      "group_sha256": "b250708c8da2e2aa26c0ed856c6530d83dfe4d60aa5bba79b0a01461a46e9f76",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "fundraising for pediatric cancer needs context on the central subject",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 44
+      },
+      "item_sha256": "fc76ad7e38d3479f64a69006f734d83b517b99f24c65c2585b3e08f11fbf02e1",
+      "group_sha256": "85a9133995a29f80a8a3f16fff887117e679bd14b387c29a38e6d47b6bd03270",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "parental leave achievement mentions neonatal intensive care; focus unclear",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 47
+      },
+      "item_sha256": "c9d6b7cd046305f9f188b4bd4eb0e8596c84cb532425d821be00bdc18e21fe1b",
+      "group_sha256": "6ba94cad4c442cc0a1d60f3dba6f06766425633e2624c4342a2cdd017b979427",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "bird prosthetic achievement needs context on injury and distress",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 60
+      },
+      "item_sha256": "feaa49180be08a780a2572262986ad9dbba0319b10925d691e81738a80e7b44d",
+      "group_sha256": "a41763121b963c8bb68448e18fe24cc799c779bdca9202314174c5f28c6c77c0",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "animal welfare initiative mentions euthanasia; central focus needs review",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 61
+      },
+      "item_sha256": "9fb05f18dfb7151391a29e1ccacfbdbf2c0c8d4bae317d2dce022fec762c7168",
+      "group_sha256": "d6829469c348009ea402f992a916ec18ced48bb1e403217d34368005cfea2452",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "swan rescue details and distress are unclear from the summary",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 63
+      },
+      "item_sha256": "1ce14bf9cb25fce0915d3986f5e02983484e186180e999bb35fb3a998ee4be57",
+      "group_sha256": "1cf350b3106fdd37c06d9ba6d8ec73852e48b727d762deddc7e1f01e92a0687f",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "pet reunion and disaster-related housing loss need full context",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 64
+      },
+      "item_sha256": "59c2f3bbf5627150a7aedb8e5d4c97c2f9bc2081c531260b5deea2d19458aeac",
+      "group_sha256": "76dc8d85d4c89f34710241aa5c3160d2955132718718095af1a9161b84734bcf",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "educational game and cancer bereavement need full context on central focus",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 71
+      },
+      "item_sha256": "e94f6769bf4af22470fc9dc42c842a23dff887d1ea5bf61527db37216bc63538",
+      "group_sha256": "10f417ed642407a8ee9a2ab0e5ce7984136486cd13619026d5686ace30df04e0",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "student advocacy mentions alleged assault; full context needed",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 74
+      },
+      "item_sha256": "dc66a3e110d8b7b07d18ee456ef1df35258272efd2df3a63aa767b47401526d3",
+      "group_sha256": "dc79db69d541995ca62b2970288b38cb95fa6605c7fab705c4af529336fcbed1",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "sanctuary work mentions pet trade; abuse details and focus unclear",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 75
+      },
+      "item_sha256": "6721e7e622e87f3a5debc195823130d5579b466b8e9bdd333886863e295bf805",
+      "group_sha256": "0414a0dccb3ff4faf6b6432df3c0c61f98cefdc028af4ba9883abcc81806fb1b",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "orphaned animal rehabilitation needs context on distress",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 76
+      },
+      "item_sha256": "0782c201e9813e29b05ee802d09507d8c50a7662b216c65372c7875aed54f308",
+      "group_sha256": "aea373008aaa119ba9c903390e2436d71e0a51569ed85f4044341fa0c443125d",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "turtle rehabilitation needs context on harm and central focus",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 13
+      },
+      "item_sha256": "3d2c2c8453a96f930dde77c0f4cf7aebd18739842b04155acca5ff8cc7423cfa",
+      "group_sha256": "a6c6cf6d333a0917d1260316e52deba35b6a973a99ce723f3cf2945b0b35d6a5",
+      "split": "held_out",
+      "label": "retrieve_full",
+      "reason": "experimental glucose sensor needs context on disease and clinical claims",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 29
+      },
+      "item_sha256": "354e765c0e0c89a11608697f6a12176b1f2a8e2dc79e64280c780e4e1082151a",
+      "group_sha256": "499bb522cf94157fd9b422cb667f1fffb9487f878a4b3a1a1a2b85a1e39bcbce",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "gum disease intervention needs context on severity and fit",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 30
+      },
+      "item_sha256": "46610846667d7140550c2dc5e26286f8ca86633e134ec504a7c13306cea95332",
+      "group_sha256": "23695dd036375dae6cf455448577f559f87eec1178b0eb3c4d3bed9e8519f76a",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "depression research needs context on severity and central subject",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "sciencedaily",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 9,
+        "item_index": 57
+      },
+      "item_sha256": "7aa8c19f9745db00bf9dc1847848fd0cf1ce2b3d73ef23dc38b060747a1fb8f5",
+      "group_sha256": "61fc85ebbd5a3528dddeb0bf36a02135d764d5e32deba4954bb6ebdddba3433e",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "leukemia research needs full context on distress and central subject",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    },
+    {
+      "type": "sample_summary",
+      "source": "the-guardian-science",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 13,
+        "item_index": 18
+      },
+      "item_sha256": "6956bb2c405f380250d7816bd3744a43620d4b97594de6dfaa2d8c01af26dcae",
+      "group_sha256": "63d829b6cc55fa78e65c81552b6cf8c2aecb187604829d3c0566e37a997553c9",
+      "split": "development",
+      "label": "retrieve_full",
+      "reason": "science prize and melanoma care need context on central subject",
+      "hard_negative": false,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    }
+  ]
+}
