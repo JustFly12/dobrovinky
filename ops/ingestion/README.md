@@ -402,8 +402,9 @@ article created after the surviving snapshot. Repair the detached journal copy
 before replay. Preserve the original journal separately. Use an owner-only
 regular-file copy in a private directory with trusted ancestors, with writers
 stopped. Set `withdrawal_journal_copy` to that detached copy and set the four
-`original_*` variables from the exact saved actor, UUID, article ID and reason.
-Run this from the repository root.
+`original_*` variables from the exact saved actor, canonical lowercase UUID, article ID and reason. The
+normal CLI lowercases UUIDs on entry. Use the spelling in the saved receipt or
+journal. Run this from the repository root.
 
 ```sh
 WITHDRAWAL_RECOVERY_ACTOR="$original_actor" WITHDRAWAL_RECOVERY_UUID="$original_request_id" \

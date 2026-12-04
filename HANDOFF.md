@@ -74,6 +74,8 @@ T-401’s first offline checkpoint is accepted (`3689378`, citation correction `
 
 T-501 replayed 56/56 slots of the 14-hour publisher capture (`44e93e3`). It verified 280 feed responses, 22 archived bodies and five matched originals. Three offline editorial rejects and two image holds yielded zero releases. The separate 96-slot simulation verified two reviewed releases through six faults and five mobile widths, and the full enabled suite passed 359 tests. D-024 (`bddf529`) accepts the capture duration and waives the additional 10 hours. [Replay evidence](docs/tasks/T-501-offline-replay.md#verified-14-hour-replay-2026-12-04)
 
+T-502's trusted local SQLite withdrawal command and interrupted-journal restore passed independent review at `fc3addf` after two corrections. The hub reran all 385 enabled tests, lint, typecheck and security tests. The runbook covers restoring a late withdrawal when its article is absent from the backup. Use the canonical lowercase UUID. Hosted recovery and scheduled encrypted export await further work. [Withdrawal and recovery](ops/ingestion/README.md#local-article-withdrawal)
+
 | Ticket | Worker and deliverable | Done when |
 |---|---|---|
 | **T-401 / T-402 / T-403 · Extend offline calibration** | Terra adds source-bound labels and hard negatives, prioritizes complete originals and audits near duplicates before setting the split. Review the evidence with Sol. | Reach the plan’s ≥200 examples and ≥60 hard negatives. Keep genuine owner judgments distinct from provisional labels. Prove any proposed screening or verifier change on held-out material and preserve real-error holds. |
