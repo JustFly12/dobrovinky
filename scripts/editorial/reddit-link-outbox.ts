@@ -2,7 +2,7 @@ import { closeSync, fsyncSync, linkSync, mkdirSync, mkdtempSync, openSync, readF
 import { dirname, join, resolve } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sha256 } from "../../lib/ingestion/discovery";
-import { linkPublisher } from "../../lib/ingestion/sources";
+import { linkPublisher, uploadedLinkBatchLimit } from "../../lib/ingestion/sources";
 
 function writeBatch(destination: string, payload: string) {
   const temporary = mkdtempSync(join(dirname(destination), ".link-batch-"));
@@ -46,9 +46,10 @@ export function stageRedditLinks(directory: string, links: readonly string[]) {
       const target = linkPublisher(link);
       if (target && add.run(target.canonical.href).changes) fresh.push(link);
     }
-    if (fresh.length) {
-      const payload = JSON.stringify(fresh, null, 2) + "\n";
-      db.prepare("INSERT INTO link_batch (id, payload) VALUES (?, ?)").run(sha256(payload), payload);
+    const insertBatch = db.prepare("INSERT INTO link_batch (id, payload) VALUES (?, ?)");
+    for (let offset = 0; offset < fresh.length; offset += uploadedLinkBatchLimit) {
+      const payload = JSON.stringify(fresh.slice(offset, offset + uploadedLinkBatchLimit), null, 2) + "\n";
+      insertBatch.run(sha256(payload), payload);
     }
     db.exec("COMMIT");
 

@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -13,7 +13,7 @@ import { fingerprintRaster } from "../../lib/images/raster";
 import { parseFeed } from "../../lib/ingestion/feed";
 import { sha256 } from "../../lib/ingestion/discovery";
 import { createSafeFetch, type Dispatch } from "../../lib/ingestion/fetch";
-import { imageFetchScope, pilots } from "../../lib/ingestion/sources";
+import { imageFetchScope, pilots, uploadedLinkSource } from "../../lib/ingestion/sources";
 import { createNewsWorker } from "../../worker/editorial/cycle";
 import { createEditorialModel } from "../../worker/editorial/model";
 import { createLocalMediaStore } from "../../worker/images/local-store";
@@ -314,6 +314,52 @@ it.skipIf(!windowDirectory)("T-501 replays the approved 14-hour publisher window
 function editionInputDigest(input: { headline: string; perex: string; paragraphs: string[]; captions: string[] }) {
   return sha256(JSON.stringify([input.headline, input.perex, input.paragraphs, input.captions]));
 }
+
+it("T-302 releases an uploaded publisher link only through the usual full editorial and media checks", async () => {
+  const db = await replayDatabase();
+  const writer = db.writer();
+  try {
+    await writer.putSource({ ...uploadedLinkSource, enabled: true, revision: 2 });
+    const inbox = join(db.media, "upload-fixture");
+    const incoming = join(inbox, "incoming");
+    mkdirSync(incoming, { recursive: true });
+    const payload = JSON.stringify([foreign.url]);
+    writeFileSync(join(incoming, `publisher-links-${sha256(payload)}.json`), payload);
+    const routes = new Map<string, Route>(pilots.map(pilot => [pilot.source.url,
+      feedRoute('<rss version="2.0"><channel><title>Fixture</title></channel></rss>')]));
+    routes.set(foreign.url, articleRoute(publisherPage(foreign)));
+    routes.set(foreign.image, { type: "image/png", body: await sharp(Buffer.from(
+      '<svg width="1000" height="700"><rect width="100%" height="100%" fill="#c46"/><circle fill="#052" cx="500" cy="350" r="220"/></svg>',
+    )).png().toBuffer() });
+    const network = offlineNetwork(routes);
+    const fakeModel = modelReplay();
+    const model = createEditorialModel({ writer, apiKey: "test-placeholder", projectId: "proj_fixture",
+      journalPath: db.journalPath, now: db.clock.now, transport: fakeModel.transport,
+      primary: { model: "fixture-model", priceVersion: "fixture", expiresAt: firstSlot + 46 * 3600_000,
+        contextTokens: 100_000, maxOutputTokens: 2000, inputMicroUsdPerMillion: 100, outputMicroUsdPerMillion: 100 } });
+    const ingestion = createIngestion({ writer, clock: db.clock, ...network, uploadedLinkInbox: inbox });
+    const worker = createNewsWorker({ writer, model, clock: db.clock, network, ingestion,
+      storage: { bucket, deliveryOrigin, period, journalPath: db.journalPath, store: createLocalMediaStore(db.media, bucket).store } });
+    expect(await worker.tick()).toMatchObject({ acquired: { polled: 5, uploads: { imported: 1 } } });
+    expect(db.sql("SELECT id FROM public_article")).toEqual([]);
+    for (let slot = 1; slot < 48 && !db.sql("SELECT id FROM public_article").length; slot++) {
+      db.nextSlot();
+      await worker.tick();
+    }
+    expect(db.sql("SELECT headline FROM public_article")).toEqual([{ headline: czechEdition.headline }]);
+    expect(db.sql(`SELECT s.source_id,s.discovery_url,summary.decision AS summary,summary.model AS summary_model,
+      full_review.decision AS full_decision,image.decision AS image,summary.usage_id
+      FROM article a JOIN source_item s ON s.id=a.item_id JOIN review summary ON summary.id=a.summary_review_id
+      JOIN review full_review ON full_review.id=a.full_review_id JOIN review image ON image.id=a.image_review_id`)).toEqual([
+      { source_id: uploadedLinkSource.id, discovery_url: null, summary: "hold", summary_model: "local-upload-intake",
+        full_decision: "pass", image: "pass", usage_id: null },
+    ]);
+    expect(fakeModel.calls.map(call => call.schema)).toEqual([
+      "editorial_full_v2", "editorial_image", "article_edition_v2", "article_editioncheck_v2",
+    ]);
+    expect(network.unexpected).toEqual([]);
+  } finally { writer.close(); db.cleanup(); }
+});
 
 it("T-501 replays 96 slots and preserves reviewed releases across six injected faults", { timeout: 180_000 }, async () => {
   const db = await replayDatabase();

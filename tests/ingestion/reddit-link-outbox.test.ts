@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, rmdirSync, u
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
+import { uploadedLinkBatchLimit } from "../../lib/ingestion/sources";
 import { stageRedditLinks } from "../../scripts/editorial/reddit-link-outbox";
 
 it("queues each canonical publisher URL once across saved pages", () => {
@@ -38,5 +39,18 @@ it("recreates an unexported batch after a file write fails", () => {
     expect(stageRedditLinks(outbox, [])).toEqual({ newLinks: 0, batches: [destination] });
     expect(readFileSync(destination, "utf8")).toBe(payload);
     expect(stageRedditLinks(outbox, [])).toEqual({ newLinks: 0, batches: [] });
+  } finally { rmSync(outbox, { recursive: true, force: true }); }
+});
+
+it("divides large snapshots into batches accepted by the worker", () => {
+  const outbox = mkdtempSync(join(tmpdir(), "dobrovinky-reddit-outbox-"));
+  const urls = Array.from({ length: uploadedLinkBatchLimit + 1 }, (_, index) => "https://publisher.example/story/" + index);
+  try {
+    const { newLinks, batches } = stageRedditLinks(outbox, urls);
+    expect(newLinks).toBe(urls.length);
+    expect(batches).toHaveLength(2);
+    const contents = batches.map(file => JSON.parse(readFileSync(file, "utf8")) as string[]);
+    expect(contents.map(links => links.length)).toEqual([uploadedLinkBatchLimit, 1]);
+    expect(contents.flat()).toEqual(urls);
   } finally { rmSync(outbox, { recursive: true, force: true }); }
 });

@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
+import { isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import { createWriter } from "../../lib/db/writer";
 import { validateMediaDeliveryOrigin } from "../../lib/db/publication";
@@ -44,6 +45,8 @@ export async function runNewsCli(args: string[]) {
     clientSecret: process.env.DOBROVINKY_REDDIT_CLIENT_SECRET ?? "", username: process.env.DOBROVINKY_REDDIT_USERNAME ?? "" };
   const hasReddit = Object.values(credentials).some(Boolean);
   if (hasReddit && !validRedditCredentials(credentials)) throw new Error("Incomplete Reddit connection");
+  const uploadedLinkInbox = process.env.DOBROVINKY_UPLOADED_LINK_INBOX || undefined;
+  if (uploadedLinkInbox && !isAbsolute(uploadedLinkInbox)) throw new Error("Uploaded link inbox requires an absolute path");
   const store = values.hosted ? createR2Store({ account: env("R2_ACCOUNT"), bucket,
     accessKeyId: env("R2_ACCESS_KEY_ID"), secretAccessKey: env("R2_SECRET_ACCESS_KEY") }) :
     createLocalMediaStore(env("MEDIA_DIRECTORY"), bucket).store;
@@ -54,7 +57,7 @@ export async function runNewsCli(args: string[]) {
     { kind: "local", filename: values.file! }, { mediaDeliveryOrigin: deliveryOrigin });
   try {
     const model = createEditorialModel({ writer, apiKey, projectId, journalPath, ...rates });
-    const ingestion = createIngestion({ writer, redditOAuth: hasReddit ? credentials : undefined });
+    const ingestion = createIngestion({ writer, redditOAuth: hasReddit ? credentials : undefined, uploadedLinkInbox });
     return await createNewsWorker({ writer, model, ingestion, ownerEvidence, deliverRefresh: refresh && createRefreshDelivery({ writer, ...refresh }),
       storage: { bucket, deliveryOrigin, store, journalPath, period: new Date().toISOString().slice(0, 7) } }).tick();
   } finally { writer.close(); }

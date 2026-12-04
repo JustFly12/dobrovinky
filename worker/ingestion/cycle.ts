@@ -10,7 +10,8 @@ import { FetchError, permitted } from "../../lib/ingestion/network-policy";
 import { createRedditPoller } from "../../lib/ingestion/reddit";
 import type { RedditOAuthConfig } from "../../lib/ingestion/reddit-policy";
 import { articleFetchScope, articleRouteFor, imageFetchScope, isRedditOAuthSource, normalizeArticleUrl, pilots, redditOAuthSource, sourcePilot,
-  unavailableReddit } from "../../lib/ingestion/sources";
+  unavailableReddit, uploadedLinkSource } from "../../lib/ingestion/sources";
+import { importUploadedLinkInbox } from "./uploaded-links";
 
 const clockDefault: FetchClock = { now: Date.now, sleep: ms => sleep(ms) };
 const leaseMs = 60_000;
@@ -24,6 +25,7 @@ export async function seedSources(writer: PublicationWriter) {
   }
   await writer.putSource(unavailableReddit);
   await writer.putSource(redditOAuthSource);
+  await writer.putSource(uploadedLinkSource);
 }
 
 export function createIngestion(options: {
@@ -34,6 +36,7 @@ export function createIngestion(options: {
   timeoutMs?: number;
   owner?: string;
   redditOAuth?: RedditOAuthConfig;
+  uploadedLinkInbox?: string;
 }) {
   const { writer, clock = clockDefault, owner = randomUUID(), dispatch, resolve, timeoutMs } = options;
   const pollReddit = createRedditPoller(options.redditOAuth, clock.now);
@@ -219,14 +222,18 @@ export function createIngestion(options: {
           }
         }
 
+        const uploads = options.uploadedLinkInbox
+          ? await importUploadedLinkInbox(options.uploadedLinkInbox, writer, fence, () => writer.heartbeat(fence, leaseMs))
+          : undefined;
         for (const item of await writer.listExtractionCandidates(clock.now(), "late")) {
           if (!hasArticleCapacity()) break;
           if (!visited.has(item.id)) await runArticle(item);
         }
-        const failure = counts.pollFailures + counts.itemErrors;
-        await writer.finishClaim(fence, failure ? "failure" : "success", counts.polled + counts.extracted + counts.held,
+        const failure = counts.pollFailures + counts.itemErrors + (uploads?.errors ?? 0);
+        await writer.finishClaim(fence, failure ? "failure" : "success",
+          counts.polled + counts.extracted + counts.held + (uploads?.imported ?? 0),
           failure ? "ingestion-work-failed" : undefined);
-        return { status: "ran" as const, ...counts };
+        return { status: "ran" as const, ...counts, ...(uploads && { uploads }) };
       } catch (error) {
         try { await writer.finishClaim(fence, "failure", 0, "ingestion-cycle-failed"); }
         catch { /* Expiry or a replacement fence invalidates completion authority. */ }

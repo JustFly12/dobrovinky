@@ -1,9 +1,11 @@
-import { needsFullArticle } from "./editorial-evidence";
+import { needsFullArticle, uploadedLinkContextVersion, uploadedLinkNoSummary } from "./editorial-evidence";
 import { isPreviousJokeAdapter, JOKE_ADAPTER_VERSION } from "../jokes/adapters";
 import { randomUUID } from "node:crypto";
-import { httpsUrl } from "../ingestion/network-policy";
+import { blockedArticlePath, scopeFor } from "../ingestion/discovery";
+import { httpsUrl, permitted } from "../ingestion/network-policy";
 import { redditPermalink } from "../ingestion/reddit-policy";
-import { articleRouteFor, isRedditOAuthSource, linkPublisher, redditOAuthSource } from "../ingestion/sources";
+import { articleFetchScope, articleRouteFor, isRedditOAuthSource, isUploadedLinkSource, linkPublisher,
+  redditOAuthSource, uploadedLinkBatchLimit, uploadedLinkSource, type ArticleRoute } from "../ingestion/sources";
 import type { Session, Row, Value } from "./connection";
 import {
   array, checkDigest, completeText, DbError, digest, expectChange, first, https,
@@ -109,6 +111,7 @@ export function assertCurrentItem(row: Row, expected: Pick<SourceItemState, "id"
 }
 
 export async function upsertItem(tx: Session, sourceId: string, input: SourceItemInput): Promise<SourceItemState> {
+  if (sourceId === uploadedLinkSource.id) throw new DbError("Uploaded links require a file batch");
   return storeItem(tx, sourceId, input);
 }
 
@@ -192,13 +195,17 @@ async function redditPollPublisher(tx: Session, item: SourceItemInput) {
   if (!linked || linked.canonical.href !== item.canonicalUrl || linked.route.publisher.id !== item.publisherId ||
       linked.route.publisher.language !== item.language || item.discoveryPublishedAt === undefined ||
       !item.discoveryUrl || !item.externalId || !redditPermalink(item.discoveryUrl, item.externalId)) return undefined;
-  const { publisher } = linked.route;
+  return admitLinkedPublisher(tx, linked.route);
+}
+
+async function admitLinkedPublisher(tx: Session, route: ArticleRoute) {
+  const { publisher } = route;
   const lookup = "SELECT id,enabled FROM publisher WHERE domain=?";
   const existing = await first(tx, lookup, [publisher.domain]);
   if (existing) return existing;
   // The enabled link source admits new host identities. Seeded publisher
   // routes still require their explicit operator enablement.
-  const discovered = "kind" in linked.route;
+  const discovered = "kind" in route;
   const withdrawn = discovered && await configurationWithdrawal(tx, "publisher", publisher.id, publisher.domain);
   await tx.run(`INSERT INTO publisher (id,domain,name,language,enabled,config_revision)
     VALUES (?,?,?,?,?,?) ON CONFLICT(domain) DO NOTHING`,
@@ -207,12 +214,68 @@ async function redditPollPublisher(tx: Session, item: SourceItemInput) {
   return first(tx, lookup, [publisher.domain]);
 }
 
+function validUploadedArticle(value: string) {
+  const linked = linkPublisher(value);
+  if (!linked?.supported || blockedArticlePath(linked.canonical)) return undefined;
+  // Escaping characters and rewriting queries can make the canonical URL longer than the submitted string.
+  try { httpsUrl(linked.canonical.href); }
+  catch { return undefined; }
+  return linked;
+}
+
+export async function importUploadedLinks(tx: Session, now: number, batchDigest: string, links: string[]) {
+  checkDigest(batchDigest, "uploaded batch digest");
+  if (links.length > uploadedLinkBatchLimit) throw new DbError("Uploaded link batch exceeds limit");
+  const source = await getEnabledDiscoverySource(tx, uploadedLinkSource.id);
+  if (!source || !isUploadedLinkSource(source)) throw new DbError("Uploaded publisher link source is disabled");
+  const counts = { imported: 0, duplicates: 0, skipped: 0 };
+  for (const value of links) {
+    const linked = validUploadedArticle(value);
+    if (!linked ||
+        !permitted(linked.canonical, articleFetchScope(linked.route, scopeFor(source), linked.canonical))) {
+      counts.skipped++;
+      continue;
+    }
+    const canonical = linked.canonical.href;
+    if (await first(tx, "SELECT 1 FROM source_item WHERE canonical_url=? LIMIT 1", [canonical])) {
+      counts.duplicates++;
+      continue;
+    }
+    const publisher = await admitLinkedPublisher(tx, linked.route);
+    if (!publisher || publisher.enabled !== 1) {
+      counts.skipped++;
+      continue;
+    }
+    const id = digest([source.id, canonical]);
+    const contentDigest = digest([source.adapterVersion, batchDigest, canonical]);
+    const item = await storeItem(tx, source.id, {
+      id, publisherId: str(publisher, "id"), canonicalUrl: canonical, externalId: "upload:" + batchDigest + ":" + id,
+      headline: canonical, language: linked.route.publisher.language, observedAt: now, contentDigest,
+      cluster: { id: digest(["cluster", canonical]), fingerprint: digest(canonical), headlineTokens: "" },
+    });
+    const prefiltered = await commitStage(tx, now, { itemId: item.id, expectedStage: item.stage,
+      expectedRevision: item.revision, inputDigest: item.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+    // URL-only input has no summary. Store an unscored context hold in the existing review fields.
+    await commitStage(tx, now, { itemId: prefiltered.id, expectedStage: prefiltered.stage,
+      expectedRevision: prefiltered.revision, inputDigest: prefiltered.inputDigest,
+      result: { kind: "summary", review: {
+        id: "review-upload-" + item.id, rubricVersion: uploadedLinkContextVersion, promptVersion: uploadedLinkContextVersion,
+        model: "local-upload-intake", schemaVersion: 1, attempt: 0, stress: 0, interest: 0, credibility: 0, novelty: 0,
+        confidence: 0, flags: ["needs_context"], tags: [], reasons: [uploadedLinkNoSummary], rawDecision: "hold", decision: "hold",
+      } },
+    });
+    counts.imported++;
+  }
+  return counts;
+}
+
 export async function pollState(tx: Session, sourceId: string) {
   const result = await first(tx, "SELECT * FROM poll_state WHERE source_id=?", [sourceId]);
   return result ? mapPoll(result) : null;
 }
 
 export async function commitPoll(tx: Session, now: number, input: PollCommitInput): Promise<PollState> {
+  if (input.sourceId === uploadedLinkSource.id) throw new DbError("Uploaded links require a file batch");
   const row = required(await first(tx, `SELECT p.*,s.id,s.kind,s.adapter_key,s.adapter_version,s.url,s.language,s.config_revision
     FROM poll_state p JOIN source s ON s.id=p.source_id
     WHERE s.enabled=1 AND p.source_id=?`, [input.sourceId]), "Source is disabled or unknown");
@@ -233,6 +296,12 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
       if (result.items.length > 1000) throw new DbError("Poll snapshot exceeds bound");
       const reddit = isRedditOAuthSource({ id: str(row, "id"), kind: str(row, "kind") as SourceKind,
         adapterKey: str(row, "adapter_key"), adapterVersion: str(row, "adapter_version"), url: str(row, "url"), language: str(row, "language") });
+      const uploadSource = result.items.length && await getEnabledDiscoverySource(tx, uploadedLinkSource.id);
+      const uploaded = new Set(uploadSource && isUploadedLinkSource(uploadSource) ? (
+        await tx.query(`SELECT canonical_url FROM source_item WHERE source_id=? AND stage<>'blocked'
+          AND canonical_url IN (${placeholders(result.items.length)})`,
+        [uploadSource.id, ...result.items.map(item => item.canonicalUrl)])
+      ).map(item => str(item, "canonical_url")) : []);
       for (const item of result.items) {
         const publisher = reddit ? await redditPollPublisher(tx, item)
           : await first(tx, "SELECT id,enabled FROM publisher WHERE id=?", [item.publisherId]);
@@ -244,7 +313,7 @@ export async function commitPoll(tx: Session, now: number, input: PollCommitInpu
           }
           continue;
         }
-        if (publisher?.enabled === 0) continue;
+        if (publisher?.enabled === 0 || uploaded.has(item.canonicalUrl)) continue;
         const current = await upsertItem(tx, input.sourceId, publisher && publisher.id !== item.publisherId
           ? { ...item, publisherId: str(publisher, "id") } : item);
         if (current.stage === "discovered" && item.prefilter &&
@@ -347,7 +416,7 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
       stage = result.review.decision === "pass" ? (result.kind === "summary" ? "summary-passed" : "full-passed")
         : result.review.decision === "reject" ? "rejected" : result.review.attempt === 1 ? "held" : input.expectedStage;
       reason = result.review.decision === "pass" ? null : `${result.kind}-${result.review.decision}`;
-      if (result.kind === "summary" && needsFullArticle(result.review)) {
+      if (result.kind === "summary" && needsFullArticle(result.review, str(row, "source_id"))) {
         stage = "summary-passed";
         reason = "summary-needs-full-text";
       }
@@ -360,10 +429,15 @@ export async function commitStage(tx: Session, now: number, input: StageCommitIn
       const discovered = requiresRedditBinding(row);
       const reddit = discovered
         ? await getEnabledDiscoverySource(tx, redditOAuthSource.id) : null;
+      const uploaded = row.source_id === uploadedLinkSource.id;
+      const uploadSource = uploaded ? await getEnabledDiscoverySource(tx, uploadedLinkSource.id) : null;
+      const uploadRoute = uploadSource && boundUploadedLinkRoute(uploadSource, row);
       if (e.adapterVersion !== row.current_adapter ||
           (discovered && (!reddit || !boundRedditRoute(reddit, row) || e.sourceUrl !== row.canonical_url ||
             row.language !== "und" || e.language.toLowerCase() === "und")) ||
-          (differentLanguage && !discovered) ||
+          (uploaded && (!uploadRoute || e.sourceUrl !== row.canonical_url || uploadRoute.publisher.language !== row.language ||
+            e.language.toLowerCase() === "und")) ||
+          (differentLanguage && !discovered && !(uploadRoute && "kind" in uploadRoute)) ||
           computeExtractionDigest(e) !== e.extractedDigest) throw new DbError("Extraction inputs or output digest do not match");
       const fetched = await first(tx, `SELECT 1 FROM article_fetch WHERE id=? AND item_id=? AND input_digest=?
         AND item_revision=? AND adapter_version=? AND status='received' AND body_digest=?`,
@@ -459,11 +533,20 @@ function boundRedditRoute(source: Parameters<typeof isRedditOAuthSource>[0], row
   return articleRouteFor(source, str(row, "publisher_id"), str(row, "canonical_url"), str(row, "publisher_domain"));
 }
 
+function boundUploadedLinkRoute(source: Parameters<typeof isUploadedLinkSource>[0], row: Row) {
+  const canonical = str(row, "canonical_url");
+  const external = /^upload:([a-f0-9]{64}):([a-f0-9]{64})$/.exec(optionalStr(row, "external_id") ?? "");
+  if (!isUploadedLinkSource(source) || !external || external[2] !== row.id ||
+      digest([source.adapterVersion, external[1], canonical]) !== row.content_digest) return undefined;
+  return articleRouteFor(source, str(row, "publisher_id"), canonical, str(row, "publisher_domain"));
+}
+
 export async function listDueSources(tx: Session, now: number, limit: number) {
   const rows = await tx.query(`SELECT s.*,p.etag,p.last_modified,p.watermark,p.failures,p.next_due_at,p.last_error
     FROM source s JOIN poll_state p ON p.source_id=s.id
-    WHERE s.enabled=1 AND s.kind IN ('news','link') AND p.next_due_at<=?
-    ORDER BY p.next_due_at,s.rank,s.id LIMIT ?`, [integer(now, "due time"), integer(limit, "source limit", 1, 500)]);
+    WHERE s.enabled=1 AND s.kind IN ('news','link') AND s.id<>? AND p.next_due_at<=?
+    ORDER BY p.next_due_at,s.rank,s.id LIMIT ?`,
+    [uploadedLinkSource.id, integer(now, "due time"), integer(limit, "source limit", 1, 500)]);
   return rows.map(row => ({ ...mapSource(row), poll: mapPoll(row),
     ...(row.last_error === "origin-delay" ? { pacingDeferred: true } : {}),
   }));
@@ -531,6 +614,13 @@ export async function beginIngestionRequest(tx: Session, now: number, origin: st
       if (!authority.indexedMedia && requiresRedditBinding(row) &&
           (!boundRedditRoute(source, row) || new URL(str(row, "canonical_url")).origin !== origin ||
             row.publisher_id !== authority.publisherId)) throw new DbError("Reddit request publisher origin mismatch");
+      if (!authority.indexedMedia && row.source_id === uploadedLinkSource.id) {
+        const route = boundUploadedLinkRoute(source, row);
+        if (!route || row.publisher_id !== authority.publisherId ||
+            ("kind" in route && new URL(str(row, "canonical_url")).origin !== origin)) {
+          throw new DbError("Uploaded link request publisher origin mismatch");
+        }
+      }
     }
   }
   const delay = integer(delayMs, "origin delay", 3000);

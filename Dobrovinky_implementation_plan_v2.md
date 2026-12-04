@@ -600,6 +600,7 @@ Phase 3 starts after T-106. It does not wait for G2.
 **T-302 · Source adapters, scheduler and article extraction**
 - Deps: T-301, T-102. Profile: `dv_builder`. Thread: `[T-302] Ingestion`. Review: yes.
 - Scope: Section 4.4 steps 1–3 and 5; Section 3.3.
+- Owner addition D-025: import operator-uploaded publisher URLs into the shared RSS article pool, with batch provenance and ordinary publication checks. [Inbox runbook](ops/ingestion/README.md#uploaded-publisher-link-inbox)
 - Acceptance: tests on recorded feed and article-page fixtures including malformed, empty, duplicate, paywalled and timed-out cases; a failed source leaves others unaffected; second run on the same fixtures inserts nothing; extracted text matches hand-checked expectations on at least three articles per enabled source.
 
 **T-303 · Image pipeline**

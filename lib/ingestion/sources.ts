@@ -67,12 +67,25 @@ export const redditOAuthSource: SourceInput = {
   termsUrl: "https://redditinc.com/policies/data-api-terms", rank: 1, revision: 1,
 };
 
+export const uploadedLinkSource = {
+  id: "uploaded-publisher-links", kind: "link", adapterKey: "uploaded-links", adapterVersion: "uploaded-links/1",
+  url: "https://uploaded-publisher-links.invalid/", language: "und", attribution: "Uploaded publisher links",
+  hostPaths: pilots.flatMap(pilot => pilot.source.hostPaths ?? []), rank: 20, revision: 1,
+} satisfies SourceInput;
+export const uploadedLinkBatchLimit = 200;
+
 type SourceIdentity = Pick<SourceInput, "id" | "kind" | "adapterKey" | "adapterVersion" | "url" | "language">;
 
 export function isRedditOAuthSource(source: SourceIdentity) {
   return source.id === redditOAuthSource.id && source.kind === redditOAuthSource.kind &&
     source.adapterKey === redditOAuthSource.adapterKey && source.adapterVersion === redditOAuthSource.adapterVersion &&
     source.url === redditOAuthSource.url && source.language === redditOAuthSource.language;
+}
+
+export function isUploadedLinkSource(source: SourceIdentity) {
+  return source.id === uploadedLinkSource.id && source.kind === uploadedLinkSource.kind &&
+    source.adapterKey === uploadedLinkSource.adapterKey && source.adapterVersion === uploadedLinkSource.adapterVersion &&
+    source.url === uploadedLinkSource.url && source.language === uploadedLinkSource.language;
 }
 
 const redditDomain = /(?:^|\.)(?:reddit\.com|redd\.it|redditmedia\.com|redditstatic\.com)$/;
@@ -119,7 +132,7 @@ export function sourcePilot(source: Omit<SourceIdentity, "kind">) {
 }
 
 export function articleRouteFor(source: SourceIdentity, publisherId: string, canonicalUrl: string, publisherDomain: string) {
-  if (!isRedditOAuthSource(source)) {
+  if (!isRedditOAuthSource(source) && !isUploadedLinkSource(source)) {
     const pilot = sourcePilot(source);
     return pilot?.publisher.id === publisherId ? pilot : undefined;
   }

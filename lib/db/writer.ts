@@ -122,6 +122,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
       }),
     upsertItem: (fence: Fence, sourceId: string, input: SourceItemInput) => fenced(fence, tx => discovery.upsertItem(tx, sourceId, input)),
     commitPoll: (fence: Fence, input: PollCommitInput) => fenced(fence, (tx, now) => discovery.commitPoll(tx, now, input)),
+    importUploadedLinks: (fence: Fence, batchDigest: string, links: string[]) =>
+      fenced(fence, (tx, now) => discovery.importUploadedLinks(tx, now, batchDigest, links)),
     getItemState: (id: string) => db.read(async tx => discovery.mapItem(await discovery.itemRow(tx, id))),
     listDueSources: (at: number, limit = 100) => db.read(tx => discovery.listDueSources(tx, at, limit)),
     findRecentClusters: (at: number, limit = 500) => db.read(tx => discovery.findRecentClusters(tx, at, limit)),

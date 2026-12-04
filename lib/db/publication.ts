@@ -274,7 +274,7 @@ async function assertReviews(tx: Session, item: Row, image: Row, ids: { summary:
     if (!row || (row.decision !== "pass" && !(stage === "summary" && needsFullArticle({
       decision: str(row, "decision"), rawDecision: str(row, "raw_decision"), stress: optionalNum(row, "stress"),
       flags: parse<string[]>(row, "flags"), reasons: parse<string[]>(row, "reasons"), rubricVersion: str(row, "rubric_version"),
-    })))) throw new DbError(`Missing qualifying ${stage} review of current inputs`);
+    }, str(item, "source_id"))))) throw new DbError(`Missing qualifying ${stage} review of current inputs`);
     if (stage === "full") fullRubricVersion = str(row, "rubric_version");
     if (stage === "image") {
       const storyAlt = parse<string[]>(row, "flags").find(flag => flag.startsWith(storyAltPrefix));

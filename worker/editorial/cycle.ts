@@ -65,8 +65,8 @@ export function createNewsWorker(options: {
   }
 
   async function prepare(fence: Fence, item: Queued) {
-    const { reviews } = await writer.editorialContext(item.id);
-    const summary = reviews.find(r => r.stage === "summary" && (r.decision === "pass" || needsFullArticle(r)));
+    const { candidate, reviews } = await writer.editorialContext(item.id);
+    const summary = reviews.find(r => r.stage === "summary" && (r.decision === "pass" || needsFullArticle(r, candidate.sourceId)));
     const full = reviews.find(r => r.stage === "full" && r.decision === "pass");
     const categoryId = full?.flags.find(flag => flag.startsWith("category="))?.slice(9);
     const original = await writer.getCurrentExtraction(item.id, item.inputDigest);
