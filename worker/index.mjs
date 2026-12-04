@@ -1,6 +1,7 @@
 if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("Usage: npm run worker -- ingestion-seed|ingestion-tick|jokes-seed|jokes-import [--file FILE] [--manifest FILE]");
   console.log("       npm run worker -- ingestion-status --file FILE");
+  console.log("       npm run worker -- ingestion-activity --file FILE|--hosted [--since ISO] [--limit N]");
   console.log("       npm run worker -- ingestion-tick --hosted");
   console.log("       npm run worker -- news-tick --hosted|--file FILE");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
@@ -9,6 +10,15 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
     if (process.argv[2] === "ingestion-status") {
       const { runStatusCli } = await import("./ingestion/status.ts");
       console.log(JSON.stringify(await runStatusCli(process.argv.slice(3)), null, 2));
+    } else if (process.argv[2] === "ingestion-activity") {
+      const { ActivityArgumentsError, runActivityCli } = await import("./ingestion/activity.ts");
+      try {
+        console.log(JSON.stringify(await runActivityCli(process.argv.slice(3)), null, 2));
+      } catch (error) {
+        if (!(error instanceof ActivityArgumentsError)) throw error;
+        console.error(error.message);
+        process.exitCode = 1;
+      }
     } else if (process.argv[2] === "news-tick") {
       const { runNewsCli } = await import("./editorial/cli.ts");
       console.log(JSON.stringify(await runNewsCli(process.argv.slice(2))));
