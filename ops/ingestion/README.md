@@ -158,7 +158,27 @@ run. The ignored `.local/pilot-20261204/pontevedra-review/automated/live/`
 directory holds its database, attempt journal, summary and unified activity log.
 The activity event times use the isolated reader clock, and the billed UTC day is
 recorded separately. Offline tests exercised both private release and factual hold
-paths. A fresh live image receipt and factual pass are pending.
+paths.
+
+### Private Pontevedra continuation
+
+A disposable backup of the held trial reused the confirmed full-text review.
+The corrected live model classified the exact archive photo as a contextual
+illustration and passed all five crops. The writer stored the credited image
+selection and verified rendition digests. The Czech factual check held the
+exact approved draft for coverage and caption concerns. Manual comparison
+confirmed that some flagged material was already present, including
+the taxi driver's mixed reaction and the limits of replication. A separate
+private revision added the economic and street-safety results, clarified the
+original framing, and tightened two captions. It went through the local
+structural checks and awaits owner review and live factual verification.
+
+The continuation spent $0.004725 on the corrected image check and $0.004096
+on the factual check, for $0.008821 new and $0.016745 across both trials.
+There were zero outstanding reservations, unknown charges and reader releases.
+The ignored `.local/pilot-20261204/pontevedra-review/automated/continuation/`
+directory contains the unified activity report and database with both trials'
+receipts. Count the continuation's combined total once when reconciling bills.
 
 ## Offline SQLite restore rehearsal
 
