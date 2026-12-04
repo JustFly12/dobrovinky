@@ -1,0 +1,184 @@
+{
+  "schema": "t401-increment-v8",
+  "scope_note": "Additional independently captured public publisher stories under D-034; provisional research judgments, not owner ratings. Splits remain provisional pending semantic identity review.",
+  "canonicalization": "SHA-256 over saved HTTP response bytes",
+  "grouping": "SHA-256 of exact publisher URL; first 32 bits modulo 5 determine provisional split",
+  "rows": [
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/3-year-old-rescued-after-6-days-under-rubble-in-venezuela-as-nations-flood-the-country-with-rescuers/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/db7c9c86b3bf3bacdaa94a440f86a00caf2cae7a85f69b820ab46572a086bbab.html"
+      },
+      "body_sha256": "db7c9c86b3bf3bacdaa94a440f86a00caf2cae7a85f69b820ab46572a086bbab",
+      "group_sha256": "db88f78f66cf81c322cfb4ccadfd492716eed040603cc03a764ded59ada0a6d3",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "Rescue and international solidarity frame a three-year-old trapped for six days beneath earthquake rubble.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/newborn-rescued-in-haiti/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/ed7fa0e144e90f176126b2a38b2442dae9306b9bc1f7c503eeeb63c19e5c1987.html"
+      },
+      "body_sha256": "ed7fa0e144e90f176126b2a38b2442dae9306b9bc1f7c503eeeb63c19e5c1987",
+      "group_sha256": "e1f9320614514fd1f9ca525c7c6f90068adb6a824753de1a60a0f052cca346b0",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A newborn survived eight days trapped without food or water in an earthquake collapse; reunion frames the ordeal positively.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/baby-rescued-from-japanese-rubble/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/5a0f6bdf9917d8d78c621cafc96024687f70dd5a577c35327d569f4f763b7852.html"
+      },
+      "body_sha256": "5a0f6bdf9917d8d78c621cafc96024687f70dd5a577c35327d569f4f763b7852",
+      "group_sha256": "8fb57311000b36513ba92278e5d658eee29df188c2a6d98cc924287254c1dc1e",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A baby swept from her parents by a tsunami was found alone in rubble; hope and reunion frame a central disaster.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/given-just-8-months-to-live-teen-is-cancer-free-4-years-on-thanks-to-doctors-promise/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/e78d129345c49c5ce97c1b2f4ac94d1931202d23f07e856af8cab4d552b95a0d.html"
+      },
+      "body_sha256": "e78d129345c49c5ce97c1b2f4ac94d1931202d23f07e856af8cab4d552b95a0d",
+      "group_sha256": "2f6a92d861d830aa5756b494ab78aaa53efd9427fb328c4814b6fc0151e93a44",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "Graduation and remission frame a teenager’s stage-four cancer, limited prognosis and prolonged chemotherapy.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/SHE-BEAT-CANCER-THREE-TIMES-AND-IT-INSPIRED-HER-TO-BECOME-A-PARAMEDIC-TO-GIVE-BACK/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/e04bd1cf3d8d76cb36e2b0deb69eee39254a0a803f6da925718d35da2fb500db.html"
+      },
+      "body_sha256": "e04bd1cf3d8d76cb36e2b0deb69eee39254a0a803f6da925718d35da2fb500db",
+      "group_sha256": "bace86c86ebf422f37e12d79c80af7a2401ca8b8ba79afcd693030cb8d752d18",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A paramedic career is framed as inspiration from three cancer diagnoses and extensive treatment.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/boy-rescued-in-la-sewer-system/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/397cc3038e6c1b74bd5022d77fc67d2684d92e18d7dcd3895d122c097cb2e541.html"
+      },
+      "body_sha256": "397cc3038e6c1b74bd5022d77fc67d2684d92e18d7dcd3895d122c097cb2e541",
+      "group_sha256": "e9aee978d397ec6cc3f7074fd63eff50031534f7be687ab7bda1cce906317fc9",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A boy’s successful rescue follows a long fall and twelve hours lost in a sewer system.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://scoop.upworthy.com/mother-throws-baby-off-burning-building-into-strangers-arms-baby-to-live-sacrifice",
+      "source_domain": "scoop.upworthy.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/8e930cf643552699e199dac234b8144ef2d999178348c8f25a21f5537ad9ab4f.html"
+      },
+      "body_sha256": "8e930cf643552699e199dac234b8144ef2d999178348c8f25a21f5537ad9ab4f",
+      "group_sha256": "b587030e669a3f3b652ea807eedeee7fd7d456c88f9746ff08e355b9e329b1e5",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Strangers catching a child provides a hopeful ending to a mother and toddler trapped by a building fire.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.upworthy.com/firefighter-reunites-with-boy-he-saved-23-years-ago-t2/",
+      "source_domain": "www.upworthy.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/48e937f13c6b6441eefb7f05d1fd07ad6afce1fbc03ace5953eb98966d1eede3.html"
+      },
+      "body_sha256": "48e937f13c6b6441eefb7f05d1fd07ad6afce1fbc03ace5953eb98966d1eede3",
+      "group_sha256": "7c0d679abe1aeafc3fb8922ff698af9a055004c195d885c8fd1729c1c54c8c33",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A reunion celebrates a firefighter while recounting a toddler trapped in a fire, resuscitated and comatose for a month.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/girls-lost-in-forest-for-44-hours-rescued-after-surviving-on-rainwater/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/f187b45252b47156ef2e2a833a1aabca48dd5279c146f521eb03f1b5c9ae311e.html"
+      },
+      "body_sha256": "f187b45252b47156ef2e2a833a1aabca48dd5279c146f521eb03f1b5c9ae311e",
+      "group_sha256": "dcfd05997f6efe7ac3df8a54b256262adbdac1a74d2bba6b85d7cfb17b120d86",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Two young sisters’ reunion follows 44 hours lost in a forest, fear and risk of hypothermia.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/rescue-crew-finds-trapped-toddler-by-following-his-giggles/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/d024e19048b389b568be6df558740e7587d9bc6a390eb550bbe4c858fdaa58da.html"
+      },
+      "body_sha256": "d024e19048b389b568be6df558740e7587d9bc6a390eb550bbe4c858fdaa58da",
+      "group_sha256": "576da20aa6054c6fae94c27b2f39e1eb5b9cba6c0acd6e25102a3503beb916eb",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A toddler’s giggles and rescue frame an overnight search and entrapment in a neck-deep hole.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.goodnewsnetwork.org/celebrations-erupt-after-dramatic-rescue-of-12-boys-from-submerged-cave-2-miles-deep/",
+      "source_domain": "www.goodnewsnetwork.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v8/376922bb6201c56fc3cf378c30d21a79f316e9f8dbcaa69f652a4e4453fbcef8.html"
+      },
+      "body_sha256": "376922bb6201c56fc3cf378c30d21a79f316e9f8dbcaa69f652a4e4453fbcef8",
+      "group_sha256": "cb7e9b1d270edc1da744bf9315863172aeaf09e3d18f5ebcea9ce8b242604dcd",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Celebration follows twelve boys and their coach trapped by rising floodwaters in a cave for an extended rescue.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    }
+  ]
+}
