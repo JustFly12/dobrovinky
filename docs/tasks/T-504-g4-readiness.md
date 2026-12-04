@@ -1,6 +1,6 @@
 # T-504 G4 readiness packet
 
-Prepared offline 2026-12-05. This is a decision and acceptance sequence for the hub, not G4 approval, a hosted dry run or T-504 completion. [T-503 local review](T-503-local-review.md) is partial: its hosted checks and current dependency advisory review remain open. Local tests and a local restore do not establish hosted behavior.
+Prepared offline 2026-12-05. This packet records the sequence for a hosted dry run. The owner granted preview-only approval in D-035. Verify existing free-tier account headroom before setup. Production, paid plans, domain purchase and the Hetzner service require separate approvals. [T-503 local review](T-503-local-review.md) is partial: its hosted checks and current dependency advisory review remain open. Local tests and a local restore do not establish hosted behavior.
 
 ## Decision to present
 

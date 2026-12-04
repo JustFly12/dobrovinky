@@ -42,4 +42,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-034 | 2026-12-05 | The owner approved other verified sources for the T-401 golden set. Use source-bound full stories and saved publisher captures alongside T-103. Keep the sampler stopped, preserve ≥200 real candidates and ≥60 hard negatives, and group duplicate story identities before held-out evaluation. Keep provisional labels separate from owner ratings. | [Calibration record](docs/tasks/T-401-calibration-set.md) |
 
+| D-035 | 2026-12-05 | G4 approved for a free-tier hosted preview on the generated Vercel URL using disposable test data. Before setup verify existing-account headroom for every provider. This approval leaves paid setup, production, a custom domain and the Hetzner service pending. Keep the $10 OpenAI cap and separate G3 policy. | [G4 packet](docs/tasks/T-504-g4-readiness.md) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

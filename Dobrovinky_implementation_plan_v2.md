@@ -842,3 +842,7 @@ D-032 lets the hub authorize a private one-time model run with a worst-case boun
 ### Calibration provenance · 2026-12-05
 
 D-034 extends T-401 to verified full stories and saved publisher captures beyond T-103. Bind each judgment to its source, keep owner ratings separate, and group duplicate or translated versions before freezing the held-out split. The numerical targets still apply. The sampler stays stopped.
+
+### G4 preview scope · 2026-12-05
+
+D-035 approves a hosted preview on the generated Vercel URL with disposable test data, after the hub verifies free-tier headroom on the existing accounts. Use the preview to verify database grants, media and rollback. Paid setup, production release, domain purchase and the Hetzner service require separate approval. See the [G4 readiness packet](docs/tasks/T-504-g4-readiness.md).
