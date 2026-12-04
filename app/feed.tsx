@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import { readerPath } from '../lib/web/paths';
 import type { PublicCard, PublicCategory, RenditionRole } from '../lib/db/types';
 import type { FeedPage } from '../lib/feed/assemble';
 import { illustrationLabel, isVisualImage, renderedImage } from '../lib/web/media';
@@ -30,7 +31,7 @@ function Photo({ image, kind, href, descriptionId }: {
 function Story({ article, topic, variant = 'right' }: { article: PublicCard; topic?: PublicCategory; variant?: Variant }) {
   const imageFirst = variant === 'categoryLead' || variant === 'left';
   const kind = variant === 'categoryLead' || variant === 'feature' ? 'wide' : variant === 'opinion' ? 'portrait' : variant === 'lead' ? 'lead' : 'thumb';
-  const href = `/clanek/${article.slug}`;
+  const href = readerPath(`/clanek/${article.slug}`);
   const image = renderedImage(article.image, roles[kind]);
   const illustration = image ? illustrationLabel(article.image) : undefined;
   const descriptionId = illustration ? `photo-type-${article.slug}` : undefined;
@@ -64,7 +65,7 @@ function SecondaryLinks({ items, topics, fixture }: { items: PublicCard[]; topic
   });
   const displayed = fixture ? links : [...new Map(links.map(link => [link.topic.id, link])).values()];
   if (!displayed.length) return null;
-  return <ul className={styles.secondary} data-section-secondary>{displayed.map(({ key, topic }) => <li key={key}><a href={`/kategorie/${topic.slug}`}>{fixture ? 'Další ukázky: ' : 'Další články: '}{topic.label}</a></li>)}</ul>;
+  return <ul className={styles.secondary} data-section-secondary>{displayed.map(({ key, topic }) => <li key={key}><a href={readerPath(`/kategorie/${topic.slug}`)}>{fixture ? 'Další ukázky: ' : 'Další články: '}{topic.label}</a></li>)}</ul>;
 }
 
 function Credits({ items }: { items: PublicCard[] }) {
@@ -80,7 +81,7 @@ function Credits({ items }: { items: PublicCard[] }) {
 
 function Continuation({ page, path }: { page: FeedPage; path: string }) {
   if (!page.nextCursor) return null;
-  return <a className={styles.continuation} rel="next" href={`${path}?cursor=${encodeURIComponent(page.nextCursor)}`}>Další články</a>;
+  return <a className={styles.continuation} rel="next" href={readerPath(`${path}?cursor=${encodeURIComponent(page.nextCursor)}`)}>Další články</a>;
 }
 
 export function HomeFeed({ page, catalog }: { page: FeedPage; catalog: PublicCategory[] }) {
@@ -121,7 +122,7 @@ export function HomeFeed({ page, catalog }: { page: FeedPage; catalog: PublicCat
         <h2>{fixture ? label : (sameTopic && firstTopic?.label) || 'Další témata'}</h2>
         {story(first, at(first), 'left')}
         <SecondaryLinks items={secondary} topics={topics} fixture={fixture} />
-        {links.length > 0 && <div className={styles.topicLinks} data-section-topics>{links.map((topic, i) => <Fragment key={`${topic.id}-${i}`}>{i > 0 && ' · '}<a href={`/kategorie/${topic.slug}`}>{topic.label}</a></Fragment>)}</div>}
+        {links.length > 0 && <div className={styles.topicLinks} data-section-topics>{links.map((topic, i) => <Fragment key={`${topic.id}-${i}`}>{i > 0 && ' · '}<a href={readerPath(`/kategorie/${topic.slug}`)}>{topic.label}</a></Fragment>)}</div>}
         {rest.map(article => story(article, at(article)))}
       </section>;
     })}

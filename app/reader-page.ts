@@ -22,6 +22,7 @@ export async function readPage<T extends TextRequest>(request: T, search?: FeedS
     const status = error instanceof ReaderHttpError ? error.status : 503;
     const restartAtHome = error instanceof ReaderHttpError && error.restartAtHome;
     const path = restartAtHome || request.kind === 'home' ? '/' : `/${request.kind === 'category' ? 'kategorie' : 'clanek'}/${request.slug}`;
+    // Next applies basePath to this app-relative navigation redirect.
     redirect(`/api/internal/reader-status?status=${status}&retry=${encodeURIComponent(path)}`);
   }
 }

@@ -1,13 +1,14 @@
 'use client';
 
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { readerPath } from '../lib/web/paths';
 import type { PublicCategory } from '../lib/db/types';
 import styles from './shell.module.css';
 
 const subscribe = () => () => {};
 const clientSnapshot = () => true;
 const serverSnapshot = () => false;
-const href = (id: string) => `/kategorie/${id}`;
+const href = (id: string) => readerPath(`/kategorie/${id}`);
 
 type NavTopic = PublicCategory & { children: NavTopic[] };
 
@@ -58,14 +59,12 @@ export function Header({ categories }: { categories: NavTopic[] }) {
         <span aria-hidden="true" className={open ? styles.closeIcon : styles.menuIcon} />
       </button>
       {/* A document navigation rechecks publication state. */}
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-      <a ref={brand} className={styles.brand} href="/" aria-label="Dobrovinky — úvod" onClick={() => setOpen(false)}><span>Dobrovinky</span></a>
+      <a ref={brand} className={styles.brand} href={readerPath('/')} aria-label="Dobrovinky — úvod" onClick={() => setOpen(false)}><span>Dobrovinky</span></a>
       <span className={styles.tagline}>Dobré zprávy.<br />Lepší den.</span>
     </header>
     <nav ref={panel} id="main-menu" aria-label="Hlavní menu" className={styles.panel} hidden={!open}>
       <ul className={styles.menuList}>
-        {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
-        <li className={`${styles.row} ${styles.selected}`}><a href="/" onClick={() => setOpen(false)}>Dobrovinky</a></li>
+        <li className={`${styles.row} ${styles.selected}`}><a href={readerPath('/')} onClick={() => setOpen(false)}>Dobrovinky</a></li>
         {categories.map(renderTopic)}
       </ul>
     </nav>
