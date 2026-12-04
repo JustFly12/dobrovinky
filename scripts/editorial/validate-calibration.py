@@ -49,6 +49,10 @@ def normalized(url):
             tuple(sorted((k, v) for k, v in parse_qsl(parsed.query) if not k.startswith('utm_'))))
 
 
+def case_membership(row):
+    return (row['group_sha256'], row['type'], row['split'], row['hard_negative'], row['label'])
+
+
 def validate(paths, reviewed=None):
     counts = Counter()
     seen = {}
@@ -110,7 +114,7 @@ def validate(paths, reviewed=None):
                 split = 'held_out' if int(group[:8], 16) % 5 == 0 else 'development'
                 if row['split'] != split:
                     raise ValueError('split mismatch')
-                cases[(path.name, number)] = (group, kind, split, row['hard_negative'], row['label'])
+                cases[(path.name, number)] = case_membership(row)
                 counts[(kind, split, row['hard_negative'])] += 1
             except (KeyError, TypeError, IndexError, ValueError, OSError, ET.ParseError) as exc:
                 raise ValueError(f'{location}: {type(exc).__name__}: {exc}') from exc
@@ -124,8 +128,7 @@ def validate(paths, reviewed=None):
         validate_reviewed(reviewed, cases)
 
 
-def validate_reviewed(path, cases):
-    overlay = json.loads(path.read_text(encoding='utf-8'))
+def reviewed_membership(overlay, cases):
     if overlay.get('schema') != 't401-reviewed-selection-v1' or overlay.get('status') != 'proposal_pending_sol_signoff':
         raise ValueError('invalid reviewed selection schema or status')
     if not isinstance(overlay.get('deferred'), list) or not isinstance(overlay.get('incidents'), list):
@@ -159,16 +162,22 @@ def validate_reviewed(path, cases):
             raise ValueError('incident needs at least two members')
         members = [resolve(ref) for ref in incident['members']]
         split = 'development' if any(cases[key][2] == 'development' for key in members) else 'held_out'
-        incidents.append((members, split))
-    selected = set(cases) - deferred
-    splits = {key: cases[key][2] for key in selected}
-    for members, split in incidents:
+        incidents.append((incident['id'], members, split))
+    selected = {key: (case[2], case[0]) for key, case in cases.items() if key not in deferred}
+    for incident, members, split in incidents:
         for key in members:
-            splits[key] = split
-    groups = len(selected) - sum(len(members) - 1 for members, _ in incidents)
+            selected[key] = (split, f'incident:{incident}')
+    return selected
+
+
+def validate_reviewed(path, cases):
+    overlay = json.loads(path.read_text(encoding='utf-8'))
+    selected = reviewed_membership(overlay, cases)
+    splits = [split for split, _ in selected.values()]
+    groups = len({group for _, group in selected.values()})
     negatives = sum(cases[key][3] for key in selected)
     print(f'Reviewed proposal: {len(selected)} admissible cases, {negatives} hard negatives, {groups} evaluation groups')
-    print(f'Reviewed splits: {sum(v == "development" for v in splits.values())} development cases, {sum(v == "held_out" for v in splits.values())} held-out cases; incident members coassigned')
+    print(f'Reviewed splits: {splits.count("development")} development cases, {splits.count("held_out")} held-out cases; incident members coassigned')
     for label in ('retrieve_full', 'exclude'):
         print(f'Reviewed stage {label}: {sum(cases[key][4] == label for key in selected)} cases')
     print('retrieve_full means acquisition required only; it is not a good-story or publication judgment. Pending Sol signoff.')
