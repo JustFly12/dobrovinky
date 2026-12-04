@@ -1,10 +1,10 @@
 # Dobrovinky handoff
 
-Updated 2026-12-04, Europe/Prague. **Start the next chat here.** Keep this file as the single current overview. At each accepted checkpoint the hub updates the state, evidence and next ticket below. The original implementation plan supplies ticket definitions, the ledger supplies history, and linked reports supply detail when a ticket needs it.
+Updated 2026-12-05, Europe/Prague. **Start the next chat here.** Keep this file as the single current overview. At each accepted checkpoint the hub updates the state, evidence and next ticket below. The original implementation plan supplies ticket definitions, the ledger supplies history, and linked reports supply detail when a ticket needs it.
 
 ## Resume in the same checkout
 
-Use `/Users/evgeniy-mac-home/evg-repoz/dobrovinky` on local `main`. The last product and live-review checkpoint was `976e4a7`. The offline follow-ups and their validation are recorded below and in the ledger. Check `git status --short --branch`, `git log -3 --oneline` and current listeners before writing or starting a service.
+Use `/Users/evgeniy-mac-home/evg-repoz/dobrovinky` on local `main`. The latest private trial checkpoint is `5d70646`. The offline follow-ups and their validation are recorded below and in the ledger. Check `git status --short --branch`, `git log -3 --oneline` and current listeners before writing or starting a service.
 
 Apply the [workspace instructions](../AGENTS.md), [project instructions](AGENTS.md) and [workspace summary](../knowledge-base/projects/dobrovinky.md). Read the [current requirements](SPEC.md), [decision index](DECISIONS.md) and relevant entries in the [ledger](LEDGER.md). Later owner decisions supersede older plan language. Local commits are authorized. Pushing, provisioning, domain registration and changes to the unrelated bot require separate authorization.
 
@@ -23,7 +23,7 @@ The coordinating hub is GPT-6.2 Sol. Keep each worker in a fresh context with on
 
 Routine coordination, implementation and first-line review use Terra or Sol. An older ticket naming the architect can use its Sol fallback. The hub records the reason when it escalates to Astra. These are development models. The deployed application's API model, subscription credits and runtime limits are separate.
 
-Run at most two workers, or one when both ready tickets need Sol. Each agent validates and commits its own task, with one exclusive staging window at a time, explicit paths and the repository secret/path checks. Get independent review where the ticket requires it. Allow at most two correction attempts per task, each with a changed instruction. The hub owns the ledger, this handoff and required workspace knowledge maintenance.
+Run at most two workers, or one when both ready tickets need Sol. Each agent validates and commits its own task, with one exclusive staging window at a time, explicit paths and the repository secret/path checks. Get independent review where the ticket requires it. Allow at most two correction attempts per task, each with a changed instruction. The hub owns the ledger, this handoff and required workspace knowledge maintenance. D-032 authorizes the hub to approve a scoped private one-time model run below $0.50 in worst-case new charges. Apply the existing UTC-day and $10 monthly caps, reconcile earlier reservations and keep broader evaluation, recurring paid processing and deployment gated.
 
 ## Product and accepted work
 
@@ -53,6 +53,8 @@ The worker checks enabled sources roughly every 15 minutes when scheduled. A cle
 
 **Runtime spending.** The dedicated OpenAI project showed an enforced $10 monthly limit and $93 in organization credits before the first run. The worker reserves each request against $0.32/day and $10/month. The first evaluation used `gpt-5.4-mini-2026-03-17` and cost $0.001445. D-022 added $0.046025 confirmed, bringing the two runs to **$0.047470 confirmed**, plus **$0.059610 reserved** for a timed-out request with unknown billing. Keep that reservation until provider reconciliation. The local restricted Responses key had a one-day expiry and the original price card expires December 3 at 00:00 UTC. D-021/D-022 authorized these private runs. Recurring paid calls, another paid benchmark and deployment still need their respective approvals.
 
+**Opening pilot.** The private queue contains 76 distinct candidates dated November 23–December 4. In D-031 the saved Pontevedra full-text pass and credited illustration passed verification. The factual check held the exact 310-word draft. Both D-030/D-031 settled $0.016745 in total, with zero open reservations, unknown charges or releases. The source-checked 355-word revision keeps the approved lead crop and awaits version-specific owner review and factual verification. [Pilot runbook](ops/ingestion/README.md#private-pontevedra-continuation)
+
 ## Local services and private evidence
 
 All three ports had loopback listeners at handoff. Recheck before restarting any process. Keep private captures, databases, credentials and model outputs outside Git.
@@ -68,7 +70,7 @@ Jokes are secondary to news quality. T-304 counted 65 deterministic fit passes a
 
 ## Offline checkpoints and remaining queue
 
-T-401’s first offline checkpoint is accepted (`3689378`, citation correction `47ac52f`). Eight claim-level cases distinguish the real ibex-to-tahr substitution from supported wording and qualifications already present. The automatic hold and both version-bound 4/5 ratings were verified. The December 3 expansion (`e03956d`) brings the set to 203 distinct provisional summary cases, including 22 hard negatives. The example count meets the numerical target. Another 38 hard negatives and held-out verification are needed. Owner ratings are separate from summary labels. [Czech replay](docs/tasks/T-401-czech-factual-calibration.md) · [Calibration increments](docs/tasks/T-401-calibration-set.md)
+T-401’s first offline checkpoint is accepted (`3689378`, citation correction `47ac52f`). Eight claim-level cases distinguish the real ibex-to-tahr substitution from supported wording and qualifications already present. The automatic hold and both version-bound 4/5 ratings were verified. The December 4 increment (`808a434`) brings the set to 204 distinct provisional summary cases, including 23 hard negatives. The December 5 recount confirmed 160 development and 44 provisional held-out cases. Another 37 hard negatives, near-duplicate review and held-out verification are needed. Owner ratings are separate from summary labels. [Czech replay](docs/tasks/T-401-czech-factual-calibration.md) · [Calibration increments](docs/tasks/T-401-calibration-set.md)
 
 T-501 replayed 56/56 slots of the 14-hour publisher capture (`44e93e3`). It verified 280 feed responses, 22 archived bodies and five matched originals. Three offline editorial rejects and two image holds yielded zero releases. The separate 96-slot simulation verified two reviewed releases through six faults and five mobile widths, and the full enabled suite passed 359 tests. D-024 (`bddf529`) accepts the capture duration and waives the additional 10 hours. [Replay evidence](docs/tasks/T-501-offline-replay.md#verified-14-hour-replay-2026-12-04)
 

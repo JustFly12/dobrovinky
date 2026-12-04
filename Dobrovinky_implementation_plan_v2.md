@@ -834,3 +834,7 @@ At the owner’s request, a separate graphical Chrome navigation ran on December
 ### Pilot opening stock and operator activity · 2026-12-04
 
 D-028 adds the opening stock to T-501 and T-505. Prepare real candidates from roughly the previous two weeks and run the ordinary checks before opening the pilot. Preserve the publisher's original timestamp and start scheduled intake for new arrivals once approved. T-502 supplies one private timeline of stored operational receipts, decisions and model spend. Confirm that the pilot can display a dated older article and continue adding approved stories. [Pilot and activity runbook](ops/ingestion/README.md#opening-pilot)
+
+### Bounded private trials · 2026-12-05
+
+D-032 lets the hub authorize a private one-time model run with a worst-case bound below $0.50. Apply the existing daily and monthly caps and record the particular run, its bound and outcome. Broader T-404 evaluation, recurring processing and G4 activation retain their respective gates. Preserve the editorial holds and version-specific approvals.
