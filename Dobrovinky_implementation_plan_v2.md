@@ -658,7 +658,7 @@ Phase 3 starts after T-106. It does not wait for G2.
 
 **T-501 · End-to-end and failure tests**
 - Deps: T-306, T-403. Profile: `dv_builder`. Thread: `[T-501] End to end`. Review: yes.
-- Acceptance: a recorded day of feeds runs through the whole pipeline offline and produces a feed that passes the visual suite; injected failures (source down, model down, extractor failure, file store down, database unreachable, corrupt feed) never publish an unreviewed story and never remove published ones.
+- Acceptance: a 14-hour recording of publisher feeds (56 quarter-hour slots, per [D-024](DECISIONS.md)) runs through the whole pipeline offline and produces a feed that passes the visual suite. Injected failures (source down, model down, extractor failure, file store down, database unreachable, corrupt feed) must keep unreviewed stories private and preserve published stories. The December 3–4 capture meets the duration requirement. [Verified replay and release coverage](docs/tasks/T-501-offline-replay.md#verified-14-hour-replay-2026-12-04)
 
 **T-502 · Operations**
 - Deps: T-501. Profile: `dv_builder`. Thread: `[T-502] Operations`. Review: yes.

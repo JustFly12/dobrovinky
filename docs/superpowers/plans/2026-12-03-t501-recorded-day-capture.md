@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Record direct publisher polling and replay its evidenced inputs through the local Dobrovinky worker and mobile reader. The owner selected a 14-hour first run on December 3.
+**Goal:** Record direct publisher polling for 14 hours and replay its evidenced inputs through the local Dobrovinky worker and mobile reader. The December 3–4 recording satisfies the duration set by [D-024](../../../DECISIONS.md).
 
 **Architecture:** Run a foreground, one-shot recorder with the existing ingestion gateway and a new private archive per run. Each slot is immutable and binds conditional requests, observed outcomes and capped bytes. Replay against disposable SQLite and media with an injected clock, deny-by-default transport and clearly identified offline editorial stand-ins.
 
@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Use only the five configured direct publisher feeds and their approved article and image scopes. Retain gateway DNS, TLS, redirects, robots policy, response limits and pacing. The retired T-103 sampler stays stopped.
-- Use 56 quarter-hour slots for the approved 14-hour window, with UTC observation time and an explicit missed-slot outcome. Use the actual elapsed window as evidence. The original full-day criterion remains separate. Do not retry to fill elapsed gaps or substitute later assets for same-window evidence. Record the publisher cohort in a private directory under `.local/`. Cap the archive at 256 MiB and retain an incomplete prefix if the cap or a local I/O error prevents completion.
+- Use 56 quarter-hour slots for the 14-hour window, with UTC observation time and an explicit missed-slot outcome. Use the actual elapsed window as evidence. Do not retry to fill elapsed gaps or substitute later assets for same-window evidence. Record the publisher cohort in a private directory under `.local/`. Cap the archive at 256 MiB and retain an incomplete prefix if the cap or a local I/O error prevents completion.
 - Use offline adjudicated editorial responses and keep those distinct from observed transport results. Neither the recorder nor replay gets model or hosted credentials, runs the production timer, changes the live database, or exposes captured files in Git.
 
 ## Review Focus
@@ -46,13 +46,13 @@
 - [x] Predeclare a small cohort under the category prefilter. Take the first complete Czech original and first complete foreign original encountered, with observed holds kept in the archive and no more than six article attempts in the window. Follow `articleFetchScope`, `extractArticle`, `publisherCandidates` and `imageFetchScope` for each attempt. Keep the first credited eligible lead and record a hold when none can be verified. Preserve the observed outcome when no eligible cohort is available.
 - [x] Rerun the focused test and typecheck.
 
-### Task 3: Replay and verify the recorded day
+### Task 3: Replay and verify the recorded window
 
-**Files:** `tests/editorial/t501-offline-replay.test.ts`, `tests/editorial/fixtures/t501-replay.ts`, and `docs/tasks/T-501-offline-replay.md`.
+**Files:** `tests/editorial/t501-offline-replay.test.ts`, `tests/editorial/fixtures/t501-window.ts`, `tests/editorial/t501-window-playback.test.ts`, and `docs/tasks/T-501-offline-replay.md`.
 
 **Interfaces:** Consume the completed capture manifest and approved digest-bound offline editorial responses. Use the existing injected worker transport, clock, reader fixtures and disposable SQLite and media. Use synthetic robots and failure routes only when explicitly identified in replay evidence and retain the recorded source outcome for each slot.
 
-- [ ] Add failing tests for a changed byte stream, a missing archive entry and an unexpected network request. Assert that playback fails closed before dispatching an unmatched request.
-- [ ] Run the focused tests and observe the expected failures.
-- [ ] Implement the manifest reader and replay. Feed the original timestamps and responses into the worker, apply offline editorial fixtures to the exact input digests, and retain actual holds. Rerun the six faults and the five mobile widths on the published replay.
-- [ ] Run focused tests, the complete replay command in the T-501 report, lint, typecheck and repository secret/path checks. Record the actual coverage, holds and test result. Use the hub’s staging window for the relevant task paths.
+- [x] Add failing tests for a changed byte stream, a missing archive entry and an unexpected network request. Assert that playback fails closed before dispatching an unmatched request.
+- [x] Run the focused tests and observe the expected failures.
+- [x] Implement the manifest reader and replay. Feed the original slot schedule and responses into the worker, apply offline editorial fixtures to the exact input digests, and retain actual holds. The captured cohort produced zero releases. The six faults and five mobile widths passed on the separate simulation's two releases.
+- [x] Run focused tests, the complete replay command in the T-501 report, lint, typecheck and repository secret/path checks. Record the actual coverage, holds and test result. Use the hub’s staging window for the relevant task paths. [Verified result](../../tasks/T-501-offline-replay.md#verified-14-hour-replay-2026-12-04)

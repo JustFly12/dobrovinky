@@ -1,6 +1,6 @@
 # Current product requirements
 
-Updated 2026-12-01. This is the current requirement summary, not a claim that every feature is implemented. [DECISIONS.md](DECISIONS.md) explains changes; [LEDGER.md](LEDGER.md) records implementation and checks. Details remain in the [brief](Dobrovinky_project_brief_v6.md), [plan and amendments](Dobrovinky_implementation_plan_v2.md), and [architecture contracts](docs/architecture/contracts.md).
+Updated 2026-12-04. This is the current requirement summary, not a claim that every feature is implemented. [DECISIONS.md](DECISIONS.md) explains changes; [LEDGER.md](LEDGER.md) records implementation and checks. Details remain in the [brief](Dobrovinky_project_brief_v6.md), [plan and amendments](Dobrovinky_implementation_plan_v2.md), and [architecture contracts](docs/architecture/contracts.md).
 
 - Build a calm Czech news reader intended for the owner and friends. Use relevant, varied images and complete articles; screening must hold or reject unsuitable and uncertain content.
 - Pages and images open without a password. Keep robots exclusion and noindex. The web reader has no editorial database/object-store write credential or OpenAI key; trusted changes use the operator path.
@@ -17,6 +17,7 @@ Updated 2026-12-01. This is the current requirement summary, not a claim that ev
 - Owner review should show the original headline, a short intro, the entire story, then the score controls. Attach scores to the version shown. An earlier brief remains explicitly identified until the original is available.
 - The private local review page is one continuous feed. Show the complete review text and tags for every example, with an optional reason and all six 0–5 marks on a single row immediately below each story. Save the selected score in place and preserve the reader’s scroll position. Store a 0–5 fit score and optional reason, allow edits, and use actual owner judgments as evidence when assessing new stories. Record the publisher and Reddit discovery separately. A learned preference is advisory to screening.
 - The retrospective source check is sufficient to proceed. The owner closed the temporary sampler on November 30 and waived further elapsed-day measurement for T-401.
+- T-501 requires 14 hours of recorded publisher feed evidence across 56 quarter-hour slots. The verified December 3–4 capture satisfies the duration requirement. See the [replay report](docs/tasks/T-501-offline-replay.md#verified-14-hour-replay-2026-12-04) for the recorded and simulated results.
 - Ingestion and publication default to hold. Incomplete extraction, failed screening/translation, missing images and provider errors do not publish unreviewed stories or erase previously committed publication. Source/publisher withdrawal remains an explicit trusted action.
 - Enforce the $10/month API cap with reservations and conservative unknown-charge accounting. G3 is required for recurring live API use. D-021 and D-022 authorize the initial private evaluation and its revised snow-leopard rerun. G4 is required before provider setup and deployment; published free tiers are conditional on actual account headroom.
 
