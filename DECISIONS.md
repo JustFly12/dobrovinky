@@ -38,4 +38,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-032 | 2026-12-05 | The coordinating hub may allow an individually scoped, private one-time model run when its total worst-case new charges are below $0.50. Enforce the applicable UTC daily and $10 monthly caps and reconcile reservations before dispatch. G3 still governs broader evaluation and recurring paid processing. Existing story approvals, publication holds and G4 still apply. | [Handoff](HANDOFF.md#models-and-ticket-ownership) |
 
+| D-033 | 2026-12-05 | The owner marked the exact 355-word Pontevedra revision Ready for private factual verification with the previously approved lead. Run one factual request with up to $0.10 new worst-case charges under D-032, the standard UTC daily cap and the $10 monthly cap. Keep the prior D-031 hold as history. | [Pilot handoff](HANDOFF.md#owner-story-review) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

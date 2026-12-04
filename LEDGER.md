@@ -302,3 +302,5 @@ Each task's scope/acceptance text was inspected for self-conflict: no additional
 - D-030/D-031 Pontevedra trial (`5d70646`). The saved full-text review and credited illustration passed. The Czech revision presented to the model was held. Both trials settled $0.016745 total, with zero remaining reservations, unknown charges or public releases. The subsequently edited 355-word private revision awaits review and factual verification. [Continuation record](ops/ingestion/README.md#private-pontevedra-continuation)
 
 - D-032 allows the hub to approve scoped private one-time runs with a worst-case bound below $0.50 within the existing daily and monthly limits. Broader evaluation, recurring processing and hosting retain separate gates. [Decision index](DECISIONS.md)
+
+- D-033 / T-501. The owner marked the exact 355-word Pontevedra revision Ready for one private factual check. The private verdict binds the draft, review page, original and approved lead by digest. The new one-run bound is $0.10 under D-032 and the standard daily and monthly limits.
