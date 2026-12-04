@@ -73,6 +73,67 @@ are included in reserved amounts. Remaining funds reflect the local cap minus
 confirmed and reserved amounts. A frozen ledger pauses further usage even when
 that arithmetic leaves a positive balance. Job and poll timestamps are UTC.
 
+## Operator activity log
+
+Read the log from a trusted operator session:
+
+```sh
+npm run --silent worker -- ingestion-activity --file .local/pilot-20261204/queue.sqlite --limit 200
+npm run --silent worker -- ingestion-activity --hosted --since 2026-12-04T00:00:00Z
+```
+
+The hosted form uses the existing documented worker database environment.
+Both forms read one database transaction. The JSON report includes the
+latest recorded events in time order and a bounded snapshot of decisions and
+current state whose transition time was not stored. `--since` takes a date
+and time with a time zone. `--limit` bounds recorded and snapshot rows
+independently, and each set reports when results were truncated. Sources that
+only store their latest poll state cannot supply past poll history.
+
+The report includes job and poll activity, item observations and publisher
+dates, fetches and extraction, editorial decisions, media operations, releases
+and withdrawals. Model purpose, token counts, confirmed cost and reservation
+state come from the usage ledger. Count only settled confirmed amounts as
+spend. Multiply micro-USD by 0.000001 for dollars. Unknown charges have no
+confirmed amount and retain their reservation. Media entries report operations
+and byte counts. Their zero OpenAI cost does not estimate provider charges.
+Keep this report private. Article bodies, model prompts and outputs and
+credentials stay out of it.
+
+## Opening pilot
+
+Prepare approved opening stock before inviting readers. Saved discovery inputs
+can go back approximately two weeks and use the same checks as newly arriving
+stories. Keep the publisher's publication date on the article. Dobrovinky
+orders the feed by its own releases so new approvals can appear as the timer
+continues processing both ordinary feeds and uploaded links. Allow time under
+the Prague release window and 15-minute pacing to fill the opening feed before
+sharing it.
+
+On December 4, local staging selected 76 distinct candidates from 21 verified
+feed bodies across all five direct publishers. The publisher dates actually
+present span November 23 through December 4. The candidates passed normal feed
+prefiltering. The stage evidence remains under `.local/pilot-20261204/` in
+`queue.sqlite`, `summary.json` and `candidate-evidence.json`. The digest-named
+URL file is ready for the [existing upload inbox](#uploaded-publisher-link-inbox)
+once enabled. That file carries URLs only. The local queue preserves the
+recorded dates and production extraction obtains the publisher date directly.
+The ordinary importer admitted all 76 links in a disposable database, then
+counted all 76 as duplicates on replay. SQLite readback matched the inventory
+and verified zero model calls and zero releases. The actual opening stock will
+consist of the candidates that pass complete extraction, editorial, image,
+Czech edition and release checks.
+
+The earlier Sciencemag trial exposed an unnecessary-shortening hold. Both
+draft requests now constrain sources of up to 600 body words to full scope.
+Sources above 600 words can still use shortened scope. Validation continues
+to hold structurally invalid drafts and verify the factual coverage before
+release. This change has offline evidence and awaits another approved live
+check. Existing budget gates also affect how quickly opening stock can be
+prepared. For example, the earlier model price card needed a $0.318432
+reservation for one image review under the $0.32 daily cap. Use current
+accounting and confirmed coverage before setting an opening date.
+
 ## Offline SQLite restore rehearsal
 
 Run from the repository root with Node 22.23.3 and the installed development

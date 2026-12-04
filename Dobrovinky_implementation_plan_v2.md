@@ -830,3 +830,7 @@ Add a one-off T-302 test to find out whether the Dobrovinky worker can load the 
 Result on December 3 at 21:20 UTC. The offline fixture passed and Reddit returned HTTP 403 to the single headless Chrome navigation from Hetzner. The test stopped at the denial. [Verification and limits](docs/tasks/T-302-reddit-acquisition.md#one-off-hetzner-browser-test-2026-12-03)
 
 At the owner’s request, a separate graphical Chrome navigation ran on December 4 at 13:44 UTC. Chrome rendered a block page with HTTP 403 and zero posts. This leaves the cause of the denial and unattended Reddit access unverified. [Graphical Chrome result](docs/tasks/T-302-reddit-acquisition.md#graphical-chrome-on-hetzner-2026-12-04)
+
+### Pilot opening stock and operator activity · 2026-12-04
+
+D-028 adds the opening stock to T-501 and T-505. Prepare real candidates from roughly the previous two weeks and run the ordinary checks before opening the pilot. Preserve the publisher's original timestamp and start scheduled intake for new arrivals once approved. T-502 supplies one private timeline of stored operational receipts, decisions and model spend. Confirm that the pilot can display a dated older article and continue adding approved stories. [Pilot and activity runbook](ops/ingestion/README.md#opening-pilot)

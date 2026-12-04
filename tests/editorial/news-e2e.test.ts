@@ -20,6 +20,7 @@ import { copyForMobileTest, nextProcess, processExit, startMobileTestServer } fr
 it.each([false, true])("runs Reddit to public reader with translation budget pause: %s", { timeout: 180_000 }, async pauseTranslation => {
   const dir = mkdtempSync(join(tmpdir(), "dobrovinky-news-e2e-"));
   const initial = Date.parse("2026-11-29T09:00:00Z");
+  const publisherDate = "2026-11-17T15:00:00.000Z";
   let now = initial;
   const clock = { now: () => now, sleep: async (ms: number) => { now += ms; } };
   const target = { kind: "local" as const, filename: join(dir, "news.sqlite") };
@@ -55,7 +56,7 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     const body = pauseTranslation
       ? `<main><h1>Library builds a community telescope</h1><div class="news-article--dek">Library volunteers record how they assembled a new observing tool.</div><div class="paragraph--type--content-block-text"><p>${paragraphs[0]}</p><figure><img src="${imageUrl}"><figcaption>Photo: Fixture Photographer</figcaption></figure><p>${paragraphs[1]}</p></div></main>`
       : `<article><h1>Library builds a community telescope</h1><div itemprop="articleBody"><p>${paragraphs[0]}</p><figure><img src="${imageUrl}"><figcaption>Photo: Fixture Photographer</figcaption></figure><p>${paragraphs[1]}</p></div></article>`;
-    const html = `<html lang="en"><head><link rel="canonical" href="${url}"><meta property="article:published_time" content="2026-11-28T15:00:00Z"><meta name="author" content="Fixture Author"></head><body>${body}</body></html>`;
+    const html = `<html lang="en"><head><link rel="canonical" href="${url}"><meta property="article:published_time" content="${publisherDate}"><meta name="author" content="Fixture Author"></head><body>${body}</body></html>`;
     const png = await sharp({ create: { width: 1000, height: 700, channels: 3, background: "#2a8245" } }).png().toBuffer();
     const requests: string[] = [];
     const dispatch: Dispatch = async ({ url: request }) => {
@@ -90,6 +91,7 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
           : { snapshot: input.snapshot, stress: 0, core_subject_traumatic: false, flags: schema === "editorial_summary_v2" ? ["needs_context"] : [], topic_tags: ["astronomy"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null, decision: schema === "editorial_summary_v2" ? "uncertain" : "publish", confidence: 1, reason: "Community science" };
         else if (schema === "editorial_image") output = { binding: input.binding, safe: true, relevant: true, credited: true, depicts: "actual-subject", alt: "Komunitní dalekohled", crops: Object.fromEntries(input.cropOrder.map((role: string) => [role, true])) };
         else if (schema === "article_edition_v2") {
+          expect(payload.text.format.schema.properties.scope.enum).toEqual(["full", "shortened"]);
           const text: Record<string, string> = { headline: "Knihovna sestavila komunitní dalekohled", perex: "Dobrovolníci knihovny zaznamenali, jak sestavili nový pozorovací přístroj.", p0: translated[0], p1: translated[1], c0: "Foto: Fixture Photographer" };
           output = { snapshot: input.snapshot, headline: text.headline, perex: text.perex, paragraphs: condensed, captions: [text.c0], scope: "shortened" };
         } else if (schema === "article_editioncheck_v2") output = { snapshot: input.snapshot, decision: "pass", issues: [] };
@@ -127,6 +129,8 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     expect(cards.cards).toHaveLength(1);
     const article = await reader.getArticle(cards.cards[0].slug);
     expect(article).toMatchObject({ original: { paragraphs }, czech: { paragraphs: condensed }, editionScope: "shortened", image: { normalizedUrl: imageUrl, credit: "Fixture Photographer" } });
+    expect(article?.publisher.publishedAt).toBe(Date.parse(publisherDate));
+    expect(article?.releasedAt).toBeGreaterThanOrEqual(initial);
     expect(fullLanguages).toEqual(["en"]);
     expect(JSON.stringify(article)).toContain(url);
     expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
@@ -157,7 +161,7 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
           const detail = await fetch(server.url + "/clanek/" + cards.cards[0].slug);
           expect(detail.status).toBe(200);
           const detailHtml = await detail.text();
-          for (const text of [...paragraphs, ...condensed, "Zkrácená česká verze článku.", url]) expect(detailHtml).toContain(text);
+          for (const text of [...paragraphs, ...condensed, "Zkrácená česká verze článku.", url, publisherDate]) expect(detailHtml).toContain(text);
         } finally { await server.stop(); }
       } finally { await workspace.cleanup(); }
     }

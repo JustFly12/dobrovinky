@@ -22,3 +22,9 @@ D-020 (2026-11-30) admits new publishers through identified Reddit submissions. 
 D-025 adds a private file inbox for operator-uploaded JSON arrays of publisher URLs. Keep the inbox in the existing worker-only journal mount, with the source disabled until explicitly enabled. Process complete digest-named files as part of the ingestion tick after RSS polling. Record the upload batch as discovery provenance. Deduplicate exact canonical URLs against the shared pool. The reader needs no file access and exposes no upload endpoint.
 
 A URL-only import records a local context hold and proceeds through the publisher gateway to full extraction. It receives the same full-text editorial, image, Czech edition and release checks as other stories.
+
+## Opening stock and operator activity
+
+D-028 uses the ordinary article pool for older opening stock and subsequent arrivals. Publisher dates describe the source. Dobrovinky release sequence governs feed order and pagination. Opening stock is prepared before reader access under the existing checks and release pacing.
+
+The private operator report reads the worker's durable receipts and accounting rather than keeping a second spend ledger. Completed events use their recorded timestamps. Current records without a stored transition time appear as snapshots. The reader receives no operational report or private processing data. [Pilot and activity runbook](../../ops/ingestion/README.md#opening-pilot)

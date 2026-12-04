@@ -102,6 +102,7 @@ it.each([
             decision: purpose === "summary" ? summary : full, confidence: 0.9, reason: "Fixture assessment." };
         }
         if (purpose === "edition" || purpose === "editionrevise") {
+          expect(payload.text.format.schema.properties.scope.enum).toEqual(["full"]);
           output = { snapshot, headline: translated.headline, perex: translated.perex,
             paragraphs: [translated.p0, translated.p1], captions: ["Foto: Sam Lake"],
             scope: scenario === "unnecessary shortening" ? "shortened" : "full" };
