@@ -50,6 +50,141 @@ DOBROVINKY_NEWS_HTTP_TEST=1 npm test -- tests/editorial/news-e2e.test.ts tests/e
 
 The Compose check parses the deployment template with blank writer fields. The CLI test intercepts the hosted HTTP transport and the cycle tests use recorded and synthetic fixture responses. Local `ingestion-tick --file FILE`, `ingestion-tick` with `DOBROVINKY_LOCAL_DB`, and `ingestion-seed --file FILE` remain available. Hosted mode rejects `--file` and the seed command.
 
+## Offline SQLite restore rehearsal
+
+Run from the repository root with Node 22.23.3 and the installed development
+dependencies. This uses the writer-backed synthetic publication fixture, SQLite's
+online backup API, and a separate on-disk recovery journal. All files are created
+under one disposable directory and removed on exit.
+
+```sh
+node --import tsx --input-type=module <<'JS'
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { cp, mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { backup, DatabaseSync } from 'node:sqlite';
+
+const require = createRequire(import.meta.url);
+const { publishedFixture } = require('./scripts/test/published-fixture.ts');
+const { fixtureTime, offlineMediaOrigin } = require('./scripts/test/mobile-fixture.ts');
+const { createMigrator } = require('./lib/db/migrator.ts');
+const { createReader } = require('./lib/db/reader.ts');
+const { createWriter } = require('./lib/db/writer.ts');
+const { appendAttemptJournal, readAttemptJournal } = require('./lib/db/attempt-journal.ts');
+
+const dir = await mkdtemp(join(tmpdir(), 'dobrovinky-restore-'));
+const path = name => join(dir, name);
+const target = name => ({ kind: 'local', filename: path(name) });
+const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+let now = fixtureTime;
+const clock = () => now;
+const readers = { clock, cursorKey: Buffer.alloc(32, 7) };
+const closes = [];
+try {
+  const migrator = createMigrator(target('source.sqlite'), clock);
+  try { await migrator.migrate(); } finally { migrator.close(); }
+  const fixture = await publishedFixture(path('source.sqlite'), path('source-media'), clock);
+  let snapshotState, cursor, originalDetail, manifest;
+  try {
+    const kept = await fixture.schedule('restore-kept', 'news-one');
+    await fixture.writer.publishReady(fixture.fence, {
+      articleId: kept.slug, expectedRevision: 1, policyVersion: 'fixture',
+    });
+    now += 15 * 60_000;
+    const removed = await fixture.schedule('restore-removed', 'news-two');
+    await fixture.writer.publishReady(fixture.fence, {
+      articleId: removed.slug, expectedRevision: 1, policyVersion: 'fixture',
+    });
+    manifest = [...kept.manifest, ...removed.manifest];
+    const reader = createReader(target('source.sqlite'), readers);
+    try {
+      snapshotState = await reader.getState();
+      cursor = (await reader.readFeed({ limit: 1 })).nextCursor;
+      assert.ok(cursor);
+      originalDetail = await reader.getArticle(kept.slug);
+      assert.equal(originalDetail.czech.language, 'cs');
+      assert.equal(originalDetail.original.language, 'en');
+      assert.ok(await reader.getArticle(removed.slug));
+    } finally { reader.close(); }
+
+    const source = new DatabaseSync(path('source.sqlite'), { readOnly: true });
+    try { await backup(source, path('snapshot.sqlite')); } finally { source.close(); }
+    await cp(path('source-media'), path('snapshot-media'), { recursive: true });
+
+    const intent = { requestId: 'offline-withdrawal', actor: 'rehearsal',
+      targetKind: 'article', targetId: removed.slug, reason: 'post-snapshot fixture' };
+    appendAttemptJournal(path('attempts.jsonl'), { kind: 'withdrawal', at: now, intent });
+    const receipt = await fixture.writer.withdraw(fixture.fence, intent);
+    assert.deepEqual(await fixture.writer.withdraw(fixture.fence, intent), receipt);
+    const attempt = { requestId: 'offline-unknown', logicalWorkId: 'fixture', purpose: 'summary',
+      model: 'offline', priceVersion: 'fixture', maxInputTokens: 10, maxOutputTokens: 10,
+      otherBillableUnits: 0, boundMicroUsd: 99, possibleChargedDays: ['2026-11-29'] };
+    await fixture.writer.reserveUsage(fixture.fence, attempt);
+    appendAttemptJournal(path('attempts.jsonl'), { kind: 'usage', at: now, attempt });
+  } finally { fixture.close(); }
+
+  const snapshotDigest = hash(await readFile(path('snapshot.sqlite')));
+  await cp(path('snapshot.sqlite'), path('restored.sqlite'));
+  await cp(path('snapshot-media'), path('restored-media'), { recursive: true });
+  assert.equal(hash(await readFile(path('restored.sqlite'))), snapshotDigest);
+  const objectNames = [...new Set(manifest.map(r => r.digest + '.webp'))].sort();
+  assert.deepEqual((await readdir(path('restored-media'))).sort(), objectNames);
+  assert.equal(manifest.length, 10);
+  for (const { digest, bytes } of manifest) {
+    const restored = await readFile(join(path('restored-media'), digest + '.webp'));
+    assert.equal(restored.length, bytes);
+    assert.equal(hash(restored), digest);
+  }
+
+  const writer = createWriter(target('restored.sqlite'), { clock, mediaDeliveryOrigin: offlineMediaOrigin });
+  closes.push(() => writer.close());
+  const reader = createReader(target('restored.sqlite'), readers);
+  closes.push(() => reader.close());
+  assert.deepEqual(await reader.getState(), snapshotState);
+  assert.ok(await reader.getArticle('restore-removed'));
+  const fence = await writer.claim({ job: 'restore-drill', owner: 'rehearsal', dueAt: now, ttlMs: 60_000 });
+  assert.ok(fence);
+  const [withdrawal, usage] = readAttemptJournal(path('attempts.jsonl'));
+  const restored = await writer.beginRestoredIncarnation(fence, {
+    withdrawals: [withdrawal.intent], unknownUsage: [{ at: usage.at, attempt: usage.attempt }],
+  });
+  assert.notEqual(restored.incarnation, snapshotState.incarnation);
+  assert.deepEqual(await reader.getArticle('restore-kept'), originalDetail);
+  assert.equal(await reader.getArticle('restore-removed'), null);
+  assert.deepEqual((await reader.readFeed({})).timeline.map(card => card.slug), ['restore-kept']);
+  await assert.rejects(reader.readFeed({ cursor }), { status: 409 });
+  const cost = await writer.getCostBalance('2026-11');
+  assert.equal(cost.unknown, 99);
+  assert.equal(cost.frozen, true);
+  assert.equal((await writer.getQuotaBalance('offline')).frozen, true);
+  const integrity = new DatabaseSync(path('restored.sqlite'), { readOnly: true });
+  try {
+    assert.equal(integrity.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
+    assert.deepEqual(integrity.prepare('PRAGMA foreign_key_check').all(), []);
+    assert.equal(integrity.prepare('SELECT max(version) AS version FROM schema_migration').get().version, 11);
+  } finally { integrity.close(); }
+  assert.equal(hash(await readFile(path('snapshot.sqlite'))), snapshotDigest);
+  console.log(`Schema 11; integrity ok; 0 foreign-key violations; ${objectNames.length} verified objects across 10 renditions.`);
+  console.log('2 snapshot stories → 1 restored Czech/English story; old cursor 409; 99 µUSD unknown; model and media admission frozen.');
+} finally {
+  for (const close of closes.reverse()) close();
+  await rm(dir, { recursive: true, force: true });
+}
+JS
+```
+
+On 2026-12-04 the command verified the isolated SQLite snapshot, copied media
+and post-snapshot journal replay. The ingestion cycle test also verified that a
+failed feed records one failure in the same tick while successful feeds advance
+their watermarks. The private operator status report and withdrawal CLI remain
+to be implemented. Direct calls to the reader error endpoint returned HTTP 400,
+409 and 503 with `noindex` and `no-store` headers.
+Nightly fenced export, encrypted backup generations and hosted recovery still
+need operational validation. [Operations contract](../../docs/architecture/contracts.md#operations-backup-and-verification)
+
 ## G4 provisioning and activation
 
 These are deployment steps for the future G4 window. The templates are checked in for review.
