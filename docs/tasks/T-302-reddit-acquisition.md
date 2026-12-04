@@ -37,3 +37,15 @@ The probe reused the cached Playwright `v1.63.0-noble` image (`sha256:eff16c30e6
 At 13:44:05 UTC, Chrome for Testing `153.0.8010.12` opened the same listing once in a graphical Xvfb session on Hetzner, using a fresh browser profile. The main document returned **HTTP 403**. Chrome rendered “You’ve been blocked” and zero post cards. The user agent had no headless marker and the page reported `navigator.webdriver === false`. Both browser modes received 403 from the same host. The response did not identify the rule responsible for the denial.
 
 The test ran as the image’s non-root user with the Chrome sandbox enabled. The temporary Playwright filter allowed `chroot` in the test container. An SSH tunnel carried browser control. Chrome’s Reddit request went directly from Hetzner. The test stopped at the denial. The browser, container, SSH tunnel and temporary filter were removed. The KinoPub container was still running after cleanup.
+
+## Extract publisher links from a saved page
+
+Run the local parser against a saved r/UpliftingNews listing to write a JSON array in feed order:
+
+```sh
+node --import tsx scripts/editorial/reddit-links.ts "/path/to/saved-page.html" > publisher-links.json
+```
+
+The parser reads the destination on each feed card and applies the established publisher URL rules. It keeps link-bearing posts in order and preserves their URLs, including repeats across posts. The December 4 snapshot had 27 cards and produced 26 publisher links. The remaining card was a Reddit gallery. The parser reads a local file and writes to standard output.
+
+The proposed intake source takes an owner-uploaded JSON array in a private Hetzner inbox. A trusted import records canonical publisher URLs and deduplicates them against earlier batches and feed items. A URL-only entry needs its headline and lead from the publisher. Fetch the article through the existing guarded publisher path and retain the standard editorial, image and Czech edition reviews before release. The array carries only publisher URLs, so import provenance should identify the upload batch. The proposal does not assert a Reddit post time or permalink for any row.
