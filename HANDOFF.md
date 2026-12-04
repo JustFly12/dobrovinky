@@ -66,7 +66,7 @@ All three ports had loopback listeners at handoff. Recheck before restarting any
 | [Mobile demo](http://127.0.0.1:3000/) | Earlier 43-story fixture reader, isolated from the real intake. Its fixture database is `.local/preview-t306/visual.sqlite`. |
 | `.local/direct-news-launch/` | Real `news.sqlite`, schema-10 backup, selected publisher capture, immutable v1/v2 reviews, draft/recovery artifacts, ledger and journal. `private-czech-reading-copy.json` is the separately edited copy. Use saved artifacts or a disposable DB copy for offline investigations. The worker-only configuration stays private. |
 
-Jokes are secondary to news quality. T-304 counted 65 deterministic fit passes and zero quality approvals at its last acceptance. Czech jokes use existing wording. D-015 also adds sourced Chuck Norris jokes, preserving originals and faithful Czech translations. Two such examples and one Czech draft were recorded. An offline quality pass checked 18 fit-passing Czech jokes and provisionally kept two for further review. Both saved Chuck Norris examples remained held in the pass. [Joke source evidence](docs/research/chuck-norris.md) · [Quality sample](docs/tasks/T-405-offline-readiness.md)
+Jokes are secondary to news quality. T-304 counted 65 deterministic fit passes and zero quality approvals at its last acceptance. Czech jokes use existing wording. D-015 also adds sourced Chuck Norris jokes, preserving originals and faithful Czech translations. Two such examples and one Czech draft were recorded. Offline quality passes checked all 65 fit-passing Czech jokes and provisionally kept 18 for further review. Both saved Chuck Norris examples remained held in the pass. [Joke source evidence](docs/research/chuck-norris.md) · [Quality sample](docs/tasks/T-405-offline-readiness.md)
 
 ## Offline checkpoints and remaining queue
 
@@ -75,6 +75,8 @@ T-401’s first offline checkpoint is accepted (`3689378`, citation correction `
 T-501 replayed 56/56 slots of the 14-hour publisher capture (`44e93e3`). It verified 280 feed responses, 22 archived bodies and five matched originals. Three offline editorial rejects and two image holds yielded zero releases. The separate 96-slot simulation verified two reviewed releases through six faults and five mobile widths, and the full enabled suite passed 359 tests. D-024 (`bddf529`) accepts the capture duration and waives the additional 10 hours. [Replay evidence](docs/tasks/T-501-offline-replay.md#verified-14-hour-replay-2026-12-04)
 
 T-502's trusted local SQLite withdrawal command and interrupted-journal restore passed independent review at `fc3addf` after two corrections. The hub reran all 385 enabled tests, lint, typecheck and security tests. The runbook covers restoring a late withdrawal when its article is absent from the backup. Use the canonical lowercase UUID. Hosted recovery and scheduled encrypted export await further work. [Withdrawal and recovery](ops/ingestion/README.md#local-article-withdrawal)
+
+T-503 local security review found no high-severity issue in the inspected runtime and tests. The follow-up npm audit resolved two development dependencies through lockfile-only updates and returned zero advisories on a clean install. Actual hosted controls, artifact advisories and encrypted backup still need confirmation. T-504 has an offline G4 readiness packet for a preview. [Local review](docs/tasks/T-503-local-review.md) · [G4 packet](docs/tasks/T-504-g4-readiness.md)
 
 | Ticket | Worker and deliverable | Done when |
 |---|---|---|
