@@ -110,8 +110,12 @@ On December 4 the full replay command passed all 359 tests. Typecheck, lint and 
 
 ## Private real-story trial (2026-12-04)
 
-D-026 authorizes one private trial using the live model, with the result visible only to the local reader. The limit is $0.64 across at most two UTC billing days under the existing $0.32/day and $10/month caps.
+D-026 authorized one private trial using the live model and the disposable local reader, capped at $0.64 over at most two UTC billing days. D-027 raised the daily cap for this trial to $3 on December 4 UTC only. The standard $0.32 daily limit applies on other days. The $10 monthly cap and $0.64 trial limit applied throughout.
 
 The offline preflight admitted one saved Sciencemag.cz article through the ordinary upload and extraction path. Its two publisher paragraphs and credited 960 × 677 image matched the saved artifacts. This article uses the earlier publisher capture and image study. The preflight made zero publisher or model calls.
 
-The previous project key returned HTTP 401 to a model metadata request. The trial awaits a replacement key for the same dedicated project. The previously saved price card had expired. The private test uses the rechecked GPT-5.4 mini snapshot and standard rates. One vision attempt can reserve up to $0.318432 against the daily cap until settled, so the trial may need the second approved UTC day. A failed editorial or fidelity check remains a hold. [Verified model rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+The previous project key returned HTTP 401 to a model metadata request. Its replacement was supplied privately. The trial used the rechecked GPT-5.4 mini snapshot and standard rates. The full-text review initially spent $0.002763, which left too little room for the $0.318432 image reservation. The dated cap change applied to the trial's December 4 accounting row. The same saved item resumed from its settled full-text pass. [Verified model rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
+
+The full-text and image reviews passed. The image review settled at $0.003051. The Czech draft and its built-in revision both chose shortened scope for a 432-word source. The offline replay of those exact bound responses reproduced the hold and isolated the scope validation failure in both drafts. Sources of up to 600 words require full coverage. The deterministic check ran before the model fidelity check. The worker recorded `editorial-preparation-failed`, and the disposable database contained zero Czech editions and zero reader releases.
+
+All four live responses settled on December 4 UTC at $0.015600 total. Outstanding reservations and unknown charges were zero. SQLite integrity and foreign-key checks passed. Include this confirmed cost from the isolated ledger when reconciling the month before any later approved live work. The one-time overnight verification was canceled after completion.
