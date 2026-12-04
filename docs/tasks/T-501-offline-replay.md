@@ -107,3 +107,11 @@ DOBROVINKY_T501_WINDOW_DIR=.local/t501-captures/20261203T220252Z \
 Keep the adjudicated `20261203T220252Z-stand-ins.json` beside the capture directory in ignored local storage. Its feed and HTML digests bind it to the matched cohort. Its second pair of digests binds the worker's summary input and extracted text. The captured archive is unchanged. Portable archive and deny-by-default tests run without private files.
 
 On December 4 the full replay command passed all 359 tests. Typecheck, lint and all four repository security tests passed.
+
+## Private real-story trial (2026-12-04)
+
+D-026 authorizes one private trial using the live model, with the result visible only to the local reader. The limit is $0.64 across at most two UTC billing days under the existing $0.32/day and $10/month caps.
+
+The offline preflight admitted one saved Sciencemag.cz article through the ordinary upload and extraction path. Its two publisher paragraphs and credited 960 × 677 image matched the saved artifacts. This article uses the earlier publisher capture and image study. The preflight made zero publisher or model calls.
+
+The previous project key returned HTTP 401 to a model metadata request. The trial awaits a replacement key for the same dedicated project. The previously saved price card had expired. The private test uses the rechecked GPT-5.4 mini snapshot and standard rates. One vision attempt can reserve up to $0.318432 against the daily cap until settled, so the trial may need the second approved UTC day. A failed editorial or fidelity check remains a hold. [Verified model rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini)
