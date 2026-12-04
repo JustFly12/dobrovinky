@@ -8,7 +8,7 @@ Use a standalone Next.js build and two separate service identities or containers
 
 The existing Nginx IP virtual host currently redirects HTTP to HTTPS and serves the Wrapped pages from its HTTPS location. Plan a narrow `/dobrovinky/` proxy using that listener and certificate. Verify direct and hard-refresh navigation, prefixed static files and images, the private refresh route if used, anonymous mobile access, robots/noindex, TLS, and the original Wrapped routes. Give the preview its own path, directory and service. Rollback removes that path and stops its service. Existing site and bot service files are outside the change.
 
-Capture the exact diff, new service limits, synthetic fixture and operator recovery evidence before host activation. D-036 chooses the architecture. Ask for the scoped Hetzner preview before writing to the server or reloading Nginx. Separate follow-ups cover real news, the scheduler, off-host backups, reboot maintenance and production release.
+Capture the exact diff, new service limits, synthetic fixture and operator recovery evidence before host activation. D-036 chooses the architecture. D-037 approves that synthetic preview once local tests pass. Keep the change to its loopback reader and one HTTPS route. Separate follow-ups cover real news, the scheduler, off-host backups, reboot maintenance and production release.
 
 ## Offline path and package compatibility audit · 2026-12-05
 

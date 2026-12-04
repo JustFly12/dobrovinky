@@ -46,4 +46,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-036 | 2026-12-05 | The owner chose a single existing Hetzner host for the reader, SQLite, media and ingestion worker. Prepare an isolated preview using the verified Nginx HTTPS pattern from Иичко Wrapped. D-035 covered Vercel test setup only. Hetzner setup, production, service scheduling and purchases retain their applicable approvals. | [Single-host ADR](docs/adr/0004-single-hetzner-host.md) |
 
+| D-037 | 2026-12-05 | The owner approved a disposable Hetzner preview on the existing HTTPS address under /dobrovinky/ after the local build passes. Use one loopback-only reader, one Nginx route, synthetic stories and reversible rollback. Keep the existing Wrapped pages, bot and production scheduler outside this change. | [Hetzner preflight](docs/tasks/T-504-hetzner-readiness.md) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

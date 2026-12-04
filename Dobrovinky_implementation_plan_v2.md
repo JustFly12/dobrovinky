@@ -850,3 +850,5 @@ D-035 approves a hosted preview on the generated Vercel URL with disposable test
 ### Single-host target · 2026-12-05
 
 D-036 replaces the Vercel, Turso and R2 target for T-504 and T-505 with the existing Hetzner host. Prepare an isolated Next.js reader and worker, SQLite and local media, a narrow Nginx HTTPS route and independently retained backups. D-035 applied to the earlier Vercel preview and leaves Hetzner setup pending. [ADR](docs/adr/0004-single-hetzner-host.md) · [Preflight](docs/tasks/T-504-hetzner-readiness.md)
+
+D-037 authorizes the disposable Hetzner preview after local verification. Add only its loopback reader and scoped HTTPS route, with synthetic content and rollback. Existing services and production processing retain their separate approvals.
