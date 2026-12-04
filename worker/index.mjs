@@ -5,6 +5,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       npm run worker -- ingestion-tick --hosted");
   console.log("       npm run worker -- news-tick --hosted|--file FILE");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
+  console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID");
 } else {
   try {
     if (process.argv[2] === "ingestion-status") {
@@ -28,6 +29,15 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
     } else if (process.argv[2] === "release-tick") {
       const { runPublicationCli } = await import("./publication/cli.ts");
       console.log(JSON.stringify(await runPublicationCli(process.argv.slice(2))));
+    } else if (process.argv[2] === "withdraw") {
+      const { WithdrawalCliError, runWithdrawalCli } = await import("./operations/withdraw.ts");
+      try {
+        console.log(JSON.stringify(await runWithdrawalCli(process.argv.slice(3))));
+      } catch (error) {
+        if (!(error instanceof WithdrawalCliError)) throw error;
+        console.error(error.message);
+        process.exitCode = 1;
+      }
     } else {
       const { runIngestionCli } = await import("./ingestion/cli.ts");
       await runIngestionCli(process.argv.slice(2));

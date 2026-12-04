@@ -309,11 +309,42 @@ JS
 On 2026-12-04 the command verified the isolated SQLite snapshot, copied media
 and post-snapshot journal replay. The ingestion cycle test also verified that a
 failed feed records one failure in the same tick while successful feeds advance
-their watermarks. The withdrawal CLI remains to be implemented. Direct calls
-to the reader error endpoint returned HTTP 400,
+their watermarks. Direct calls to the reader error endpoint returned HTTP 400,
 409 and 503 with `noindex` and `no-store` headers.
 Nightly fenced export, encrypted backup generations and hosted recovery still
 need operational validation. [Operations contract](../../docs/architecture/contracts.md#operations-backup-and-verification)
+
+## Local article withdrawal
+
+Run this command from the trusted operator's OS session. Supply the path to the
+existing migrated SQLite database, the article's durable ID, a short reason and
+a UUID generated and saved for this specific request.
+
+```sh
+npm run --silent worker -- withdraw --file "$database" --article "$article_id" \
+  --reason "$reason" --request-id "$request_id"
+```
+
+The database must be in a directory owned by the operator with owner-only
+permissions, such as mode 0700. Use the ignored `.local/` directory or a private
+location outside the checkout. The CLI uses the OS username as the actor. It
+resolves the database path and writes to the adjacent
+`<canonical-database-filename>.withdrawals.jsonl` file with owner-only
+permissions. The fenced writer removes the article from public text
+projections, invalidates the feed's visibility epoch and stores the committed
+receipt. The command prints that receipt as JSON. Existing direct media URLs
+may still work.
+
+If the command fails or its result is uncertain, retry with the same database,
+OS account, UUID, article ID and reason. An interrupted process can leave its
+lease active for up to one minute. A pending intent resumes from the journal.
+A committed request returns its original receipt and a changed payload for
+the same UUID is rejected. Keep the journal with the private backup records.
+For an isolated restore, read this journal alongside the model and object
+attempt journal. Include withdrawals committed after the snapshot and any
+pending intents, including intents recorded before the snapshot. Pass them to
+`beginRestoredIncarnation` before admitting readers, as in the
+[restore rehearsal](#offline-sqlite-restore-rehearsal).
 
 ## G4 provisioning and activation
 
