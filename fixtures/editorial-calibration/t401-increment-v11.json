@@ -1,0 +1,152 @@
+{
+  "schema": "t401-increment-v11",
+  "scope_note": "Additional independently captured public publisher stories under D-034; provisional research judgments, not owner ratings. Splits remain provisional pending semantic identity review.",
+  "canonicalization": "SHA-256 over saved HTTP response bytes",
+  "grouping": "SHA-256 of exact publisher URL; first 32 bits modulo 5 determine provisional split",
+  "rows": [
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/world/2020/oct/04/california-wildfire-rebuild-climate-crisis",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/6ea701aa522393ca68d5e84e1cbba4d8b11240ce9a401a9391ee0a8d58c220cf.html"
+      },
+      "body_sha256": "6ea701aa522393ca68d5e84e1cbba4d8b11240ce9a401a9391ee0a8d58c220cf",
+      "group_sha256": "a305ddae33078359057fa893efbeef10327ae77f82b0ce1716586cdb54e6178c",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Rebuilding a family home frames its destruction in the 2017 Tubbs wildfire and the protracted aftermath.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/world/2024/apr/30/ukrainian-woman-98-walks-six-miles-alone-to-escape-russian-held-territory",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/4d84292269858696210f0651b4ddda570804850a001ca4f3e49491cd025eed97.html"
+      },
+      "body_sha256": "4d84292269858696210f0651b4ddda570804850a001ca4f3e49491cd025eed97",
+      "group_sha256": "09f6db5a12c14737123dec95c64102ebd7d727770a0fa5bc18d72d369670d186",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A reunion follows an elderly woman’s separation from family while fleeing fighting in Ocheretyne.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.unicef.org/stories/south-sudan-bumpy-start-joyful-family-reunion",
+      "source_domain": "www.unicef.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/6d7085475ca5e916832771b6a3f4a949070dbf57591ea8c24660ad147f362eee.html"
+      },
+      "body_sha256": "6d7085475ca5e916832771b6a3f4a949070dbf57591ea8c24660ad147f362eee",
+      "group_sha256": "6c9cea1108b211fd507f6257ef1da126f26e0ff1b0cdc001649de3b491708ef1",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "Children reunite with parents after two years of separation caused by the South Sudan conflict.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.unicef.org/chad/stories/finding-her-long-lost-mother-and-brother-mariams-story",
+      "source_domain": "www.unicef.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/6aba21b716267f8ccab0193b853330ca245caa4502389f30641aefd197a1d156.html"
+      },
+      "body_sha256": "6aba21b716267f8ccab0193b853330ca245caa4502389f30641aefd197a1d156",
+      "group_sha256": "4b18ff63a2ebb7d0dd6acb07963c85bfa80f0d682226443260213059cfcda3b4",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A teenager reunites with her mother and brother after fleeing violence in Sudan that killed her father.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.uhs.nhs.uk/whats-new/blogs/dees-journey-from-lymphoma-diagnosis-to-a-new-lease-on-life",
+      "source_domain": "www.uhs.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/3c4bcbab55f8d2eb3aeffd1d81a7d61fc72b6f5dea248851937adaacf9a25659.html"
+      },
+      "body_sha256": "3c4bcbab55f8d2eb3aeffd1d81a7d61fc72b6f5dea248851937adaacf9a25659",
+      "group_sha256": "7785e35c880d07b163c030a64f8549ff3023225201105ae81ea6f0326bf0d10c",
+      "split": "development",
+      "label": "exclude",
+      "reason": "An active life and remission frame Dee’s extensive lymphoma treatment and serious hip damage.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.guysandstthomas.nhs.uk/news/cancer-survivor-dares-public-set-22-fundraising-challenges",
+      "source_domain": "www.guysandstthomas.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/701866a1958525f7913bc8899d29464c429cdcfe360478285bb7ecf87a75b3d7.html"
+      },
+      "body_sha256": "701866a1958525f7913bc8899d29464c429cdcfe360478285bb7ecf87a75b3d7",
+      "group_sha256": "6c2a5342884eaeb93272053d9c72aed7b45532d77f26d559c8fcd52d6ae46527",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A survivor’s fundraising challenge frames tonsil cancer and a long, difficult recovery from treatment.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.christie.nhs.uk/about-us/news-at-the-christie/latest-news-stories/after-running-a-marathon-i-suddenly-found-myself-unable-to-walk-but-the-christie-helped-me-get-my-life-back",
+      "source_domain": "www.christie.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/8c08d0ec7dac0bd7bd2e39e52a41832ca82958700940acd37d9fdad90ec7b621.html"
+      },
+      "body_sha256": "8c08d0ec7dac0bd7bd2e39e52a41832ca82958700940acd37d9fdad90ec7b621",
+      "group_sha256": "03b9c84a3d77ad87e5bcf6f147d34bb5bce18e5a74c17077a8206545ead1b0d3",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Regained independence and hiking frame advanced lymphoma and treatment that left David unable to walk.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.rescue.org/uk/article/how-one-afghan-family-was-reunited-us-after-two-years-apart",
+      "source_domain": "www.rescue.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/a9b6cfcf0ea93caae15a30b47516960233296e3f542f1347e85f8765829ce709.html"
+      },
+      "body_sha256": "a9b6cfcf0ea93caae15a30b47516960233296e3f542f1347e85f8765829ce709",
+      "group_sha256": "ab9d0b240705ab34994fa16094d62641f9cac99e9c878adc71229dc3625c7305",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A family reunites after the Kabul evacuation separated parents and daughters for two years.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/australia-news/ng-interactive/2026/oct/18/frustration-hope-mingle-post-flood-lismore",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v11/5803762c30fe6ef6b743c8f826e0f64e780aa148b65146220daa5f52fe47042c.html"
+      },
+      "body_sha256": "5803762c30fe6ef6b743c8f826e0f64e780aa148b65146220daa5f52fe47042c",
+      "group_sha256": "13a04007c3c013b1ff4bd7019b6b90471a1c4cea5393929012a860367ca5abdd",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A rebuilt home and renewed community frame severe 2022 Lismore flood damage and difficult recovery.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    }
+  ]
+}
