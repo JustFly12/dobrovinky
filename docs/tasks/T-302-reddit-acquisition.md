@@ -48,4 +48,12 @@ node --import tsx scripts/editorial/reddit-links.ts "/path/to/saved-page.html" >
 
 The parser reads the destination on each feed card and applies the established publisher URL rules. It keeps link-bearing posts in order and preserves their URLs, including repeats across posts. The December 4 snapshot had 27 cards and produced 26 publisher links. The remaining card was a Reddit gallery. The parser reads a local file and writes to standard output.
 
+Use the private outbox to create transfer-ready batches containing only new canonical publisher URLs:
+
+```sh
+node --import tsx scripts/editorial/reddit-links.ts --outbox .local/reddit-link-intake "/path/to/saved-page.html"
+```
+
+The outbox stores URL history and any batch awaiting a file write in `.reddit-links.sqlite`. It writes each complete JSON array under a name derived from the payload digest. Keep the database when moving batches out of the outbox so later snapshots skip those URLs. Running the command with only `--outbox .local/reddit-link-intake` finishes writing pending batches. On December 4 the saved page staged 26 links on its first run and zero on its second. A concurrent two-process check produced one complete batch.
+
 The proposed intake source takes an owner-uploaded JSON array in a private Hetzner inbox. A trusted import records canonical publisher URLs and deduplicates them against earlier batches and feed items. A URL-only entry needs its headline and lead from the publisher. Fetch the article through the existing guarded publisher path and retain the standard editorial, image and Czech edition reviews before release. The array carries only publisher URLs, so import provenance should identify the upload batch. The proposal does not assert a Reddit post time or permalink for any row.

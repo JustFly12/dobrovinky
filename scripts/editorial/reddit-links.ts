@@ -1,12 +1,19 @@
 import { readFile } from "node:fs/promises";
+import { parseArgs } from "node:util";
 import { savedRedditPublisherLinks } from "../../lib/ingestion/saved-reddit";
+import { stageRedditLinks } from "./reddit-link-outbox";
 
 async function main() {
-  const args = process.argv.slice(2);
-  if (args.length !== 1) throw new Error("Usage: node --import tsx scripts/editorial/reddit-links.ts <saved-page.html>");
+  const { values, positionals } = parseArgs({ options: { outbox: { type: "string" } }, allowPositionals: true });
+  if (positionals.length > 1 || values.outbox === "" || (!values.outbox && positionals.length !== 1)) {
+    throw new Error("Usage: node --import tsx scripts/editorial/reddit-links.ts <saved-page.html> [--outbox DIRECTORY]\n"
+      + "Run with --outbox DIRECTORY alone to finish writing pending batches.");
+  }
 
-  const html = await readFile(args[0], "utf8");
-  console.log(JSON.stringify(savedRedditPublisherLinks(html), null, 2));
+  const [page] = positionals;
+  const links = page ? savedRedditPublisherLinks(await readFile(page, "utf8")) : [];
+  const output = values.outbox ? stageRedditLinks(values.outbox, links) : links;
+  console.log(JSON.stringify(output, null, 2));
 }
 
 void main().catch(error => {
