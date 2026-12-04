@@ -1,6 +1,6 @@
 # T-501 offline replay and fault coverage
 
-Verified locally on 2026-12-01, Europe/Prague. T-501 remains partial. The six required faults and five mobile widths are covered. The saved source archive contains one five-publisher RSS poll. A separate 96-slot simulation exercises the worker through release and the resulting feed through the production reader. [Plan acceptance](../../Dobrovinky_implementation_plan_v2.md#phase-5--integration-operations-and-deployment) · [Test](../../tests/editorial/t501-offline-replay.test.ts)
+Verified locally on 2026-12-04, Europe/Prague. T-501 remains partial. The approved 14-hour publisher window was captured and replayed. A separate 96-slot simulation covers release, six required faults and five mobile widths. The original 24-hour recorded-day criterion remains open. [Plan acceptance](../../Dobrovinky_implementation_plan_v2.md#phase-5--integration-operations-and-deployment) · [Test](../../tests/editorial/t501-offline-replay.test.ts)
 
 ## Saved RSS poll
 
@@ -75,3 +75,35 @@ The recorder passed seven focused offline tests, 347 tests in the full replay-en
 Independent review found three limitations in the live recorder version (`41b29e4`). A delayed final slot could start another request after the planned end, a gateway denial could be recorded with an HTTP-like status from preflight, and captured raster bytes had only a metadata check. The active recorder keeps the original version for the duration of this run. When reading this archive, exclude out-of-window observations, treat failures without a usable HTTP response as gateway evidence, require a parsed baseline for conditional `304` playback, and apply `publicProvenanceUrl` and `fingerprintRaster` to every captured image before replay. The first captured MIT News raster passed both checks at 900×600 on December 3.
 
 Future captures use receipt version 2. They check the deadline before dispatch, mark preflight errors separately, retain malformed feed bytes without using them as validator baselines, and apply the production URL guard and full raster fingerprint before accepting a cohort image. Five focused regressions cover the corrections, and the replay-enabled suite passed all 352 tests. A repeated `304` can still leave the cohort incomplete after a hold. Report the resulting cohort as observed.
+
+## Verified 14-hour replay (2026-12-04)
+
+The final manifest matches the session record and all 56 immutable slot receipts. The approved window ran from December 3 at 22:02:52.340 UTC to December 4 at 12:02:52.340 UTC (23:02:52.340 to 13:02:52.340 Prague). The final slot completed at 11:47:56.204 UTC, followed by the remaining quarter-hour wait. The manifest finalized at 12:02:52.347 UTC. All 56 slots were observed, with zero missed slots, out-of-window observations or gateway-only statuses. This was quarter-hour sampling.
+
+| Feed | HTTP 200 | HTTP 304 |
+| --- | ---: | ---: |
+| Sciencemag.cz | 4 | 52 |
+| MIT News | 56 | 0 |
+| Upworthy | 2 | 54 |
+| Reasons to be Cheerful | 2 | 54 |
+| The Optimist Daily | 2 | 54 |
+| **Total** | **66** | **214** |
+
+Every `304` links to the digest of the most recent successfully parsed `200` for that feed and has matching request validators. The archive uses 4,912,803 bytes of its 256 MiB cap. All 22 unique body files, including RSS, publisher HTML and one credited image, matched their receipt sizes and SHA-256 digests. The five matched originals yielded one MIT News article with a credited 900 × 600 image and four Sciencemag articles without a credited lead. Production URL provenance and full raster fingerprint checks passed for the MIT image, and its body was served through the gateway in offline playback.
+
+The ingestion worker polled five sources in each of 56 disposable SQLite slots using the recorded responses. The transport served synthetic allow rules for publisher robots preflight, checked the actual conditional headers and denied unrecorded routes. An offline queue drain processed the five matched articles after feed playback. Five digest-bound summary stand-ins asked to read the full text. Their five adjudicated full-text stand-ins rejected three originals and passed two, which the image stage held as `no-suitable-image`. The MIT original was screened out for editorial fit. The replay produced zero public rows. Stand-ins represent offline editorial judgments and provide no live yield estimate.
+
+The six fault scenarios and five mobile widths were exercised on the portable simulation's two released stories. The captured cohort produced no release to test in the production reader. The original 24-hour evidence criterion still requires a timestamped full day and a matched release cohort.
+
+Reproduce the recorded window, portable faults, mobile checks and production HTTP workflows with both private archives and local Playwright Chromium:
+
+```sh
+DOBROVINKY_T501_WINDOW_DIR=.local/t501-captures/20261203T220252Z \
+  DOBROVINKY_T501_CAPTURE_DIR=.local/tasks/t302/recorded-feeds \
+  DOBROVINKY_T501_MOBILE=1 DOBROVINKY_NEWS_HTTP_TEST=1 \
+  npm test -- --maxWorkers=2
+```
+
+Keep the adjudicated `20261203T220252Z-stand-ins.json` beside the capture directory in ignored local storage. Its feed and HTML digests bind it to the matched cohort. Its second pair of digests binds the worker's summary input and extracted text. The captured archive is unchanged. Portable archive and deny-by-default tests run without private files.
+
+On December 4 the full replay command passed all 359 tests. Typecheck, lint and all four repository security tests passed.
