@@ -827,3 +827,5 @@ Add a one-off T-302 test to find out whether the Dobrovinky worker can load the 
 3. Keep the live check to navigation and rendering. Test extraction of titles and outbound links on a local fixture, and exercise queue admission with disposable data. Keep recurring discovery and live automated collection subject to the applicable Reddit permission and project gates. Record which steps ran and whether the result supports a follow-up.
 
 Result on December 3 at 21:20 UTC. The offline fixture passed and Reddit returned HTTP 403 to the single headless Chrome navigation from Hetzner. The test stopped at the denial. [Verification and limits](docs/tasks/T-302-reddit-acquisition.md#one-off-hetzner-browser-test-2026-12-03)
+
+At the owner’s request, a separate graphical Chrome navigation ran on December 4 at 13:44 UTC. Chrome rendered a block page with HTTP 403 and zero posts. This leaves the cause of the denial and unattended Reddit access unverified. [Graphical Chrome result](docs/tasks/T-302-reddit-acquisition.md#graphical-chrome-on-hetzner-2026-12-04)
