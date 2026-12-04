@@ -1,0 +1,136 @@
+{
+  "schema": "t401-increment-v10",
+  "scope_note": "Additional independently captured public publisher stories under D-034; provisional research judgments, not owner ratings. Splits remain provisional pending semantic identity review.",
+  "canonicalization": "SHA-256 over saved HTTP response bytes",
+  "grouping": "SHA-256 of exact publisher URL; first 32 bits modulo 5 determine provisional split",
+  "rows": [
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://ct24.ceskatelevize.cz/clanek/svet/miminko-prezilo-dva-dny-pod-troskami-245268",
+      "source_domain": "ct24.ceskatelevize.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/297840170e2d7cf16f7fc165c9fee28378a3007fc714fc5c2227e26399f6b90c.html"
+      },
+      "body_sha256": "297840170e2d7cf16f7fc165c9fee28378a3007fc714fc5c2227e26399f6b90c",
+      "group_sha256": "1b25d93fd2e97276aac01815c0283dfea7fed18f37a2cc3f011db19e0adc8f69",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Hopeful rescue of baby Azra and her relatives centers two days trapped after the 2011 Van earthquake.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://ct24.ceskatelevize.cz/clanek/svet/nepal-pet-dnu-po-zemetreseni-stastne-konce-i-rostouci-nastvanost-134268",
+      "source_domain": "ct24.ceskatelevize.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/db51b620842ebfd125374b70d52f47a418464945fd1035c1222fbb272be4448b.html"
+      },
+      "body_sha256": "db51b620842ebfd125374b70d52f47a418464945fd1035c1222fbb272be4448b",
+      "group_sha256": "7b57c56cdc3154b32e7a977ba352fa3b836acd5086afae3129f21d6b095371a2",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A cheering crowd and a happy ending frame a teenager trapped for five days after the 2015 Kathmandu earthquake.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://ct24.ceskatelevize.cz/clanek/svet/batole-prezilo-pod-bahnem-15-hodin-222352",
+      "source_domain": "ct24.ceskatelevize.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/3ca46c7edc84fc6968a6099127ed0133195798fcfbc71b7097244017bb024e35.html"
+      },
+      "body_sha256": "3ca46c7edc84fc6968a6099127ed0133195798fcfbc71b7097244017bb024e35",
+      "group_sha256": "8c0ceae87b8085249f17062bb502ba1dbc7093a2d9bf26c5ec372ea8ef8d255b",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A baby found alive frames fifteen hours under mud following deadly 2011 Brazilian floods and landslides.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.irozhlas.cz/zpravy-svet/turecko-zemetreseni-zachranari-sutiny_2302151806_pat",
+      "source_domain": "www.irozhlas.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/d756282d6ea4127e33c76d98d33806f2e072bb6afe66939412ebfa21da1a0f81.html"
+      },
+      "body_sha256": "d756282d6ea4127e33c76d98d33806f2e072bb6afe66939412ebfa21da1a0f81",
+      "group_sha256": "76831bdc88b54b79454f6749849d40468fec076765fe0eef7be611fd46077a74",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Rescuers find a mother and two children alive after 228 hours under rubble following the 2023 Turkey earthquake.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.fnmotol.cz/vsechny-clanky/madlenka-reaguje-na-lecbu/",
+      "source_domain": "www.fnmotol.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/e8697047c775456ae81f67e70d6d1a754c69fd23e2a7b7d43ef596b291c392aa.html"
+      },
+      "body_sha256": "e8697047c775456ae81f67e70d6d1a754c69fd23e2a7b7d43ef596b291c392aa",
+      "group_sha256": "acdc7ed0769f1bd9885a01f484039fa7cda8653043ace2dd71f50553221db5b3",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Treatment response and donor solidarity frame a young patient’s severe bone marrow illness and continuing care.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/domaci-bezny-zakrok-na-zubarskem-kresle-v-ostrave-se-zmenil-v-boj-o-pacientuv-zivot-40558449",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/07f2a47e5553fa2a4e6227b411790fff7b35af9617084049091ca2f7d99d73b3.html"
+      },
+      "body_sha256": "07f2a47e5553fa2a4e6227b411790fff7b35af9617084049091ca2f7d99d73b3",
+      "group_sha256": "f9ac0a4de3a48406e16fa8f391406c6ffed8f21985f96101abfd70ffbccedb0e",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A patient thanks his dentist and emergency team after surviving cardiac arrest during dental care in Ostrava.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/domaci-zpravy-plzensky-kraj-zazrak-ze-prezil-tricetilety-michal-dostal-infarkt-ve-vane-hodinu-mu-netlouklo-srdce-40531715",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/95b0f6cb3cd86064e6bf4427d35c2e8949f53f6ef97cde07a2fd1a2ce6d291e7.html"
+      },
+      "body_sha256": "95b0f6cb3cd86064e6bf4427d35c2e8949f53f6ef97cde07a2fd1a2ce6d291e7",
+      "group_sha256": "d6a92ea33dc6206fa3e2d39f543a1182473e7ebbefc5cbb8286dc161fce46da7",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A family hopes for recovery after a man’s heart attack and lengthy resuscitation; intensive care continues.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/koktejl-muzi-pri-nehode-prorazila-hlavu-tlusta-kovova-tyc-zazrakem-prezil-90169",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v10/3067b0de15adc244ac2cdad4ff0d7e9344b21c82ae1c8319175d977a97d74853.html"
+      },
+      "body_sha256": "3067b0de15adc244ac2cdad4ff0d7e9344b21c82ae1c8319175d977a97d74853",
+      "group_sha256": "f5ee63d4392b2f4aabb9acd44d68a66f2cfbe8a88d149e80706d7f7f833de571",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Gratitude for survival frames a serious head injury and surgery after a Las Vegas road crash.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    }
+  ]
+}
