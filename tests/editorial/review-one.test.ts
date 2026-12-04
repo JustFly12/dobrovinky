@@ -8,6 +8,7 @@ import { createMigrator } from "../../lib/db/migrator";
 import { createWriter } from "../../lib/db/writer";
 import { pilots } from "../../lib/ingestion/sources";
 import { reviewOne } from "../../scripts/editorial/review-one";
+import { writeCzechEdition } from "../../worker/editorial/edition";
 import { createEditorialModel, hash } from "../../worker/editorial/model";
 import { buildProfile } from "../../worker/editorial-review/profile";
 import { openRatings } from "../../worker/editorial-review/ratings";
@@ -30,6 +31,31 @@ const body = `<html lang="en"><head><link rel="canonical" href="${url}"></head><
 <h1>Neighbors expand a garden</h1><p class="subcaption">Visitors can use the shared tools.</p>
 <div class="article-text">${paragraphs.map(p => "<p>" + p + "</p>").join("")}<figure><img src="https://reasonstobecheerful.world/community-garden.jpg"><figcaption>Hope Evans carries a shovel. Credit: Sam Lake</figcaption></figure></div></body></html>`;
 const capture = Buffer.from(body);
+
+it("requires zero captions in both drafts when the source has none", async () => {
+  const stages: string[] = [];
+  const result = await writeCzechEdition({
+    id: "captionless-edition", extractionId: "captionless-original", extractionDigest: hash(body), fullReviewId: "full",
+    original: { language: "en", headline: "Neighbors expand a garden", perex: "Visitors can use the shared tools.", paragraphs, captions: [] },
+  }, {
+    async request(purpose, prompt) {
+      const { snapshot, feedback } = JSON.parse(prompt.input);
+      stages.push(prompt.schemaName);
+      if (purpose === "fidelity") {
+        return { output: { snapshot, decision: "pass", issues: [] }, model: "fixture", usageId: "verified" };
+      }
+      const schema = prompt.schema as { properties: Record<string, unknown> };
+      expect(schema.properties.captions).toMatchObject({ minItems: 0, maxItems: 0 });
+      if (stages.length === 2) expect(feedback).toEqual({ category: "invalid-captions" });
+      return { model: "fixture", usageId: "draft-" + stages.length, output: {
+        snapshot, headline: translated.headline, perex: translated.perex, paragraphs: [translated.p0, translated.p1],
+        captions: stages.length === 1 ? ["Vymyšlený popisek."] : [], scope: "full",
+      } };
+    },
+  });
+  expect(result.captions).toEqual([]);
+  expect(stages).toEqual(["article_edition_v2", "article_editionrevise_v2", "article_editioncheck_v2"]);
+});
 
 it.each([
   { scenario: "summary rejection", summary: "reject", full: "publish", status: "reject", purposes: ["summary"] },
@@ -103,6 +129,7 @@ it.each([
         }
         if (purpose === "edition" || purpose === "editionrevise") {
           expect(payload.text.format.schema.properties.scope.enum).toEqual(["full"]);
+          expect(payload.text.format.schema.properties.captions).toMatchObject({ minItems: 1, maxItems: 1 });
           output = { snapshot, headline: translated.headline, perex: translated.perex,
             paragraphs: [translated.p0, translated.p1], captions: ["Foto: Sam Lake"],
             scope: scenario === "unnecessary shortening" ? "shortened" : "full" };
