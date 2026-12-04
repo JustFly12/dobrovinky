@@ -846,3 +846,7 @@ D-034 extends T-401 to verified full stories and saved publisher captures beyond
 ### G4 preview scope · 2026-12-05
 
 D-035 approves a hosted preview on the generated Vercel URL with disposable test data, after the hub verifies free-tier headroom on the existing accounts. Use the preview to verify database grants, media and rollback. Paid setup, production release, domain purchase and the Hetzner service require separate approval. See the [G4 readiness packet](docs/tasks/T-504-g4-readiness.md).
+
+### Single-host target · 2026-12-05
+
+D-036 replaces the Vercel, Turso and R2 target for T-504 and T-505 with the existing Hetzner host. Prepare an isolated Next.js reader and worker, SQLite and local media, a narrow Nginx HTTPS route and independently retained backups. D-035 applied to the earlier Vercel preview and leaves Hetzner setup pending. [ADR](docs/adr/0004-single-hetzner-host.md) · [Preflight](docs/tasks/T-504-hetzner-readiness.md)

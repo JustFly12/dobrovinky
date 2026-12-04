@@ -1,5 +1,7 @@
 # Publish on Vercel from an outbound worker and one transactional database
 
+D-036 supersedes this deployment target. See [ADR 0004](0004-single-hetzner-host.md). The editorial and read/write ownership decisions below remain applicable.
+
 On 2026-11-28 we selected Vercel Hobby for the mobile reader, hosted Turso **libSQL** for publication and an isolated Node process on the existing Hetzner machine for ingestion, after G4. The worker prepares media locally and stores five immutable renditions in Cloudflare R2 Standard, served anonymously through a bounded read-only image handler. This preserves local SQLite compatibility, avoids putting durable files or paid inference in a Vercel invocation, and accommodates the upload rate that exceeds Blob Hobby. [Provider evidence and alternatives](../architecture/capacity.md)
 
 ## Consequences
