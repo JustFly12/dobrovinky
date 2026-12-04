@@ -291,3 +291,97 @@ it("replays the verified withdrawal prefix and explicitly completes an interrupt
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }, 20_000);
+
+it("replays a recovered withdrawal when the saved article did not exist in the snapshot", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dobrovinky-withdraw-missing-original-"));
+  const file = join(dir, "writer.sqlite");
+  const snapshot = join(dir, "snapshot.sqlite");
+  const adjacent = snapshot + ".withdrawals.jsonl";
+  const detached = join(dir, "detached-withdrawals.jsonl");
+  const delayedFrame = join(dir, "delayed-frame.jsonl");
+  const pending = {
+    ...intent, requestId: "e35d7fbf-1aa1-4407-a2d5-d6ba4da38ef6",
+    actor: "original-operator", targetId: "created-after-snapshot", reason: "Saved exact reason",
+  };
+  let now = fixtureTime;
+  const clock = () => now;
+  const readerOptions = { clock, cursorKey: Buffer.alloc(32, 7) };
+  try {
+    const migrator = createMigrator(target(file), clock);
+    try { await migrator.migrate(); } finally { migrator.close(); }
+    const fixture = await publishedFixture(file, join(dir, "media"), clock);
+    try {
+      for (const id of ["keep-story", intent.targetId]) {
+        await fixture.schedule(id, "news-one");
+        await fixture.writer.publishReady(fixture.fence, { articleId: id, expectedRevision: 1, policyVersion: "fixture" });
+        now += 15 * 60_000;
+      }
+      const source = new DatabaseSync(file, { readOnly: true });
+      try { await backup(source, snapshot); } finally { source.close(); }
+
+      await fixture.schedule(pending.targetId, "news-two");
+      await fixture.writer.publishReady(fixture.fence, {
+        articleId: pending.targetId, expectedRevision: 1, policyVersion: "fixture",
+      });
+      await fixture.writer.withdraw(fixture.fence, intent);
+      appendAttemptJournal(adjacent, { kind: "withdrawal", at: now, intent });
+      appendAttemptJournal(delayedFrame, { kind: "withdrawal", at: now, intent: pending });
+    } finally { fixture.close(); }
+    rmSync(file);
+
+    const earlier = readFileSync(adjacent);
+    const final = readFileSync(delayedFrame);
+    const torn = Buffer.concat([earlier, final.subarray(0, -20)]);
+    writeFileSync(adjacent, torn);
+    writeFileSync(detached, torn, { mode: 0o600 });
+    rejected(withdraw([...args(snapshot, pending.targetId, pending.reason, pending.requestId), "--recover-tail"]),
+      /unknown withdrawal target/i);
+    expect(readFileSync(adjacent)).toEqual(torn);
+    expect(inspectWithdrawalJournal(detached)).toMatchObject({
+      entries: [{ kind: "withdrawal", intent }], tail: { status: "incomplete" },
+    });
+
+    const runbook = readFileSync("ops/ingestion/README.md", "utf8");
+    const [, instructions] = /```sh\n(WITHDRAWAL_RECOVERY_ACTOR=[\s\S]*?)\n```/.exec(runbook) ?? [];
+    expect(instructions, "missing detached repair command in the ingestion runbook").toBeTruthy();
+    if (!instructions) throw new Error("Missing detached repair command");
+    const runRepair = (actor: string) => {
+      const { PATH } = process.env;
+      const result = spawnSync("/bin/sh", ["-c", instructions], {
+        env: {
+          PATH, NODE_ENV: "test", withdrawal_journal_copy: detached, original_actor: actor, original_request_id: pending.requestId,
+          original_article_id: pending.targetId, original_reason: pending.reason,
+        },
+        encoding: "utf8", timeout: 5000,
+      });
+      if (result.error) throw result.error;
+      return result;
+    };
+    expect(runRepair("wrong-actor").status).toBe(1);
+    expect(readFileSync(detached)).toEqual(torn);
+    const repaired = runRepair(pending.actor);
+    expect(repaired.status, repaired.stderr).toBe(0);
+    expect(readFileSync(detached)).toEqual(Buffer.concat([earlier, final]));
+    expect(readFileSync(adjacent)).toEqual(torn);
+
+    const reader = createReader(target(snapshot), readerOptions);
+    const writer = createWriter(target(snapshot), { clock, mediaDeliveryOrigin: offlineMediaOrigin });
+    try {
+      expect(await reader.getArticle(pending.targetId)).toBeNull();
+      expect(await reader.getArticle(intent.targetId)).not.toBeNull();
+      const fence = await writer.claim({ job: "withdrawal-replay", dueAt: now, owner: "fixture", ttlMs: 60_000 });
+      if (!fence) throw new Error("Missing restore fence");
+      const withdrawals = readAttemptJournal(detached).flatMap(entry => entry.kind === "withdrawal" ? [entry.intent] : []);
+      await writer.beginRestoredIncarnation(fence, { withdrawals });
+
+      expect((await reader.readFeed({})).timeline.map(card => card.slug)).toEqual(["keep-story"]);
+      const receiptFence = await writer.claim({ job: "verify-receipt", dueAt: now, owner: "fixture", ttlMs: 60_000 });
+      if (!receiptFence) throw new Error("Missing receipt verification fence");
+      expect(await writer.withdraw(receiptFence, intent)).toMatchObject({ ...intent, affectedArticles: 1 });
+      expect(await writer.withdraw(receiptFence, pending)).toMatchObject({ ...pending, affectedArticles: 0 });
+    } finally {
+      writer.close();
+      reader.close();
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 20_000);

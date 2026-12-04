@@ -397,6 +397,47 @@ identified and reconciled. A failed checksum requires reconciliation against
 an independently verified journal copy before proceeding. Continue using
 `readAttemptJournal` for model and object attempts.
 
+If the original database is unavailable, the final request may refer to an
+article created after the surviving snapshot. Repair the detached journal copy
+before replay. Preserve the original journal separately. Use an owner-only
+regular-file copy in a private directory with trusted ancestors, with writers
+stopped. Set `withdrawal_journal_copy` to that detached copy and set the four
+`original_*` variables from the exact saved actor, UUID, article ID and reason.
+Run this from the repository root.
+
+```sh
+WITHDRAWAL_RECOVERY_ACTOR="$original_actor" WITHDRAWAL_RECOVERY_UUID="$original_request_id" \
+  WITHDRAWAL_RECOVERY_ARTICLE="$original_article_id" WITHDRAWAL_RECOVERY_REASON="$original_reason" \
+  WITHDRAWAL_JOURNAL_COPY="$withdrawal_journal_copy" node --import tsx --input-type=module <<'JS'
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { completeWithdrawalJournalTail, inspectWithdrawalJournal, readAttemptJournal } =
+  require('./lib/db/attempt-journal.ts');
+const { nonempty } = require('./lib/db/store.ts');
+const { WITHDRAWAL_JOURNAL_COPY: journal, WITHDRAWAL_RECOVERY_UUID: requestId,
+  WITHDRAWAL_RECOVERY_ACTOR: actor, WITHDRAWAL_RECOVERY_ARTICLE: targetId,
+  WITHDRAWAL_RECOVERY_REASON: reason } = process.env;
+if (!journal || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(requestId ?? '')) {
+  throw new Error('Provide the detached copy path and the original withdrawal UUID');
+}
+const intent = { requestId, actor: nonempty(actor, 'original actor'), targetKind: 'article',
+  targetId: nonempty(targetId, 'original article ID'), reason: nonempty(reason, 'original reason', 1024) };
+if (!inspectWithdrawalJournal(journal).tail) throw new Error('Expected an unfinished frame on the detached copy');
+completeWithdrawalJournalTail(journal, intent);
+console.log(JSON.stringify({ verifiedWithdrawals: readAttemptJournal(journal).length }));
+JS
+```
+
+The helper verifies each complete frame's checksum and compares the surviving
+bytes of the final frame against the original request before appending the
+missing bytes. Read the repaired copy with `readAttemptJournal` and pass its
+applicable intents to `beginRestoredIncarnation` alongside any model and object
+replay inputs. Replay records the late withdrawal even if its article is
+absent from the snapshot. If the saved request is uncertain or the repair
+fails, keep the restored database offline until the incomplete intent is
+reconciled.
+
 ## G4 provisioning and activation
 
 These are deployment steps for the future G4 window. The templates are checked in for review.
