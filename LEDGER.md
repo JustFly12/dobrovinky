@@ -304,3 +304,7 @@ Each task's scope/acceptance text was inspected for self-conflict: no additional
 - D-032 allows the hub to approve scoped private one-time runs with a worst-case bound below $0.50 within the existing daily and monthly limits. Broader evaluation, recurring processing and hosting retain separate gates. [Decision index](DECISIONS.md)
 
 - D-033 / T-501. The owner marked the exact 355-word Pontevedra revision Ready for one private factual check. The private verdict binds the draft, review page, original and approved lead by digest. The new one-run bound is $0.10 under D-032 and the standard daily and monthly limits.
+
+- D-033 / T-501 factual result. Offline pass and hold exercises verified the exact revised draft and all five saved image renditions. One live factual check held the revision and raised 12 issues, including the 97% reduction already in the perex. It settled $0.005935 against a $0.076035 bound with zero outstanding reservations, unknown charges or reader releases. The three Pontevedra trials settled $0.022680 in total on December 4 UTC. [Pilot runbook](ops/ingestion/README.md#private-pontevedra-revision-check)
+
+- D-034 / T-401. A manual sweep of 420 previously unlabelled first snapshots yielded one more provisional T-103 hard negative. The archive totals 205 provisional cases and 24 hard negatives (`ff077ce`, `e202a06`). One additional replay case is recorded separately in `aaa7ab9`. The owner approved using other verified full stories and saved publisher captures to close the remaining gap. [Decision index](DECISIONS.md)

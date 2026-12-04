@@ -180,6 +180,19 @@ The ignored `.local/pilot-20261204/pontevedra-review/automated/continuation/`
 directory contains the unified activity report and database with both trials'
 receipts. Count the continuation's combined total once when reconciling bills.
 
+### Private Pontevedra revision check
+
+Under D-033, the owner marked the exact 355-word revision Ready. An isolated
+copy of the earlier held database supplied the confirmed full-text review and
+verified image. The preflight matched the saved original, draft, review page
+and all five crops. Offline exercises covered the pass and hold outcomes.
+
+One live factual request held the draft. It settled $0.005935 against a
+$0.076035 worst-case reservation on December 4 UTC, with zero outstanding
+reservations, unknown charges or releases. Across all three Pontevedra trials,
+$0.022680 settled. Count that total once when reconciling bills. The isolated
+evidence lives under `.local/pilot-20261204/pontevedra-review/revised/verification/`.
+
 ## Offline SQLite restore rehearsal
 
 Run from the repository root with Node 22.23.3 and the installed development

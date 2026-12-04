@@ -40,4 +40,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-033 | 2026-12-05 | The owner marked the exact 355-word Pontevedra revision Ready for private factual verification with the previously approved lead. Run one factual request with up to $0.10 new worst-case charges under D-032, the standard UTC daily cap and the $10 monthly cap. Keep the prior D-031 hold as history. | [Pilot handoff](HANDOFF.md#owner-story-review) |
 
+| D-034 | 2026-12-05 | The owner approved other verified sources for the T-401 golden set. Use source-bound full stories and saved publisher captures alongside T-103. Keep the sampler stopped, preserve ≥200 real candidates and ≥60 hard negatives, and group duplicate story identities before held-out evaluation. Keep provisional labels separate from owner ratings. | [Calibration record](docs/tasks/T-401-calibration-set.md) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

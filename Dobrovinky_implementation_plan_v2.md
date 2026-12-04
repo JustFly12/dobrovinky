@@ -243,7 +243,7 @@ One call per candidate, JSON constrained by a schema, rubric text placed first i
 
 ### 5.2 Test set and targets
 
-- **Golden set:** at least 200 real candidates from the T-103 sample, including at least 60 hard negatives (rescue stories, illness recoveries, "good news" about wars or disasters, political wins). The LLM proposes labels; the owner is invited to review about 50 of them, since the taste being modelled is the owner's. If the owner does not, the proposed labels stand and the ledger says so.
+- **Golden set:** at least 200 real candidates from the T-103 sample and additional verified originals and saved publisher captures under D-034, including at least 60 hard negatives (rescue stories, illness recoveries, "good news" about wars or disasters, political wins). The LLM proposes labels; the owner is invited to review about 50 of them, since the taste being modelled is the owner's. If the owner does not, the proposed labels stand and the ledger says so.
 - **Targets [R]:** zero accepted items from the hard-negative subset; stressful items leaking through ≤ 2% overall; at least 70% of good items accepted. When the two conflict, tighten. Quality outranks volume [C].
 - Any change to prompt, thresholds or model re-runs the whole set and stores the result.
 
@@ -838,3 +838,7 @@ D-028 adds the opening stock to T-501 and T-505. Prepare real candidates from ro
 ### Bounded private trials · 2026-12-05
 
 D-032 lets the hub authorize a private one-time model run with a worst-case bound below $0.50. Apply the existing daily and monthly caps and record the particular run, its bound and outcome. Broader T-404 evaluation, recurring processing and G4 activation retain their respective gates. Preserve the editorial holds and version-specific approvals.
+
+### Calibration provenance · 2026-12-05
+
+D-034 extends T-401 to verified full stories and saved publisher captures beyond T-103. Bind each judgment to its source, keep owner ratings separate, and group duplicate or translated versions before freezing the held-out split. The numerical targets still apply. The sampler stays stopped.
