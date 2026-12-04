@@ -129,11 +129,36 @@ The earlier Sciencemag trial exposed an unnecessary-shortening hold. Both
 draft requests now constrain sources of up to 600 body words to full scope.
 Sources above 600 words can still use shortened scope. Validation continues
 to hold structurally invalid drafts and verify the factual coverage before
-release. This change has offline evidence and awaits another approved live
-check. Existing budget gates also affect how quickly opening stock can be
-prepared. For example, the earlier model price card needed a $0.318432
+release. The separate Sciencemag continuation exercised the full-scope constraint
+live and led to a caption-count correction. Existing budget gates affect how
+quickly opening stock can be prepared. The earlier model price card required a $0.318432
 reservation for one image review under the $0.32 daily cap. Use current
 accounting and confirmed coverage before setting an opening date.
+
+### Private Pontevedra trial
+
+The owner marked the Czech edition and the credited Commons lead crop Ready.
+Under D-030 the isolated December 5 Prague run verified the exact draft,
+publisher original, November 23 publisher date and five crop digests against
+the local review evidence. An uploaded-link intake advanced the saved original
+to full-text review. The live full-text check passed under Města.
+
+The live image review affirmed safety, relevance, attribution and every crop.
+It labeled the 2016 archive photo an actual-subject depiction. The indexed-media
+gate requires a contextual illustration, so the item was held before the Czech
+factual check. The indexed vision schema now permits contextual illustration or
+uncertainty. It tells the model how to classify a qualifying archive photo even
+when it shows the story's location and still holds inconsistent or uncertain
+output. The new request version preserves the earlier receipt.
+
+The cost ledger settled $0.003261 for full-text review and $0.004663 for image
+review, for $0.007924 total on December 4 UTC. No reservations remain outstanding
+and no charge is unknown. The private reader contains zero releases from this
+run. The ignored `.local/pilot-20261204/pontevedra-review/automated/live/`
+directory holds its database, attempt journal, summary and unified activity log.
+The activity event times use the isolated reader clock, and the billed UTC day is
+recorded separately. Offline tests exercised both private release and factual hold
+paths. A fresh live image receipt and factual pass are pending.
 
 ## Offline SQLite restore rehearsal
 

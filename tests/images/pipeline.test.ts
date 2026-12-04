@@ -15,6 +15,8 @@ import { imageDigest } from "../../lib/images/storage";
 import type { ImmutableStore } from "../../lib/images/storage";
 import { pilots, redditOAuthSource } from "../../lib/ingestion/sources";
 import type { Dispatch } from "../../lib/ingestion/fetch";
+import { imageVerifier } from "../../worker/editorial/image";
+import { createEditorialModel } from "../../worker/editorial/model";
 import { createImageWorker } from "../../worker/images/prepare";
 import type { ImageVerifier } from "../../worker/images/prepare";
 
@@ -218,6 +220,46 @@ test("uncertain publisher evidence falls through to an attributed indexed Common
   });
   expect(f.calls).toEqual(["https://sciencemag.cz/robots.txt", lead, commons + "/robots.txt", commons + "/assets/photo.png"]);
 });
+
+test.each(["contextual-illustration", "actual-subject", "unknown"] as const)(
+  "an indexed Commons photo permits illustration or uncertainty and holds mismatched output: %s",
+  { timeout: 15_000 },
+  async depicts => {
+    const f = await makeFixture();
+    await f.observe();
+    const item = await f.item("archival", { credited: false });
+    const model = createEditorialModel({
+      writer: f.writer, apiKey: "fixture", projectId: "proj_fixture", journalPath: f.journalPath, now: f.clock.now,
+      primary: { model: "fixture", priceVersion: "fixture", expiresAt: initial + 86_400_000, contextTokens: 10_000,
+        maxOutputTokens: 500, inputMicroUsdPerMillion: 100, outputMicroUsdPerMillion: 100 },
+      transport: async (_url, init) => {
+        const payload = JSON.parse(String(init?.body));
+        const { binding, cropOrder } = JSON.parse(payload.input[0].content[0].text);
+        const output = { binding, safe: true, relevant: true, credited: true, depicts, alt: "Historický snímek zahrady",
+          crops: Object.fromEntries(cropOrder.map((role: string) => [role, true])) };
+        return Response.json({ model: "fixture", id: "fixture-vision", status: "completed",
+          usage: { input_tokens: 100, output_tokens: 100 },
+          output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }] });
+      },
+    });
+    const request = vi.spyOn(model, "request");
+    const verify = imageVerifier(model, f.fence, item);
+    const result = await f.worker(verify, f.journalPath, f.entries.filter(entry => entry.origin === "commons"))
+      .prepareImages(f.fence, item, "garden");
+    const call = request.mock.calls[0][1];
+    expect(call.prompt.schema).toMatchObject({
+      properties: { depicts: { enum: ["contextual-illustration", "unknown"] } },
+    });
+    expect(call.prompt.instructions).toContain("even if it shows the same place or subject");
+    expect(call.subject).toBe("editorial-vision/2/" + JSON.parse(call.prompt.input).binding);
+    if (depicts === "contextual-illustration") {
+      expect(result).toMatchObject({ status: "verified", image: { origin: "commons", illustration: true } });
+    } else {
+      expect(result).toEqual({ status: "held", reason: "no-suitable-image" });
+      expect(f.store.create).not.toHaveBeenCalled();
+    }
+  },
+);
 
 test("missing and inconclusive review hold the item before dispatching any storage operations", { timeout: 15_000 }, async () => {
   const f = await makeFixture();
