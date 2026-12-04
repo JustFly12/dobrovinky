@@ -336,3 +336,5 @@ Each task's scope/acceptance text was inspected for self-conflict: no additional
 - T-401 offline benchmark accepted in `302063c`. Exactly v1–v12 and the unchanged reviewed overlay are frozen as 242 cases, 241 groups and 61 hard negatives. Held-out has 56 cases and 19 hard negatives. Seven independently reviewed full-story positive references are supplemental. They supply no measured acceptance rate. [Signoff](docs/tasks/T-401-screening-signoff.md)
 
 - T-504 D-035. Owner approved G4 for disposable free-tier preview setup on the generated Vercel URL after account headroom is verified. Production, paid plans, custom domain and Hetzner service remain pending. [G4 packet](docs/tasks/T-504-g4-readiness.md)
+
+- T-504 hosting comparison follow-up. Reviewed current provider documentation for Vercel, self-hosted Next.js, Cloudflare Workers and Render. The authorized preview setup paused for the hosting discussion after local checks found no configured provider credentials. No provider resources changed. [Comparison](docs/tasks/T-106-deployment-options.md#hosting-comparison-refreshed-2026-12-05)

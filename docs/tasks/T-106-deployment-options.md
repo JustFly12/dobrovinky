@@ -39,3 +39,13 @@ The archive is not automatically deleted at 180 days. At the modeled upper bound
 5. After approval, release, monitor alerts and cost/headroom, and perform the seven-day soak with rollback and stop procedures. Register and attach a custom domain only if separately authorized.
 
 For the single-host alternative, a reverse proxy and automated certificates require reachable public ingress and valid domain control. [Let's Encrypt](https://letsencrypt.org/docs/challenge-types/) documents HTTP-01 on port 80 or DNS-01 with DNS control; renewal and failure monitoring must be planned. These changes could affect existing services and need a separate approved deployment plan.
+
+## Hosting comparison refreshed 2026-12-05
+
+Vercel Hobby is the low-operations preview choice if existing accounts have verified free capacity. It serves the Next.js reader and provides the generated HTTPS address. Turso, R2 and the ingestion worker retain their separate jobs. This keeps the reader apart from the bot host and takes several accounts and cross-service recovery steps. Cloudflare R2 requires an active subscription even within its included usage. [Vercel Hobby](https://vercel.com/docs/plans/hobby) · [R2 activation](https://developers.cloudflare.com/r2/get-started/)
+
+A single Hetzner host is the strongest operational alternative for a small audience. One isolated Node service, SQLite, local images and a scheduled worker reduce provider dependencies. The existing server may have zero incremental compute cost if it has enough measured headroom and the bot can remain isolated. A dedicated VPS has its own monthly charge and machine boundary. Either path needs HTTPS, updates, monitoring and independently retained off-server backups. [Next.js self-hosting](https://nextjs.org/docs/app/guides/self-hosting) · [Hetzner Cloud](https://www.hetzner.com/cloud/)
+
+Cloudflare Workers supports Next.js through adapters. Its current guide recommends the beta vinext toolchain and describes other deployment paths. The current reader includes native SQLite and hosted database paths, so the reader build, grants and refresh flow need a compatibility check before choosing Workers for the site. Render Free is a temporary Node demo option. It spins down after 15 idle minutes, and its filesystem is ephemeral. [Cloudflare Next.js guide](https://developers.cloudflare.com/workers/framework-guides/web-apps/nextjs/) · [Render Free limits](https://render.com/docs/free)
+
+No provider capacity was verified against an account and no provider resources were changed. D-035 covers the Vercel preview after that verification. The preview setup paused while the owner compared hosts. The production host remains a separate decision.
