@@ -1,0 +1,25 @@
+{
+  "schema": "t401-increment-v5",
+  "base_manifest": "t401-increment-v4.json",
+  "canonicalization": "UTF-8 JSON, recursively sorted keys, no whitespace, Unicode unescaped; SHA-256",
+  "grouping": "SHA-256 of exact publisher URL; same group split by first 32 bits modulo 5",
+  "rows": [
+    {
+      "type": "sample_summary",
+      "source": "good-news-network",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 5,
+        "item_index": 25
+      },
+      "item_sha256": "5944e1fe3c175d0a2e3649e48bf6e4a56290230069bdc367b85963ac8fcc3d15",
+      "group_sha256": "ced9475abe6dca457fe521720ae44e0d01cc85d12f4983e0d78a30fd16ce5439",
+      "split": "development",
+      "label": "exclude",
+      "reason": "rescue centers a young child missing in a cold desert at night",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    }
+  ]
+}
