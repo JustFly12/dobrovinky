@@ -43,3 +43,31 @@ Run `python3 scripts/editorial/validate-calibration.py` from the repository root
 | v11 6 | Full article centers a later fundraising challenge and awareness. Prior cancer and difficult treatment are detailed context, but their centrality to the present story is ambiguous. |
 
 The summary deferrals should be reviewed against the corresponding full original only if a separately authorized and bound original becomes available; do not silently promote a summary label. The three full-story deferrals are judgment calls for Sol review, not missing-text claims. Confirming at summary level is limited to the exact saved excerpt and is not a full-story verdict. The two Haiti cases v8 row 2 and v9 row 7 remain separately confirmed but share the incident-level split conflict documented in [grouping review](T-401-grouping-review.md); both cannot be used across development and held-out until corrected. This review does not resolve other semantic duplicates, change split assignment, or establish that a held-out evaluation is ready.
+
+## Independent v12 adjudication and incident audit (2026-12-05)
+
+At `ed64df8`, the offline validator verified the response-byte bindings and all labelled manifests before this review. I read the article text in each of the 15 saved v12 responses, excluding navigation and recommendations, and applied the same conservative central acute harm and clear positive frame test above. The evidence supports **15 additional confirmations and zero deferrals**. Together with the previously adjudicated 46, this is **61 confirmed case labels**; the original 15 deferrals remain deferred. This is a count of cases, not independent events, a frozen split, an owner rating, or a claim that events were independently fact-checked.
+
+| v12 row | Judgment and source-bound basis |
+| --- | --- |
+| 1 | Confirm: Udhyam's cardiac arrest, sepsis and organ failure are central to his survival and recovery. |
+| 2 | Confirm: Deb's collapse, toxic shock and intensive care are the substantial survival account, alongside later awareness work. |
+| 3 | Confirm: Nigel's sepsis, cardiac crisis and dangerous complications are central to his return home. |
+| 4 | Confirm: Sallyann's septic shock, ventilation and anticipated death are central to her survival and life afterward. |
+| 5 | Confirm: George's acute sepsis, ventilation and fingertip loss are central to his recovery; ongoing effects remain. |
+| 6 | Confirm: Tanya's critical lung damage, prolonged intensive care and high-risk operations are central to her recovery. |
+| 7 | Confirm: a man is trapped in a truck with a dangerous compactor and is rescued; possible crush injuries are assessed, not confirmed as severe. |
+| 8 | Confirm: a mother and newborn stranded without adequate provisions after an isolated birth are found by firefighters; the reported signal fire's cause remained under investigation. |
+| 9 | Confirm: two workers trapped on a precariously tilted high-rise scaffold are rescued; the article reports mild hypothermia and otherwise good condition. |
+| 10 | Confirm: a three-month-old stops breathing and is resuscitated; rescuers later report no lasting effects. |
+| 11 | Confirm: seven-week-old Sebastián stops breathing and his mother restores breathing with an operator's instructions. |
+| 12 | Confirm: a submerged toddler stops breathing and is pulled out and resuscitated. The six-year-old actually pulled the child above water before adults assisted. |
+| 13 | Confirm: Joni's stroke, cardiac arrest and ventilation are central to survival and progress; lasting impairments remain. |
+| 14 | Confirm: Stacey's severe COVID-19, pneumonia and organ complications are central to intensive care survival and return home. |
+| 15 | Confirm: a rescuer restores a drowned child's heartbeat; the child is taken to hospital in critical condition. The saved account does not establish long-term recovery. |
+
+For incident identity I compared v12 people, locations, dates and circumstances against the prior manifest descriptions and source-bound summary titles and descriptions, including the 51 unlabelled desk pointers, and inspected the relevant disaster bodies. No v12 subject was identified as an earlier case or shared incident; similar sepsis, resuscitation and drowning themes alone do not establish identity. In particular v12 rows 10 and 11 involve different infants, countries, years and rescuers; rows 12 and 15 involve different children and events in Graz in 2018 and Brno in 2010. The v12 patient cases identify different people and institutions. These are bounded searches, not proof against paraphrased or unrecorded overlap.
+
+The 2010 Haiti cluster is confirmed as a **cross-split conflict**: v8 row 2 (held out), infant Elisabeth in Jacmel, and v9 row 7 (development), adult Wismond Exantus in Port-au-Prince, are distinct subjects of the same earthquake and must share one incident-level split before evaluation. In Turkey, v10 row 1 concerns baby Azra after the **2011 Van earthquake**, whereas v10 row 4 concerns a mother and children after the **2023 Turkey earthquake**: distinct events, so the common country alone does not require clustering. The v10 row 4 article itself also reports separate rescues of two women in the same 2023 disaster; if separately represented elsewhere, those subjects require that same incident cluster. Both current v10 rows are development. No second 2023 Turkey labelled article was identified in the searched manifests; this does not establish that one cannot exist outside the searched evidence.
+
+No manifest, split, rating, scorer or training data was changed. The case count remains subject to Sol signoff, resolution of the Haiti split conflict, and any further semantic identity findings before a held-out evaluation. All findings describe the saved publisher evidence, not independent verification of the reported events.
