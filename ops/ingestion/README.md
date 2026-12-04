@@ -92,8 +92,9 @@ only store their latest poll state cannot supply past poll history.
 
 The report includes job and poll activity, item observations and publisher
 dates, fetches and extraction, editorial decisions, media operations, releases
-and withdrawals. Model purpose, token counts, confirmed cost and reservation
-state come from the usage ledger. Count only settled confirmed amounts as
+and withdrawals. A release supplies the reader slug and a short Czech headline
+while the story remains visible. Model purpose, token counts, confirmed cost and
+reservation state come from the usage ledger. Count only settled confirmed amounts as
 spend. Multiply micro-USD by 0.000001 for dollars. Unknown charges have no
 confirmed amount and retain their reservation. Media entries report operations
 and byte counts. Their zero OpenAI cost does not estimate provider charges.

@@ -27,7 +27,7 @@ it("joins durable activity, decisions and accounting receipts in a redacted chro
     const fixture = await publishedFixture(filename, join(dir, "media"), () => now);
     try {
       const { writer, fence } = fixture;
-      await fixture.schedule("released-fixture", "news-one");
+      const { headline, slug } = await fixture.schedule("released-fixture", "news-one");
       const digest = "a".repeat(64);
       await writer.commitPoll(fence, { sourceId: "news-two", expectedWatermark: 0, nextDueAt: now + 900_000, result: {
         kind: "items", etag: "private-etag", items: [{
@@ -73,6 +73,10 @@ it("joins durable activity, decisions and accounting receipts in a redacted chro
         });
       } finally { sql.close(); }
       await writer.publishReady(fence, { articleId: "released-fixture", expectedRevision: 1, policyVersion: "fixture" });
+      const visible = await runActivityCli(["--file", filename]);
+      expect(visible.events).toContainEqual(expect.objectContaining({
+        kind: "article-released", articleId: "released-fixture", publicSlug: slug, publicHeadline: headline,
+      }));
       now += 1_000;
       const withdrawal = await writer.withdraw(fence, { requestId: "operator-withdrawal", actor: "private-actor",
         targetKind: "article", targetId: "released-fixture", reason: "Private reason https://fixture.invalid/?token=hidden" });
@@ -109,6 +113,7 @@ it("joins durable activity, decisions and accounting receipts in a redacted chro
           reviewId: "summary-released-fixture", usageId: "different-summary-usage" }),
         expect.objectContaining({ kind: "review", stage: "image", decision: "pass", usageId: "different-image-usage" }),
         expect.objectContaining({ kind: "article-released", articleId: "released-fixture", releaseSequence: 1,
+          publicSlug: null, publicHeadline: null,
           openAi: { status: "no-call", confirmedMicroUsd: 0 } }),
         expect.objectContaining({ kind: "projection-change", action: "release", articleId: "released-fixture" }),
         expect.objectContaining({ kind: "media-quota-observed", service: "r2" }),
