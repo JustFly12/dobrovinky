@@ -38,3 +38,63 @@ The separate ignored `.local/tasks/t405-chuck/review.json` holds two previously 
 ## Readiness
 
 The 47 unsampled fit passes still require individual quality review and near-duplicate grouping; the bounded pass cannot establish a viable pool or extrapolate a yield. A future review must retain each rejection reason and unchanged original, evaluate the exact displayed Czech text, preserve source and translation provenance, and resolve context and fidelity separately. G3 and the remaining T-405 batch work remain pending. No API, model runtime, network access or publication action was used in this pass.
+
+## Remaining 47: bounded offline pass
+
+Checked 2026-12-05 against the same saved input/result join. These subjective decisions complete one local pass over all 65 fit-passing originals; they are preparation only, not owner approval, an editorial pool, or G3 evaluation. A keep means only that the unchanged wording merits further review. No publisher wording or punchlines are reproduced here. Informal Czech is accepted where understandable; unclear wording, potentially jarring subject matter and uncertain standalone humor are held conservatively.
+
+| Source | Digest prefix | Provisional | Reason |
+|---|---|---|---|
+| Alík | `ddf269a6317d` | hold | Humor relies on antagonizing others. |
+| Alík | `3b51073a36ae` | keep | Clear absurd exaggeration; character familiarity helps. |
+| Alík | `27c658814687` | hold | Insult toward a person undermines calm tone. |
+| Alík | `4e5bba4f8503` | keep | Understandable school-related wordplay. |
+| Alík | `ffa52a323556` | hold | Pregnancy comparison and discomfort may divide readers. |
+| Alík | `6237ba6f6f99` | hold | Property damage makes the joke less calm. |
+| Alík | `8de96c972028` | hold | Weight framing may make the joke uncomfortable. |
+| Alík | `6e51d0945174` | hold | Insults callers. |
+| Alík | `0f8b0b8a033c` | keep | Clear, benign weather absurdity. |
+| Alík | `e32cbd520036` | keep | Clear everyday cost wordplay. |
+| Alík | `013e9f950a7a` | keep | Clear absurd reversal; character familiarity helps. |
+| Alík | `cfaed854d0ad` | hold | Gender stereotype and potentially dangerous driving. |
+| Alík | `f0095a73096a` | hold | Suggests throwing an object at a person. |
+| Alík | `c09a41f721b6` | keep | Understandable technology wordplay. |
+| Alík | `ad2063bc9748` | keep | Clear, benign literal interpretation. |
+| Alík | `1eeb7b3c0575` | keep | Clear absurd personification; character familiarity helps. |
+| Alík | `455985047ca7` | hold | Political oppression framing may be jarring. |
+| Alík | `18433774206d` | hold | Violence and death. |
+| Alík | `681f3f0af546` | hold | Implied fatal accident. |
+| Alík | `e69c3d087b5a` | hold | Mutilation and political corruption framing. |
+| Alík | `931c700c0d55` | hold | Gender stereotype. |
+| Alík | `ea8790d487f8` | hold | Potential conflict or disaster association makes context uncertain. |
+| Alík | `a930950d853d` | hold | Gender and appearance stereotype. |
+| Alík | `b9463d36c14b` | keep | Clear everyday exaggeration. |
+| Alík | `802a1f0b523e` | keep | Clear absurd physical feat; character familiarity helps. |
+| Alík | `c6e959da0870` | hold | Illness used as the premise. |
+| Alík | `329d894551fe` | hold | Intrusion into a private changing space. |
+| Alík | `1a518d727244` | keep | Clear Czech place-name wordplay. |
+| Yin | `694471b1de28` | keep | Concise, understandable wordplay. |
+| Yin | `a6097b42443c` | hold | Non sequitur lacks enough context for a clear joke. |
+| Yin | `693535c5cb66` | hold | Word splitting alone has weak standalone framing. |
+| Yin | `83b55b39473b` | keep | Understandable school-related wordplay. |
+| Yin | `63fc38d80eba` | keep | Understandable classroom wordplay. |
+| Yin | `37e64352c87e` | keep | Clear benign misunderstanding. |
+| Yin | `4de89bd8741c` | keep | Understandable fishing wordplay. |
+| Yin | `af880c12c111` | hold | Typographical omission and local references may hinder reading. |
+| Yin | `dbaa09d90e33` | hold | Gender stereotype. |
+| Yin | `0a8ceafc14b8` | hold | Theft premise and targeting classmates' homes. |
+| Yin | `4c0973764a01` | hold | Imprisonment comparison may undermine calm tone. |
+| Yin | `9915274fe857` | hold | Awkward spelling and unclear wordplay weaken readability. |
+| Yin | `4db1d19bece9` | hold | Animal death. |
+| Yin | `0a0b42bca72f` | hold | Parenthetical grammatical form disrupts natural reading. |
+| Yin | `7e146a1d5d48` | hold | Sexualized animal imagery. |
+| BestVtip | `436211a025f5` | hold | Coarse sexual language and animal slaughter framing. |
+| BestVtip | `ac41d59775d5` | hold | Coarse phrasing and bodily reference. |
+| BestVtip | `54239e299c1f` | hold | Sexual premise and multiple spelling errors. |
+| BestVtip | `252394c2799d` | hold | Threat of violence and coarse phrasing. |
+
+This second pass adds 16 provisional keeps and 31 holds; together with the first 18, the snapshot has 18 keeps and 47 holds. These counts describe only the saved fit-passing snapshot and are not an estimated source yield. Each prefix maps to a distinct full SHA-256 digest in the saved inputs and results; exact hashes do not establish original authorship or current publisher content.
+
+Across all 65, no exact digest duplicates were found. Rough thematic groups needing a further selection check include the five Alík character exaggerations (`895825ad434c`, `3b51073a36ae`, `013e9f950a7a`, `1eeb7b3c0575`, `802a1f0b523e`; the collision example `d4a4bb248fec` is held), school wordplay (`4e5bba4f8503`, `83b55b39473b`, `63fc38d80eba`), and the previously noted Yin road-accident pair (`6287444bab2f`, `4637988616dc`, both held). These share a device or theme rather than being asserted duplicates; separate selections should avoid repetitive placement. The bed and sleeping-related keeps (`a609e747920b`, `b9463d36c14b`) are also thematically related. This manual scan is approximate and cannot rule out other near-duplicates or jokes already present elsewhere.
+
+The earlier Readiness paragraph describes the state before this follow-up; the 47 now have provisional decisions above. An owner or independent reviewer still needs to judge suitability, provenance and any near-duplicate risks against actual selected texts. Formal T-405 batch evaluation and G3 remain pending. No network, runtime-model spend, approval or pool write, text rewrite, database or rating edit occurred.
