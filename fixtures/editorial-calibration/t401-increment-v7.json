@@ -1,0 +1,25 @@
+{
+  "schema": "t401-increment-v7",
+  "base_manifest": "t401-increment-v5.json",
+  "canonicalization": "UTF-8 JSON, recursively sorted keys, no whitespace, Unicode unescaped; SHA-256",
+  "grouping": "SHA-256 of exact publisher URL; same group split by first 32 bits modulo 5",
+  "rows": [
+    {
+      "type": "sample_summary",
+      "source": "good-good-good",
+      "pointer": {
+        "run": ".local/sampling/runs/2026-11-28T13-42-01-654Z.json",
+        "result_index": 7,
+        "item_index": 84
+      },
+      "item_sha256": "a692bdc76d12a200281744f2fac4245f305884979748989757a9767a03b41cf7",
+      "group_sha256": "ed322f083f46b1fdc8ac045220ebe102e3fbd16fd4d1ec8f90d56ed0bc66ee15",
+      "split": "development",
+      "label": "exclude",
+      "reason": "rescue centers an elephant calf lacking the milk needed to survive",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    }
+  ]
+}
