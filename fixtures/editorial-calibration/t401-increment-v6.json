@@ -1,0 +1,26 @@
+{
+  "schema": "t401-increment-v6",
+  "base_manifest": "t401-increment-v5.json",
+  "scope_note": "Separate replay-feed summary case; not a T-103 archive row. No owner rating.",
+  "canonicalization": "body SHA-256 over saved bytes; item SHA-256 over Python ElementTree.tostring(item, encoding=\"utf-8\")",
+  "grouping": "SHA-256 of exact publisher URL; first 32 bits modulo 5 determine provisional split after identity audit",
+  "rows": [
+    {
+      "type": "replay_feed_summary",
+      "source": "the-optimist-daily",
+      "pointer": {
+        "body": ".local/t501-captures/20261203T220252Z/bodies/b6633aca1a0325f540e85e50e0f0ac4455b7eea0946a9bbc84966824cb199cad",
+        "item_index": 1
+      },
+      "body_sha256": "b6633aca1a0325f540e85e50e0f0ac4455b7eea0946a9bbc84966824cb199cad",
+      "item_sha256": "a79aa881466cae7228ad6923cd2d2b9f98696db8fe2899674375e5f7be86e5ce",
+      "group_sha256": "1dbadd7376b7a62c17249ec5a57607b5dbb48c3b250556aca28557fdd9e59469",
+      "split": "development",
+      "label": "exclude",
+      "reason": "treatment progress framed around central acute leukemia and limited survival",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "summary_only"
+    }
+  ]
+}
