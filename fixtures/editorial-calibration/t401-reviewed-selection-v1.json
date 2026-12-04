@@ -1,0 +1,102 @@
+{
+  "schema": "t401-reviewed-selection-v1",
+  "status": "proposal_pending_sol_signoff",
+  "review_sources": [
+    "docs/tasks/T-401-label-review.md",
+    "docs/tasks/T-401-grouping-review.md"
+  ],
+  "deferred": [
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 2,
+      "group_sha256": "d3a9cd3675249f423cb493638668163c770255d8f14626e71654ac14bb8c8e73"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 4,
+      "group_sha256": "908a78ce1f7a1905ec4574a3e7bcd7f11c7560da0efe7055e193272b525d1f37"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 5,
+      "group_sha256": "8cf8934bd1c11dcf9328320e25f7899ad521d48746a2637481ca90da4767592d"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 9,
+      "group_sha256": "80fb9865b68d295e9a4e40f30947435c3c05b7e4e113268eecf5b9648c21368b"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 10,
+      "group_sha256": "a5297f9bcc2bd62dcf5f51887373627196bdaae1165652c106808226ab10485d"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 11,
+      "group_sha256": "3894bb6916979523edc04664ec6068df9b0d5c13a3893840909fce86d6d1a560"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 12,
+      "group_sha256": "328153fed65816e66368dfeaf838581d2ba4914cb8d50c8a4b580a4d7eac61fa"
+    },
+    {
+      "manifest": "t401-increment-v2.json",
+      "row": 13,
+      "group_sha256": "161bb50f43601cb71a0d65d7e6cae7ba4b43b3a58de8f013fb032a668f5b57d9"
+    },
+    {
+      "manifest": "t401-increment-v3.json",
+      "row": 2,
+      "group_sha256": "d3be46be9f751bacc0b7c889a9bd83d08f06bc6dbc5d74796a494ae8517c54c5"
+    },
+    {
+      "manifest": "t401-increment-v3.json",
+      "row": 65,
+      "group_sha256": "d38e781e69fd269d5ac7a74e9c9ea08c3586dfa1a0ceaa22ffc1ea65c01ffd17"
+    },
+    {
+      "manifest": "t401-increment-v3.json",
+      "row": 66,
+      "group_sha256": "0d2a7909fe048be4c5149874231058065cb7193e85c598e0706f529a62e1ff48"
+    },
+    {
+      "manifest": "t401-increment-v4.json",
+      "row": 3,
+      "group_sha256": "59c3b32d1b1f8fdbfd3459f63572ff1c39e0e2aecd1b03a57dfb82eaaa14fa02"
+    },
+    {
+      "manifest": "t401-increment-v8.json",
+      "row": 5,
+      "group_sha256": "bace86c86ebf422f37e12d79c80af7a2401ca8b8ba79afcd693030cb8d752d18"
+    },
+    {
+      "manifest": "t401-increment-v9.json",
+      "row": 4,
+      "group_sha256": "fcfb191bce7f3019d72716ccb34a328cb6f4d5b6f99471f0146afaf98b8b0d41"
+    },
+    {
+      "manifest": "t401-increment-v11.json",
+      "row": 6,
+      "group_sha256": "6c2a5342884eaeb93272053d9c72aed7b45532d77f26d559c8fcd52d6ae46527"
+    }
+  ],
+  "incidents": [
+    {
+      "id": "haiti-earthquake-2010",
+      "members": [
+        {
+          "manifest": "t401-increment-v8.json",
+          "row": 2,
+          "group_sha256": "e1f9320614514fd1f9ca525c7c6f90068adb6a824753de1a60a0f052cca346b0"
+        },
+        {
+          "manifest": "t401-increment-v9.json",
+          "row": 7,
+          "group_sha256": "4d3081735d5a857a235891c80157d3748e51900129e125b4561c5f71b4c8b7f9"
+        }
+      ]
+    }
+  ]
+}

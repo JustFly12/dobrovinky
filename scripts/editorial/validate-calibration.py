@@ -49,10 +49,11 @@ def normalized(url):
             tuple(sorted((k, v) for k, v in parse_qsl(parsed.query) if not k.startswith('utm_'))))
 
 
-def validate(paths):
+def validate(paths, reviewed=None):
     counts = Counter()
     seen = {}
     ignored = 0
+    cases = {}
     for path in paths:
         manifest = json.loads(path.read_text(encoding='utf-8'))
         if not isinstance(manifest.get('rows'), list):
@@ -109,6 +110,7 @@ def validate(paths):
                 split = 'held_out' if int(group[:8], 16) % 5 == 0 else 'development'
                 if row['split'] != split:
                     raise ValueError('split mismatch')
+                cases[(path.name, number)] = (group, kind, split, row['hard_negative'], row['label'])
                 counts[(kind, split, row['hard_negative'])] += 1
             except (KeyError, TypeError, IndexError, ValueError, OSError, ET.ParseError) as exc:
                 raise ValueError(f'{location}: {type(exc).__name__}: {exc}') from exc
@@ -118,17 +120,70 @@ def validate(paths):
             print(f'{kind} {split}: {total} cases, {counts[kind, split, True]} hard negatives')
     print(f'Total: {sum(counts.values())} cases, {sum(v for (_, _, n), v in counts.items() if n)} hard negatives')
     print(f'Desk snapshots skipped (unlabelled; ratings not accessed): {ignored}')
+    if reviewed is not None:
+        validate_reviewed(reviewed, cases)
+
+
+def validate_reviewed(path, cases):
+    overlay = json.loads(path.read_text(encoding='utf-8'))
+    if overlay.get('schema') != 't401-reviewed-selection-v1' or overlay.get('status') != 'proposal_pending_sol_signoff':
+        raise ValueError('invalid reviewed selection schema or status')
+    if not isinstance(overlay.get('deferred'), list) or not isinstance(overlay.get('incidents'), list):
+        raise ValueError('invalid reviewed selection arrays')
+    used = set()
+    def resolve(ref):
+        if not isinstance(ref, dict) or set(ref) != {'manifest', 'row', 'group_sha256'}:
+            raise ValueError('invalid overlay row')
+        if not isinstance(ref['manifest'], str) or type(ref['row']) is not int:
+            raise ValueError('invalid overlay row reference')
+        key = (ref['manifest'], ref['row'])
+        if key not in cases or cases[key][0] != ref['group_sha256']:
+            raise ValueError('unknown overlay row or digest mismatch')
+        if key in used:
+            raise ValueError('repeated or conflicting overlay row')
+        used.add(key)
+        return key
+    deferred = set()
+    for ref in overlay['deferred']:
+        key = resolve(ref)
+        if not cases[key][3]:
+            raise ValueError('deferred row is not a proposed hard negative')
+        deferred.add(key)
+    incidents = []
+    ids = set()
+    for incident in overlay['incidents']:
+        if not isinstance(incident, dict) or set(incident) != {'id', 'members'} or not isinstance(incident['id'], str) or not incident['id'] or incident['id'] in ids:
+            raise ValueError('invalid or repeated incident id')
+        ids.add(incident['id'])
+        if not isinstance(incident['members'], list) or len(incident['members']) < 2:
+            raise ValueError('incident needs at least two members')
+        members = [resolve(ref) for ref in incident['members']]
+        split = 'development' if any(cases[key][2] == 'development' for key in members) else 'held_out'
+        incidents.append((members, split))
+    selected = set(cases) - deferred
+    splits = {key: cases[key][2] for key in selected}
+    for members, split in incidents:
+        for key in members:
+            splits[key] = split
+    groups = len(selected) - sum(len(members) - 1 for members, _ in incidents)
+    negatives = sum(cases[key][3] for key in selected)
+    print(f'Reviewed proposal: {len(selected)} admissible cases, {negatives} hard negatives, {groups} evaluation groups')
+    print(f'Reviewed splits: {sum(v == "development" for v in splits.values())} development cases, {sum(v == "held_out" for v in splits.values())} held-out cases; incident members coassigned')
+    for label in ('retrieve_full', 'exclude'):
+        print(f'Reviewed stage {label}: {sum(cases[key][4] == label for key in selected)} cases')
+    print('retrieve_full means acquisition required only; it is not a good-story or publication judgment. Pending Sol signoff.')
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('manifests', nargs='*', type=Path, help='optional manifests; defaults to all increments')
+    parser.add_argument('--reviewed', type=Path, help='validate an additive reviewed selection proposal')
     args = parser.parse_args()
     paths = args.manifests or sorted((ROOT / 'fixtures/editorial-calibration').glob('t401-increment-v*.json'))
     if not paths:
         parser.error('no manifests found')
     try:
-        validate(paths)
+        validate(paths, args.reviewed)
     except (ValueError, OSError, json.JSONDecodeError) as exc:
         print(f'Validation failed: {exc}', file=sys.stderr)
         return 1
