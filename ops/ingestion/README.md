@@ -50,6 +50,29 @@ DOBROVINKY_NEWS_HTTP_TEST=1 npm test -- tests/editorial/news-e2e.test.ts tests/e
 
 The Compose check parses the deployment template with blank writer fields. The CLI test intercepts the hosted HTTP transport and the cycle tests use recorded and synthetic fixture responses. Local `ingestion-tick --file FILE`, `ingestion-tick` with `DOBROVINKY_LOCAL_DB`, and `ingestion-seed --file FILE` remain available. Hosted mode rejects `--file` and the seed command.
 
+## Local operator status
+
+From the repository root, point the command at an existing migrated SQLite file,
+such as a disposable restore copy.
+
+```sh
+npm run --silent worker -- ingestion-status --file /path/to/restore-copy.sqlite
+```
+
+The command reads one SQLite snapshot and prints JSON. Each recorded job shows
+its latest attempt, outcome, last successful completion and recorded retry time.
+A null outcome means the latest attempt has no recorded completion. Configured
+news and link sources show enablement, poll times, consecutive failures and
+the last stored poll reason. A null next poll time means no due time was recorded.
+Keep the report in the trusted operator session.
+
+Article counts cover releases during the current Prague day (including releases
+later withdrawn) and held or rejected discoveries grouped by reason. The local
+budget ledger shows UTC day and month balances in micro-USD. Unknown charges
+are included in reserved amounts. Remaining funds reflect the local cap minus
+confirmed and reserved amounts. A frozen ledger pauses further usage even when
+that arithmetic leaves a positive balance. Job and poll timestamps are UTC.
+
 ## Offline SQLite restore rehearsal
 
 Run from the repository root with Node 22.23.3 and the installed development
@@ -179,8 +202,8 @@ JS
 On 2026-12-04 the command verified the isolated SQLite snapshot, copied media
 and post-snapshot journal replay. The ingestion cycle test also verified that a
 failed feed records one failure in the same tick while successful feeds advance
-their watermarks. The private operator status report and withdrawal CLI remain
-to be implemented. Direct calls to the reader error endpoint returned HTTP 400,
+their watermarks. The withdrawal CLI remains to be implemented. Direct calls
+to the reader error endpoint returned HTTP 400,
 409 and 503 with `noindex` and `no-store` headers.
 Nightly fenced export, encrypted backup generations and hosted recovery still
 need operational validation. [Operations contract](../../docs/architecture/contracts.md#operations-backup-and-verification)

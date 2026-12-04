@@ -1,11 +1,15 @@
 if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("Usage: npm run worker -- ingestion-seed|ingestion-tick|jokes-seed|jokes-import [--file FILE] [--manifest FILE]");
+  console.log("       npm run worker -- ingestion-status --file FILE");
   console.log("       npm run worker -- ingestion-tick --hosted");
   console.log("       npm run worker -- news-tick --hosted|--file FILE");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
 } else {
   try {
-    if (process.argv[2] === "news-tick") {
+    if (process.argv[2] === "ingestion-status") {
+      const { runStatusCli } = await import("./ingestion/status.ts");
+      console.log(JSON.stringify(await runStatusCli(process.argv.slice(3)), null, 2));
+    } else if (process.argv[2] === "news-tick") {
       const { runNewsCli } = await import("./editorial/cli.ts");
       console.log(JSON.stringify(await runNewsCli(process.argv.slice(2))));
     } else if (process.argv[2].startsWith("jokes-")) {
@@ -20,7 +24,8 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
     }
   } catch (error) {
     if (error instanceof Error && ["Unknown worker command", "Invalid fetch timeout", "Invalid hosted ingestion configuration",
-      "Release tick requires --policy-version", "Invalid refresh configuration"].includes(error.message)) {
+      "Release tick requires --policy-version", "Invalid refresh configuration",
+      "ingestion-status requires --file FILE"].includes(error.message)) {
       console.error(error.message);
     } else {
       console.error("Worker failed. Verify the database, schema and configured route.");
