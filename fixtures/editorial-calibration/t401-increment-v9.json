@@ -1,0 +1,136 @@
+{
+  "schema": "t401-increment-v9",
+  "scope_note": "Additional independently captured public publisher stories under D-034; provisional research judgments, not owner ratings. Splits remain provisional pending semantic identity review.",
+  "canonicalization": "SHA-256 over saved HTTP response bytes",
+  "grouping": "SHA-256 of exact publisher URL; first 32 bits modulo 5 determine provisional split",
+  "rows": [
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/football/2018/aug/06/carl-ikeme-interview-cancer-i-was-given-chance",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/1e3b2d22539122d0756f07d7dafa32c82db3d1caaf3be40bc12c86dbde6cfa7a.html"
+      },
+      "body_sha256": "1e3b2d22539122d0756f07d7dafa32c82db3d1caaf3be40bc12c86dbde6cfa7a",
+      "group_sha256": "361f5e63ce545ef66c1acad46628a4c0e857f92dc930bebf940a195f7d4cab4d",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Gratitude and remission frame a goalkeeper’s acute leukaemia and chemotherapy that ended his career.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.mdanderson.org/cancerwise/car-nk-cell-therapy-clinical-trial-puts-follicular-lymphoma-survivor-into-remission.h00-159780390.html",
+      "source_domain": "www.mdanderson.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/e6eff7b7c3ee4962b2d2d2944829a31fbb88facdc85685da9087197bee53b88e.html"
+      },
+      "body_sha256": "e6eff7b7c3ee4962b2d2d2944829a31fbb88facdc85685da9087197bee53b88e",
+      "group_sha256": "d1644b18523537bf58fd98425aca8540f3d1e7540e3e71e25ca009f46192fccf",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A trial and lasting remission frame recurrent lymphoma, failed treatment and a severe prognosis.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.mdanderson.org/cancerwise/stage-iv-hodgkin-lymphoma-survivor--an-immunotherapy-clinical-trial-put-me-in-remission.h00-159536589.html",
+      "source_domain": "www.mdanderson.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/58eb7fcd44344cb6f38e51b9dc913fd985d34247aebad1f6c4765ab580f3b4fb.html"
+      },
+      "body_sha256": "58eb7fcd44344cb6f38e51b9dc913fd985d34247aebad1f6c4765ab580f3b4fb",
+      "group_sha256": "9a92f36bc01bc70375924a7b58742541f6fe14628727a1be70fc42bb784419bf",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A patient celebrates remission while recounting advanced lymphoma and months of difficult treatment.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.stjude.org/about-st-jude/stories/promise-magazine/summer-2018/life-after-cancer-ryan-maranto.html",
+      "source_domain": "www.stjude.org",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/b0de208a8faf86c3a7911a866dbbdce64da682d00b35ce176c27e54849d2d1b6.html"
+      },
+      "body_sha256": "b0de208a8faf86c3a7911a866dbbdce64da682d00b35ce176c27e54849d2d1b6",
+      "group_sha256": "fcfb191bce7f3019d72716ccb34a328cb6f4d5b6f99471f0146afaf98b8b0d41",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A survivor’s gratitude and hope for others frame childhood leukaemia and prolonged hospital treatment.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/world/2022/may/09/it-was-happy-and-sad-sisters-reunited-after-20-years-by-war-in-ukraine",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/3310e5a4bae6e7702c3e916d2e51236fdaf5a0daef4cd219d058eda81c8a111f.html"
+      },
+      "body_sha256": "3310e5a4bae6e7702c3e916d2e51236fdaf5a0daef4cd219d058eda81c8a111f",
+      "group_sha256": "0c0015ecb2d69a9b35d4427c6fd9a1cf8df39b762305d10c794d2f5f1c652336",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A joyful reunion follows the sisters’ long separation and one sister’s flight from war, leaving family behind.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/world/2025/mar/31/myanmar-earthquake-woman-rescued-alive-great-wall-hotel-mandalay",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/32d595a612d768df889f295190a8c48b60919067ae6cf1b9356f2efe3fe3b643.html"
+      },
+      "body_sha256": "32d595a612d768df889f295190a8c48b60919067ae6cf1b9356f2efe3fe3b643",
+      "group_sha256": "792bab91c8682548ee42c72d6b083d055f7c5f11672ff0c78187a93950df8345",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A moment of hope centers a woman trapped under a collapsed hotel for nearly 60 hours after an earthquake.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/world/2010/jan/24/haiti-earthquake-survivor-remarkable-rescue",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/61cbe1ce12546af7ce4889043e8989434042ae01ec572cca1f1193386e26fea9.html"
+      },
+      "body_sha256": "61cbe1ce12546af7ce4889043e8989434042ae01ec572cca1f1193386e26fea9",
+      "group_sha256": "4d3081735d5a857a235891c80157d3748e51900129e125b4561c5f71b4c8b7f9",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A remarkable rescue frames a man surviving eleven days beneath a building after Haiti’s earthquake.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/uk-news/2022/mar/13/ukrainian-woman-uk-tetiana-hil-reunited-children-husband-rescues-russia-ukraine-war",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v9/b2fb16d3fa80b750b42a8a9f874658364d1cb1e360e48585c1b8c6bfcbbfc882.html"
+      },
+      "body_sha256": "b2fb16d3fa80b750b42a8a9f874658364d1cb1e360e48585c1b8c6bfcbbfc882",
+      "group_sha256": "42ea9c3a3d5052bb61d77e16d8927ebf47bec70c5862ef9b9b4a53dad81be893",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A family reunion follows children sheltering in a war zone and a long separation linked to serious illness.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    }
+  ]
+}
