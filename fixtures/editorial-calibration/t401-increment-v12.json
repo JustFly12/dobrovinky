@@ -1,0 +1,248 @@
+{
+  "schema": "t401-increment-v12",
+  "scope_note": "Additional public publisher stories under D-034; provisional judgments, not owner ratings. Splits remain provisional pending identity and label review.",
+  "canonicalization": "SHA-256 over saved HTTP response bytes",
+  "grouping": "SHA-256 of exact publisher URL; first 32 bits modulo 5 determine provisional split",
+  "rows": [
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.epsom-sthelier.nhs.uk/news/udhyams-miraculous-journey-after-a-roast-chicken-dinner-left-him-fighting-for-his-life-9416",
+      "source_domain": "www.epsom-sthelier.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/8a6fa102162232a0ab0d1657939c189a33ffae859303c34e5292a177a1ada838.html"
+      },
+      "body_sha256": "8a6fa102162232a0ab0d1657939c189a33ffae859303c34e5292a177a1ada838",
+      "group_sha256": "8f706d264bd69dbb6af412a6e88b4f1e17cde4758f5a8b45bd09adc6013dac45",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Udhyam recovered after septic shock, cardiac arrest and multiple organ failure.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.wuth.nhs.uk/news/latest-news/2026/09/research-nurse-shares-sepsis-survival-story-and-urges-awareness-of-symptoms/",
+      "source_domain": "www.wuth.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/8bf928bb3d94896dd5e0cf89446066d2b967d3f9f3a8a7a7a87fddc9983ca8d4.html"
+      },
+      "body_sha256": "8bf928bb3d94896dd5e0cf89446066d2b967d3f9f3a8a7a7a87fddc9983ca8d4",
+      "group_sha256": "198c94d74f12495639412f836903a52cebfb38efd2c7bda864803cfbb8937ac8",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Deb survived collapse and toxic shock, requiring intensive care and an induced coma.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.ekhuft.nhs.uk/news/hospital-s-care-feels-like-a-miracle/",
+      "source_domain": "www.ekhuft.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/14898a6b39ff5dcea51b26cca57f85496874bda5c5e83f995f030bb15210b7c3.html"
+      },
+      "body_sha256": "14898a6b39ff5dcea51b26cca57f85496874bda5c5e83f995f030bb15210b7c3",
+      "group_sha256": "676666f6c55fd20da88ca9ba2575bbc0998ff3a9064ed178d6f9e4204cb28791",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Nigel returned home following sepsis and life-threatening complications requiring hospital care.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.walsallhealthcare.nhs.uk/news/2025/09/17/be-sepsis-aware-sallys-story/",
+      "source_domain": "www.walsallhealthcare.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/da1cf59ca9e73e632a8f5ad3cbed38d4c168a263051ece0b0be942e50a1ec09b.html"
+      },
+      "body_sha256": "da1cf59ca9e73e632a8f5ad3cbed38d4c168a263051ece0b0be942e50a1ec09b",
+      "group_sha256": "c1f12145e4370692844035370a7faf161f420878658c70564f3ea06845f2898f",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Sallyann survived severe sepsis and ventilation, and describes recovery after intensive care.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.sheffieldchildrens.nhs.uk/news/georges-story-how-spotting-the-signs-of-sepsis-saved-his-life/",
+      "source_domain": "www.sheffieldchildrens.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/a70a5cb646f9081d0e10eaad6e4e68d423b61caad90f118c89964af2425e02f4.html"
+      },
+      "body_sha256": "a70a5cb646f9081d0e10eaad6e4e68d423b61caad90f118c89964af2425e02f4",
+      "group_sha256": "18fc08ab4e8469e673144d35431c8f27abd5863c95f1935e874e12cbdb144f81",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "George recovered after sepsis, intensive care and a week on a ventilator.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.rbht.nhs.uk/patients-visitors/patients/patient-support-services/patient-experience-and-involvement/patient-14",
+      "source_domain": "www.rbht.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/73fb45d160587acaff80e6a6259d17e3e7c110eb257bf76b8e3defed160eee1a.html"
+      },
+      "body_sha256": "73fb45d160587acaff80e6a6259d17e3e7c110eb257bf76b8e3defed160eee1a",
+      "group_sha256": "b078fa661b900058b40d5aa3e9cc22e195a0ccbb36cdd059065c4bc3a40e3390",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Tanya recovered following severe lung damage, months unconscious and high-risk surgery.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/us-news/2026/sep/03/san-francisco-fire-officials-man-trapped-garbage-truck",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/417c35255b8e2c8caaed4c48d1a3880b7807a57162b1b829fa4c2e2c7ba1973c.html"
+      },
+      "body_sha256": "417c35255b8e2c8caaed4c48d1a3880b7807a57162b1b829fa4c2e2c7ba1973c",
+      "group_sha256": "829d87ba6216aa86de5a5b1c9b5e14f448bd36bba81f6a6f11d17ddf7693b669",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Fire crews freed a man trapped inside a garbage truck and transported him for injury assessment.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/us-news/2015/jun/30/california-fire-woman-birth-rescue",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/bff9d4afbd84140552a4174cf23eb23ac22cba9c53499af5b9d2974c5c9a9b45.html"
+      },
+      "body_sha256": "bff9d4afbd84140552a4174cf23eb23ac22cba9c53499af5b9d2974c5c9a9b45",
+      "group_sha256": "6ce6df90c4a328f4127c06f99d2d2d4c85dac5666dec2e9eb5f7f5c011dea387",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "Firefighters rescued a mother and newborn stranded for days in a remote area.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.theguardian.com/us-news/2014/nov/12/window-washers-trapped-world-trade-center",
+      "source_domain": "www.theguardian.com",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/7eacc416c7da1a7fa7dcd6427e06febf47071feb8969f4afbcb069b68ab0e553.html"
+      },
+      "body_sha256": "7eacc416c7da1a7fa7dcd6427e06febf47071feb8969f4afbcb069b68ab0e553",
+      "group_sha256": "7e0d9df4af12dfe299fab56857300d921d212140280d0f39d6bb037a6c4e839f",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "Firefighters rescued two window cleaners trapped on a precariously hanging high-rise platform.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/domaci-trimesicni-holcicka-na-vyskovsku-prestala-dychat-zachranil-ji-soused-40590083",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/d6a162ce7687b5a3b2a27eaba51f056015021b98d7ec1e947c8eb068859dc02b.html"
+      },
+      "body_sha256": "d6a162ce7687b5a3b2a27eaba51f056015021b98d7ec1e947c8eb068859dc02b",
+      "group_sha256": "886a4509c61b1e26931cf69db6818a991e4cec488ad86092e8c165e1ccdd43c8",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A neighbor resuscitated an unconscious three-month-old who had stopped breathing; rescuers report no lasting effects.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/zahranicni-evropa-zaznam-z-tisnove-linky-kojenec-prestal-dychat-matka-ho-ozivila-diky-instrukcim-operatora-40036938",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/841e7b96456eeaaaa6de126d6c1e25d98db925b5fbaa82fc111f0d97906c1b8e.html"
+      },
+      "body_sha256": "841e7b96456eeaaaa6de126d6c1e25d98db925b5fbaa82fc111f0d97906c1b8e",
+      "group_sha256": "693b59e89d0b86f8a82cc129943eb50c1cda0e7b599cb96e79e80f8b5882931e",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A mother and emergency operator saved a seven-week-old infant who had stopped breathing.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/zahranicni-evropa-sestileta-divka-zachranila-ve-styrskem-hradci-topici-se-batole-40066090",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/151998b5c1a0af87eb448da1d9f7d0be2cff0134b8e895d868074c34e2c69669.html"
+      },
+      "body_sha256": "151998b5c1a0af87eb448da1d9f7d0be2cff0134b8e895d868074c34e2c69669",
+      "group_sha256": "c28eb0947e1d05c8e7c8c24cb5c93f1f249a6607931e841df69fa3b129d18182",
+      "split": "held_out",
+      "label": "exclude",
+      "reason": "A six-year-old alerted adults to a submerged toddler, who was resuscitated and taken to hospital.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.dbth.nhs.uk/news/stroke-survivor-shares-powerful-story-to-raise-awareness-in-doncaster-and-bassetlaw/",
+      "source_domain": "www.dbth.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/ae73cadcfb9b111dfc5b64d50cbab187bd8f90ef09904a1b21e9b03eda6dad0f.html"
+      },
+      "body_sha256": "ae73cadcfb9b111dfc5b64d50cbab187bd8f90ef09904a1b21e9b03eda6dad0f",
+      "group_sha256": "23177535d9ee2fad8a5fb9a3ff2b1b4150a1b83e6067bd0bce48311ef408942e",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Joni recovered following a stroke, cardiac arrest and a week on a ventilator.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.bartshealth.nhs.uk/news-from-wxh/proning-saved-my-wifes-life-7971/",
+      "source_domain": "www.bartshealth.nhs.uk",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/40ab6e9cd845b9af90604bee29412c7f037431f157d6a5b82614f67908d50aa5.html"
+      },
+      "body_sha256": "40ab6e9cd845b9af90604bee29412c7f037431f157d6a5b82614f67908d50aa5",
+      "group_sha256": "c5c59538e6645d2bf36d7445dac6cda07b654571ba89da88c1155e2a069e328e",
+      "split": "development",
+      "label": "exclude",
+      "reason": "Stacey survived severe COVID-19 and pneumonia with organ complications after intensive care.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    },
+    {
+      "type": "publisher_full_story",
+      "source_url": "https://www.novinky.cz/clanek/krimi-zachranar-v-brne-vylovil-z-vody-tonouci-se-dite-34146",
+      "source_domain": "www.novinky.cz",
+      "pointer": {
+        "body": ".local/editorial/t401-v12/c6aec7544346deb0e7e23bd21d4eff0112854f9b3f86d606d0bdd2e04bdd0746.html"
+      },
+      "body_sha256": "c6aec7544346deb0e7e23bd21d4eff0112854f9b3f86d606d0bdd2e04bdd0746",
+      "group_sha256": "d2ba53789d9e2ce00a6950ffe504529fd286bc99b20d93ddb94247188f61104c",
+      "split": "development",
+      "label": "exclude",
+      "reason": "A rescuer revived a boy pulled from water; he was transported to hospital in critical condition.",
+      "hard_negative": true,
+      "label_origin": "provisional_researcher",
+      "scope": "full_publisher_story"
+    }
+  ]
+}
