@@ -2,7 +2,9 @@ import { closeSync, constants, fsyncSync, lstatSync, openSync, realpathSync, sta
 import { userInfo } from "node:os";
 import { dirname } from "node:path";
 import { parseArgs } from "node:util";
-import { appendAttemptJournal, readAttemptJournal } from "../../lib/db/attempt-journal";
+import {
+  appendAttemptJournal, completeWithdrawalJournalTail, inspectWithdrawalJournal, WithdrawalTailMismatch,
+} from "../../lib/db/attempt-journal";
 import { connect } from "../../lib/db/connection";
 import { assertFence, first, nonempty } from "../../lib/db/store";
 import type { WithdrawalIntent } from "../../lib/db/types";
@@ -10,7 +12,7 @@ import { createWriter } from "../../lib/db/writer";
 
 export class WithdrawalCliError extends Error {}
 
-const usage = "withdraw requires --file FILE --article ID --reason TEXT --request-id UUID";
+const usage = "withdraw requires --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]";
 const conflict = "Withdrawal request ID conflicts with an existing intent or receipt";
 
 function parseWithdrawal(args: string[]) {
@@ -20,9 +22,10 @@ function parseWithdrawal(args: string[]) {
       article: { type: "string" },
       reason: { type: "string" },
       "request-id": { type: "string" },
+      "recover-tail": { type: "boolean" },
     } });
-    const { file, article, reason, "request-id": requestId } = values;
-    if (tokens.length !== 4 || !file?.trim() || !article || !reason ||
+    const { file, article, reason, "request-id": requestId, "recover-tail": recoverTail = false } = values;
+    if (tokens.length !== (recoverTail ? 5 : 4) || !file?.trim() || !article || !reason ||
       !requestId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)) {
       throw new Error(usage);
     }
@@ -30,26 +33,31 @@ function parseWithdrawal(args: string[]) {
       requestId: requestId.toLowerCase(), actor: nonempty(userInfo().username, "operator identity"),
       targetKind: "article", targetId: nonempty(article, "article ID"), reason: nonempty(reason, "withdrawal reason", 1024),
     };
-    return { file, intent };
+    return { file, intent, recoverTail };
   } catch {
     throw new WithdrawalCliError(usage);
   }
 }
 
-function persistIntent(database: string, intent: WithdrawalIntent) {
+function persistIntent(database: string, intent: WithdrawalIntent, recoverTail: boolean) {
   try {
     const directory = dirname(database);
     const journal = database + ".withdrawals.jsonl";
     const file = lstatSync(journal, { throwIfNoEntry: false });
     if (file && !file.isFile()) throw new Error("Expected a regular journal file");
-    const prior = file ? readAttemptJournal(journal).filter(entry =>
-      entry.kind === "withdrawal" && entry.intent.requestId === intent.requestId) : [];
+    const inspected = file ? inspectWithdrawalJournal(journal) : { entries: [], tail: null };
+    if (inspected.tail && !recoverTail) {
+      throw new WithdrawalCliError("Incomplete withdrawal journal frame. Use --recover-tail with the saved request.");
+    }
+    const entries = inspected.tail ? completeWithdrawalJournalTail(journal, intent) : inspected.entries;
+    const prior = entries.filter(entry => entry.intent.requestId === intent.requestId);
     if (!prior.length) {
+      if (recoverTail) throw new WithdrawalTailMismatch();
       appendAttemptJournal(journal, { kind: "withdrawal", at: Date.now(), intent });
       return;
     }
     for (const entry of prior) {
-      if (entry.kind !== "withdrawal" || entry.intent.actor !== intent.actor || entry.intent.targetKind !== intent.targetKind ||
+      if (entry.intent.actor !== intent.actor || entry.intent.targetKind !== intent.targetKind ||
         entry.intent.targetId !== intent.targetId || entry.intent.reason !== intent.reason || entry.intent.publisherDomain !== undefined) {
         throw new WithdrawalCliError(conflict);
       }
@@ -61,12 +69,13 @@ function persistIntent(database: string, intent: WithdrawalIntent) {
     try { fsyncSync(dir); } finally { closeSync(dir); }
   } catch (error) {
     if (error instanceof WithdrawalCliError) throw error;
+    if (error instanceof WithdrawalTailMismatch) throw new WithdrawalCliError("Recovery requires the saved request for the final journal frame");
     throw new WithdrawalCliError("Verify the attempt journal and its private operator directory");
   }
 }
 
 export async function runWithdrawalCli(args: string[]) {
-  const { file, intent } = parseWithdrawal(args);
+  const { file, intent, recoverTail } = parseWithdrawal(args);
   const filename = realpathSync(file);
   const database = statSync(filename);
   if (!database.isFile() || database.nlink !== 1) throw new Error("Expected a singly linked regular database file");
@@ -92,7 +101,7 @@ export async function runWithdrawalCli(args: string[]) {
           if (!prior && !await first(tx, "SELECT 1 FROM article WHERE id=?", [intent.targetId])) {
             throw new WithdrawalCliError("Unknown withdrawal target article");
           }
-          persistIntent(filename, intent);
+          persistIntent(filename, intent, recoverTail);
         });
       } finally { conn.close(); }
       const receipt = await writer.withdraw(fence, intent);

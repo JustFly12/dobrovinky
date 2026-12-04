@@ -5,7 +5,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       npm run worker -- ingestion-tick --hosted");
   console.log("       npm run worker -- news-tick --hosted|--file FILE");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
-  console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID");
+  console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]");
 } else {
   try {
     if (process.argv[2] === "ingestion-status") {

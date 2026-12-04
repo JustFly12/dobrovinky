@@ -340,7 +340,9 @@ npm run --silent worker -- withdraw --file "$database" --article "$article_id" \
 
 The database must be in a directory owned by the operator with owner-only
 permissions, such as mode 0700. Use the ignored `.local/` directory or a private
-location outside the checkout. The CLI uses the OS username as the actor. It
+location outside the checkout. Keep the resolved path and its ancestors stable
+and controlled by trusted accounts or the OS. Untrusted accounts must be unable
+to replace or rename any component. The CLI uses the OS username as the actor. It
 resolves the database path and writes to the adjacent
 `<canonical-database-filename>.withdrawals.jsonl` file with owner-only
 permissions. The fenced writer removes the article from public text
@@ -358,6 +360,42 @@ attempt journal. Include withdrawals committed after the snapshot and any
 pending intents, including intents recorded before the snapshot. Pass them to
 `beginRestoredIncarnation` before admitting readers, as in the
 [restore rehearsal](#offline-sqlite-restore-rehearsal).
+
+### Recover an interrupted withdrawal journal write
+
+Ordinary withdrawal and journal reads require complete newline-terminated
+records. A crash during a write can leave one unfinished record at the end.
+Keep a private copy of that journal before recovery. If your operator record
+identifies the last request, repeat its exact command with `--recover-tail`
+under the original OS account. The command verifies all complete records and
+every surviving byte of the final record before writing its missing suffix.
+If the timestamp itself was interrupted, recovery fills in its missing digits.
+Even an early tail that contains no UUID or article ID requires the operator
+record to establish the exact request. Inspect and reconcile any uncertainty
+before using this option.
+
+On an isolated restore, pause writers and inspect the private journal copy from
+the repository root. Set `withdrawal_journal_copy` to that copy's path.
+
+```sh
+WITHDRAWAL_JOURNAL_COPY="$withdrawal_journal_copy" node --import tsx --input-type=module <<'JS'
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { inspectWithdrawalJournal } = require('./lib/db/attempt-journal.ts');
+const result = inspectWithdrawalJournal(process.env.WITHDRAWAL_JOURNAL_COPY);
+console.log(JSON.stringify({ verifiedWithdrawals: result.entries.length, tail: result.tail }));
+JS
+```
+
+In the restore rehearsal, use this result's `entries` to supply the applicable
+withdrawal intents to `beginRestoredIncarnation`. A wholly written record with
+a verified checksum is included even if its final newline is missing. An
+`incomplete` tail leaves the last request unresolved. Replay the earlier
+verified intents on the isolated copy and keep it offline until that request is
+identified and reconciled. A failed checksum requires reconciliation against
+an independently verified journal copy before proceeding. Continue using
+`readAttemptJournal` for model and object attempts.
 
 ## G4 provisioning and activation
 
