@@ -6,6 +6,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       npm run worker -- news-tick --hosted|--file FILE");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
   console.log("       npm run worker -- read-broker --file FILE (requires DOBROVINKY_READ_BROKER_SOCKET and DOBROVINKY_CURSOR_SECRET)");
+  console.log("       npm run worker -- sqlite-wal-anchor --file FILE");
   console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]");
 } else {
   try {
@@ -33,6 +34,15 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
     } else if (process.argv[2] === "read-broker") {
       const { runReadBrokerCli } = await import("./publication/read-broker.ts");
       await runReadBrokerCli(process.argv.slice(3));
+    } else if (process.argv[2] === "sqlite-wal-anchor") {
+      const { SqliteWalAnchorError, runSqliteWalAnchorCli } = await import("./operations/sqlite-wal-anchor.ts");
+      try {
+        await runSqliteWalAnchorCli(process.argv.slice(3));
+      } catch (error) {
+        if (!(error instanceof SqliteWalAnchorError)) throw error;
+        console.error(error.message);
+        process.exitCode = 1;
+      }
     } else if (process.argv[2] === "withdraw") {
       const { WithdrawalCliError, runWithdrawalCli } = await import("./operations/withdraw.ts");
       try {

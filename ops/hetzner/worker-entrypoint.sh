@@ -6,7 +6,7 @@ command=${1:-}
 shift
 admission=unfenced
 case "$command" in
-  ingestion-status|ingestion-activity|read-broker)
+  ingestion-status|ingestion-activity|read-broker|sqlite-wal-anchor)
     ;;
   *)
     if [ "${DOBROVINKY_MAINTENANCE_DB+x}${DOBROVINKY_MAINTENANCE_LOCK+x}" != "" ]; then
