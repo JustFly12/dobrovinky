@@ -52,6 +52,18 @@ The local mixed fixture passed all five mobile widths on the exact reader image.
 
 The same reader and Nginx route remain in service. Roll back to the full fiction showcase by substituting the retained `/srv/dobrovinky-preview/fixture-fiction-showcase-d044-20261205` directory under the same fixture rollback procedure above. That directory has database SHA-256 `de90062455691937b160eba32915713f69ef14cde64e059bc5d8defb4ec8eebc`.
 
+### D-045 real-only reader · 2026-12-05
+
+The first D-045 cutover served the unchanged approved Tatras article and its five photo renditions. Its database SHA-256 is `c748861e47baf25a6575640b82c837578475561c1f106dcf86ba547c735efbc5`. It has one public story, two category memberships and an empty private article table. The retained renditions match their exact digests. The same reader image passed five mobile widths locally. Public HTTPS returned the one-story feed with the credited image and indexing controls. All 14 former fictional article URLs and a former fictional asset URL returned 404. [Public feed](https://91.107.230.6/dobrovinky/) · [Opening edition plan](../superpowers/plans/2026-12-05-t506-real-story-launch.md)
+
+The hub used the same reader container and Nginx route. The previous mixed fixture is retained privately at `/srv/dobrovinky-preview/fixture-d044-mixed-d045-20261205` with its D-044 database digest. Keep it as rollback evidence. The D-045 public edition remains real-only.
+
+### D-045 three-story opening edition · 2026-12-05
+
+The hub added independently checked, manually prepared Czech pieces about Hera and Vokabulář. The archived publisher date and Dobrovinky release date remain separate. The public database was built from the one-story checkpoint and the two Czech projections. It contains three real stories and 15 verified WebPs with no private originals. Its SHA-256 is `030d6d69a841f86f7ffafb3c1db369d5f1678f288414e74b3be534d4033ec655`. The exact reader passed five local phone widths. Public TLS checks passed for the three articles, their categories, sources, credits, all 15 image hashes and indexing controls. Former fictional routes and the private Portland article returned 404. [Hera](https://91.107.230.6/dobrovinky/clanek/hera-stopou-po-dartu) · [Vokabulář](https://91.107.230.6/dobrovinky/clanek/dvacet-let-vokabulare)
+
+The previous one-story fixture is retained at `/srv/dobrovinky-preview/fixture-tatras-only-t506-20261205` and is the real-only rollback target. Use the same scoped reader swap and verify all live routes again. The isolated one-time model trial and temporary foreign-source preview are private. Daily scheduling awaits the owner decision in D-045.
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
