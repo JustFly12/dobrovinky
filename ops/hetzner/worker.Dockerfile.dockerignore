@@ -41,3 +41,4 @@
 !ops/
 !ops/hetzner/
 !ops/hetzner/worker-entrypoint.sh
+!ops/hetzner/maintenance-gate.sh

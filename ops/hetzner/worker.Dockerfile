@@ -22,7 +22,8 @@ COPY worker/jokes/ ./worker/jokes/
 COPY scripts/db/migrate.ts ./scripts/db/migrate.ts
 COPY db/migrations/ ./db/migrations/
 COPY ops/hetzner/worker-entrypoint.sh /usr/local/bin/dobrovinky-worker
-RUN chmod 0555 /usr/local/bin/dobrovinky-worker
+COPY ops/hetzner/maintenance-gate.sh /usr/local/bin/dobrovinky-maintenance
+RUN command -v flock && chmod 0555 /usr/local/bin/dobrovinky-worker /usr/local/bin/dobrovinky-maintenance
 USER node
 ENTRYPOINT ["/usr/local/bin/dobrovinky-worker"]
 

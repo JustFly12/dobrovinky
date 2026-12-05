@@ -1,0 +1,36 @@
+# T-502 local maintenance gate
+
+Offline checkpoint, 2026-12-05. The [writer inventory](T-502-local-writer-fence-inventory.md) identifies the wider mutation surface. This checkpoint adds shared admission to the packaged local writer and exercises exclusive admission with a synthetic backup stand-in. [The single-host backup checklist](T-503-single-host-boundary.md#t-502-single-host-backup-checklist-offline-preparation-2026-12-05) covers the remaining backup work.
+
+## Packaged admission
+
+Declare both `DOBROVINKY_MAINTENANCE_DB` and `DOBROVINKY_MAINTENANCE_LOCK` in the trusted service environment. The first is the exact canonical absolute pathname inside the runtime of the authoritative SQLite database. The second is the canonical absolute path of one persistent lock file. Configure each service and operator to see the same host lock inode. The worker takes shared admission before it execs any packaged mutation command.
+
+| Commands | Admission |
+| --- | --- |
+| `migrate`, `ingestion-seed`, `ingestion-tick`, `news-tick`, `release-tick`, `jokes-seed`, `jokes-import`, `withdraw` | Shared when configured. The command must start its arguments with exactly one `--file FILE` matching the declared path. |
+| `ingestion-status`, `ingestion-activity`, `read-broker` | No gate. The commands retain their existing reader and configuration checks. |
+| `dobrovinky-maintenance exclusive DB -- EXECUTABLE ARG …` | Exclusive. A trusted caller supplies the executable and binds its work to the declared database. |
+
+Both admission modes are immediate. Exit 75 with `Maintenance lock is busy` means contention and no workload startup. Invalid gate configuration returns 78, including partial or empty declarations on mutations and unknown commands when configured. Once admitted, the workload owns its exit status. Two unset variables preserve existing disposable launches without a fence. The explicit gate executable always requires both declarations. The production service definition must require both settings and deny bypass through an unconfigured service or an alternate command. There is no waiter fairness or guarantee that repeated backup retries will beat newly arriving shared admissions. A supervisor or operator should use bounded retries or stop writer admission in a coordinated drain.
+
+## Host and process requirements
+
+- Have the trusted host administrator provision one regular, root-owned and root-group-owned mode 0444 lock file with one hard link in a root-owned directory whose ancestors are root-owned and lack group/world write permission. Keep the directory separate from the writer-writable data, journal and media directories. Use a persistent host-local filesystem with verified Linux `flock` semantics and bind mount the same protected directory read-only into cooperating containers. Do not mount independent copies, rotate, truncate, rename, delete or recreate the lock file during service. A privileged change or mount replacement requires full shutdown and drain before all runtimes are pointed at the new inode.
+- The launcher checks the path, directory ownership and modes, and the file's type, ownership, permissions and link count before opening it read-only. It compares device/inode with the live descriptor and rechecks the pathname after admission. The workload inherits descriptor 9 through each exec. `flock` acts on the open file description, so a separate waiting shell is unnecessary. The nonroot service identities must lack filesystem or mount privileges that bypass the protected directory, and the administrator controls the executable, configuration and mounts.
+- Launch mutating programs directly under the gate, with a supervisor that delivers termination to the workload and reaps its process group or container. Keep descriptor 9 open for the entire mutation lifetime. Run and await all persistent child work under admission or have that child demonstrably inherit and retain the descriptor. Node-spawned children do not inherit descriptor 9 by default. The current raster child receives image bytes for decoding and has no DB/journal/media mutation responsibility. Review future subprocesses, asynchronous timeouts and cleanup before trusting a backup to follow immediately after workload death. Remote attempt settlement still requires journal reconciliation.
+- Apply the same gate to all trusted scripts and direct callers with writer, migrator, journal or media access. This image does not package or wrap `db:init-direct-news`, `scripts/editorial/review-one.ts`, standalone migration outside the worker package, direct library callers, or future GC and operator scripts. Use `dobrovinky-maintenance shared DB -- EXECUTABLE ARG …` with direct exec of the actual writer, or deny those launch paths authority. The wrapper validates the passed DB label. A trusted caller is responsible for making its own arguments and configuration agree with that label. Verify the complete caller inventory, exact target mapping and file permissions during deployment.
+
+## Reproduce the isolated Linux check
+
+Build the worker image from the same curated local context used for the [worker package](T-504-hetzner-production-package-preflight.md), adding `ops/hetzner/maintenance-gate.sh` to the allowed inputs. With the verified dependencies already cached, build with `--network=none --pull=false --platform linux/amd64`. Run the following against the locally built image. The test creates temporary fixtures in the disposable container and drops privileges to the packaged `node` identity.
+
+```sh
+docker run --rm --pull=never --platform linux/amd64 --network none --user root \
+  --mount "type=bind,src=$PWD/scripts/test/local-maintenance-gate.sh,dst=/tmp/gate-test.sh,readonly" \
+  --entrypoint /bin/sh dobrovinky-worker:t502-local-gate /tmp/gate-test.sh
+```
+
+The test holds a real packaged migration in its Node process long enough to attempt competing admissions. All eight packaged mutations then contend with an exclusive synthetic holder while both read CLIs and a broker request remain available. It checks the DB digest and sidecar absence before reader requests, compares the process and lock identities, and exercises release after ordinary exit and SIGKILL. Invalid declarations, mismatched paths, repeated options, a symlink, an unprotected directory and nonroot removal are also tested. The holder creates no snapshot or generation marker. The remaining production checks include actual mount and service identities, journal and attempt cutoffs, media pins, incomplete generations, and encrypted off-host recovery.
+
+The fixture failed against the pre-gate worker, which migrated the mismatched database and returned zero. It passed against local image `sha256:16f87f42c050af8588161fa0120be17f6ee6417db30778f008e8f174ed3b060d` (Linux amd64, Node 22.23.5, util-linux 2.38.1). A separate no-network run mounted one ext4 lock volume read-only in two nonroot containers with capabilities dropped. An exclusive Node holder in the first container caused migration in the second to exit 75. A separate check found no SQLite database or WAL before admission. Killing the exclusive container returned 137, then the ordinary packaged migration applied schema 1–11 and status succeeded. All fixtures and containers were disposable.
