@@ -106,6 +106,12 @@ with the same inputs hit an esbuild pipe failure before migration. The
 identical retry completed the migration, generation and recovery entrypoints
 and every restore assertion.
 
+Independent review verified all 36 bound files and exercised same-length
+corruption of each one. Every corrupt tree was rejected before opening a
+destination, with the prior copy unchanged. The hub ran the exact `2085102`
+fixture archive with the image above, all 458 archive-enabled tests, lint,
+typecheck and security checks successfully.
+
 ## Disposition
 
 The target is destroyed with the container. Replay leaves both retained
