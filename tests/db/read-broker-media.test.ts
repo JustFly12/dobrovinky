@@ -53,8 +53,9 @@ async function fixture() {
   const route = await import('../../app/media/[digest]/[file]/route');
   const broker = await startReadBroker({ filename, socketPath, cursorKey, media: { directory: await realpath(root), bucket, ownerUid, mediaGroup } });
   cleanup.push(broker.close);
-  const request = (digest: string, role: string, method: 'GET' | 'HEAD' = 'GET', url = `${routeBase}/${digest}/${role}.webp`) =>
-    route[method](new Request(url, { method }), { params: Promise.resolve({ digest, file: role + '.webp' }) });
+  const request = (digest: string, role: string, method: 'GET' | 'HEAD' = 'GET',
+    url = `${routeBase}/${digest}/${role}.webp`, headers?: HeadersInit) =>
+    route[method](new Request(url, { method, headers }), { params: Promise.resolve({ digest, file: role + '.webp' }) });
   return { ...fixture, published, held, directory, filename, socketPath, broker, request };
 }
 
@@ -109,6 +110,37 @@ it('delivers only exact published pairs through the prefixed route and retains t
   await writer.withdraw(fence, { requestId: randomUUID(), targetKind: 'article', targetId: published.slug,
     actor: 'fixture', reason: 'Broker media fixture withdrawal' });
   expect((await request(digest, role)).status).toBe(200);
+});
+
+it('honors conditional GET and HEAD only after the broker verifies the published object', async () => {
+  const { broker, directory, published, held, request } = await fixture();
+  const [{ digest, role }] = published.manifest;
+  const [unpublished] = held.manifest;
+  const etag = `"${digest}"`;
+  for (const method of ['GET', 'HEAD'] as const) {
+    for (const value of [etag, ` , "other,tag", W/${etag}, `, '*']) {
+      const response = await request(digest, role, method, undefined, { 'If-None-Match': value });
+      expect(response.status).toBe(304);
+      expect(response.body).toBeNull();
+      expect(response.headers.get('etag')).toBe(etag);
+      expect(response.headers.get('cache-control')).toBe('public, max-age=31536000, immutable');
+      expect(response.headers.has('content-length')).toBe(false);
+    }
+    for (const value of ['"other"', `${etag}, broken`, `*, ${etag}`]) {
+      expect((await request(digest, role, method, undefined, { 'If-None-Match': value })).status).toBe(200);
+    }
+    for (const value of ['*', `"${unpublished.digest}"`]) {
+      const response = await request(unpublished.digest, unpublished.role, method, undefined, { 'If-None-Match': value });
+      expect(response.status).toBe(404);
+      expect(response.headers.get('cache-control')).toContain('no-store');
+    }
+  }
+  await rm(join(directory, digest + '.webp'));
+  expect((await request(digest, role, 'GET', undefined, { 'If-None-Match': etag })).status).toBe(503);
+  await broker.close();
+  const unavailable = await request(digest, role, 'HEAD', undefined, { 'If-None-Match': etag });
+  expect(unavailable.status).toBe(503);
+  expect(unavailable.headers.get('cache-control')).toContain('no-store');
 });
 
 it('does not deliver bytes from malformed paths, bad stores, or conflicting broker settings', async () => {

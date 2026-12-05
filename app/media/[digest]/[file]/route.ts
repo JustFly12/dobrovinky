@@ -15,6 +15,20 @@ function imageHeaders(digest: string) {
   };
 }
 
+function matchesValidator(value: string | null, etag: string): boolean {
+  if (value === null) return false;
+  if (value === '*') return true;
+  // Match whole list elements, including quoted commas. Weak and strong tags compare alike here.
+  const tags = value.matchAll(/[ \t]*(?:(?:W\/)?("[\x21\x23-\x7e\x80-\xff]*")[ \t]*)?(?:,|$)/gy);
+  let end = 0;
+  let matched = false;
+  for (const [part, tag] of tags) {
+    end += part.length;
+    matched ||= tag === etag;
+  }
+  return end === value.length && matched;
+}
+
 async function serve(request: Request, { params }: { params: Promise<{ digest: string; file: string }> }) {
   const { digest, file } = await params;
   const match = mediaPath.exec(`/${digest}/${file}`);
@@ -29,7 +43,11 @@ async function serve(request: Request, { params }: { params: Promise<{ digest: s
     if (broker) {
       const object = await readBrokerMedia(broker.socketPath, { digest, role, method: request.method });
       if (!object) return absent();
-      return new Response(object.body ?? null, { headers: { ...imageHeaders(digest), 'Content-Length': String(object.bytes) } });
+      const headers = imageHeaders(digest);
+      if (matchesValidator(request.headers.get('if-none-match'), headers.ETag)) {
+        return new Response(null, { status: 304, headers });
+      }
+      return new Response(object.body ?? null, { headers: { ...headers, 'Content-Length': String(object.bytes) } });
     }
   } catch {
     return new Response(null, { status: 503, headers: textHeaders });
