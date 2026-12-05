@@ -5,6 +5,7 @@ import type { CursorScope } from "../feed/cursor";
 import { assertSlots, sequenceIndex } from "../jokes/rotation";
 import { connect } from "./connection";
 import type { Row, Session } from "./connection";
+import { lookupPublishedMediaGrant } from "./published-media";
 import { DbError, first, integer, mapState, nonempty, num, optionalStr, parse, placeholders, required, str, verifyVisibility } from "./store";
 import type {
   DatabaseTarget, DbState, PublicArticle, PublicCard, PublicCategory, PublicChange, PublicImage, PublicJoke, PublicJokePool, ScanInput,
@@ -94,6 +95,8 @@ export function createReader(target: DatabaseTarget, options: {
   const db = connect(target, "reader", options.brokerDeadline);
   return {
     getState: () => db.read(publicState),
+    getPublishedMediaGrant: (key: Parameters<typeof lookupPublishedMediaGrant>[1]) =>
+      db.read(tx => lookupPublishedMediaGrant(tx, key)),
     validateFeedCursor: (cursor: string, scope: CursorScope | undefined, now: number, state: DbState) => {
       if (!cursorKey || cursorKey.byteLength < 32) throw new Error("A dedicated cursor signing key is required");
       return validateFeedCursor(cursor, cursorKey, scope, now, state);

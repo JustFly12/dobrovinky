@@ -58,6 +58,27 @@ async function verifyBody(body: Uint8Array, digest: string) {
   return Array.from(hash, byte => byte.toString(16).padStart(2, "0")).join("") === digest ? data : null;
 }
 
+/** Validate a complete static RIFF/WebP container and bind it to its published digest. */
+export async function verifyCompleteWebP(body: Uint8Array, digest: string) {
+  const data = await verifyBody(body, digest);
+  if (!data) return null;
+  const riff = new DataView(data.buffer);
+  let hasImage = false;
+  for (let offset = 12; offset < data.length;) {
+    if (offset + 8 > data.length) return null;
+    const tag = String.fromCharCode(...data.subarray(offset, offset + 4));
+    const size = riff.getUint32(offset + 4, true);
+    const end = offset + 8 + size;
+    if (end + (size % 2) > data.length || (size % 2 && data[end] !== 0)) return null;
+    if (tag === "VP8 " || tag === "VP8L") {
+      if (hasImage || size < (tag === "VP8 " ? 10 : 5)) return null;
+      hasImage = true;
+    }
+    offset = end + (size % 2);
+  }
+  return hasImage ? data : null;
+}
+
 async function withDeadline<T>(run: (signal: AbortSignal) => Promise<T>, timeoutMs: number): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;

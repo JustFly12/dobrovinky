@@ -3,8 +3,9 @@ import type { FeedInput } from '../feed/assemble';
 import { validateFeedCursor, type CursorScope } from '../feed/cursor';
 import { isPublicSlug } from '../web/http';
 import type { PublicationReader } from './reader';
-import { brokerUnavailable, clientDeadlineMs, configuredSocketOwner, isIncarnation, readSocketBody, record, requestBytes,
-  responseBytes, uint, validateBrokerSocket, validateSocketPath, type ReadBrokerRequest } from './read-broker-protocol';
+import { brokerResponseLimit, brokerUnavailable, clientDeadlineMs, configuredSocketOwner, isIncarnation,
+  isReadBrokerMediaRequest, isReadBrokerMediaValue, readSocketBody, record, requestBytes, uint, validateBrokerSocket,
+  validateSocketPath, type ReadBrokerMediaRequest, type ReadBrokerMediaValue, type ReadBrokerRequest } from './read-broker-protocol';
 import { DbError } from './store';
 import { illustrativeImageCaption, renditionRoles, type DbState, type PublicImage, type RefreshKind, type TextVersion } from './types';
 
@@ -12,7 +13,8 @@ export type WebPublicationReader = Pick<PublicationReader, 'getState' | 'listCat
   'getArticle' | 'readFeed' | 'getChange' | 'validateFeedCursor' | 'close'>;
 
 type ReadOperation = ReadBrokerRequest['op'];
-type Result<Op extends ReadOperation> = Awaited<ReturnType<WebPublicationReader[Op]>>;
+type Result<Op extends ReadOperation> = Op extends keyof WebPublicationReader
+  ? Awaited<ReturnType<WebPublicationReader[Op]>> : ReadBrokerMediaValue;
 const maxClientRequests = 32;
 let activeRequests = 0;
 const changeKinds = { release: true, withdraw: true, 'source-off': true, 'publisher-off': true,
@@ -97,6 +99,7 @@ function isReadResult(request: ReadBrokerRequest, value: unknown) {
     case 'getChange': return value === null || (record(value) && value.id === request.eventId && isIncarnation(value.incarnation) &&
       uint(value.revision) && isString(value.kind) && Object.hasOwn(changeKinds, value.kind) &&
       Array.isArray(value.slugs) && value.slugs.every(isSlug) && isStringArray(value.categoryIds));
+    case 'getMedia': return isReadBrokerMediaValue(request, value);
   }
 }
 
@@ -119,7 +122,7 @@ async function exchange<Request extends ReadBrokerRequest>(path: string, owner: 
     let response: unknown;
     try {
       socket.once('connect', () => socket.end(body));
-      response = await readSocketBody(socket, responseBytes);
+      response = await readSocketBody(socket, brokerResponseLimit(request));
     } finally {
       clearTimeout(timer);
       socket.destroy();
@@ -130,7 +133,7 @@ async function exchange<Request extends ReadBrokerRequest>(path: string, owner: 
         performance.now() < deadline) {
         return response.value as Result<Request['op']>;
       }
-      if (Object.keys(response).length === 1 && (response.status === 400 || response.status === 409)) {
+      if (request.op !== 'getMedia' && Object.keys(response).length === 1 && (response.status === 400 || response.status === 409)) {
         throw new DbError('Publication request rejected', response.status);
       }
     }
@@ -139,6 +142,13 @@ async function exchange<Request extends ReadBrokerRequest>(path: string, owner: 
     if (error instanceof DbError && (error.status === 400 || error.status === 409)) throw error;
     throw brokerUnavailable();
   } finally { activeRequests--; }
+}
+
+export async function readBrokerMedia(path: string, input: Omit<ReadBrokerMediaRequest, 'op'>) {
+  const request = { ...input, op: 'getMedia' } as const;
+  if (!isReadBrokerMediaRequest(request)) throw brokerUnavailable();
+  const result = await exchange(path, configuredSocketOwner(), request);
+  return result && { bytes: result.bytes, body: result.body === undefined ? undefined : Uint8Array.from(Buffer.from(result.body, 'base64')) };
 }
 
 export function createReadBrokerClient(path: string, cursorKey: Uint8Array): WebPublicationReader {

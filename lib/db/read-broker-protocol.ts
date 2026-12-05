@@ -5,7 +5,7 @@ import { isPublicSlug } from '../web/http';
 import type { FeedInput } from '../feed/assemble';
 import { cursorLifetimeMs } from '../feed/cursor';
 import { DbError } from './store';
-import type { DbState } from './types';
+import { renditionByteCaps, renditionRoles, type DbState, type RenditionRole } from './types';
 
 export const readBrokerSocketEnv = 'DOBROVINKY_READ_BROKER_SOCKET';
 export const requestBytes = 8192;
@@ -17,13 +17,21 @@ export const socketMode = 0o660;
 export const initialSocketMode = 0o600;
 
 type Visibility = Pick<DbState, 'incarnation' | 'visibilityEpoch'>;
+export type ReadBrokerMediaRequest = { op: 'getMedia'; method: 'GET' | 'HEAD'; digest: string; role: RenditionRole };
+export type ReadBrokerMediaValue = { bytes: number; body?: string } | null;
 export type ReadBrokerRequest =
   | { op: 'getState' }
   | { op: 'listCategories' }
   | { op: 'getCategory'; slug: string }
   | { op: 'getArticle'; slug: string; expectedVisibility: Visibility }
   | { op: 'readFeed'; now: number; scope?: FeedInput['scope']; cursor?: string; limit?: number }
-  | { op: 'getChange'; eventId: string };
+  | { op: 'getChange'; eventId: string }
+  | ReadBrokerMediaRequest;
+
+export function brokerResponseLimit(request: ReadBrokerRequest) {
+  if (request.op !== 'getMedia') return responseBytes;
+  return 256 + (request.method === 'GET' ? 4 * Math.ceil(renditionByteCaps[request.role] / 3) : 0);
+}
 
 export function brokerUnavailable() { return new DbError('Publication reader unavailable', 503); }
 
@@ -43,7 +51,7 @@ export function configuredSocketOwner(): SocketOwner {
   return { uid: Number(uid), gid: Number(gid) };
 }
 
-function validOwnerId(value: string | undefined) {
+export function validOwnerId(value: string | undefined) {
   return value !== undefined && /^(0|[1-9][0-9]{0,9})$/.test(value) && Number(value) < 0xffffffff;
 }
 
@@ -107,6 +115,22 @@ function visibility(value: unknown) {
     isIncarnation(value.incarnation) && uint(value.visibilityEpoch);
 }
 
+export function isReadBrokerMediaRequest(value: unknown): value is ReadBrokerMediaRequest {
+  return record(value) && value.op === 'getMedia' && fields(value, 'op', 'method', 'digest', 'role') &&
+    (value.method === 'GET' || value.method === 'HEAD') && typeof value.digest === 'string' &&
+    value.digest.length === 64 && /^[0-9a-f]{64}$/.test(value.digest) && renditionRoles.some(role => role === value.role);
+}
+
+export function isReadBrokerMediaValue(request: ReadBrokerMediaRequest, value: unknown): value is ReadBrokerMediaValue {
+  if (value === null) return true;
+  if (!record(value) || !uint(value.bytes, 20, renditionByteCaps[request.role])) return false;
+  if (request.method === 'HEAD') return fields(value, 'bytes');
+  if (!fields(value, 'bytes', 'body') || typeof value.body !== 'string' ||
+    value.body.length !== 4 * Math.ceil(value.bytes / 3)) return false;
+  const body = Buffer.from(value.body, 'base64');
+  return body.length === value.bytes && body.toString('base64') === value.body;
+}
+
 export function isReadBrokerRequest(value: unknown, now: number): value is ReadBrokerRequest {
   if (!record(value)) return false;
   switch (value.op) {
@@ -120,6 +144,7 @@ export function isReadBrokerRequest(value: unknown, now: number): value is ReadB
       uint(value.now, 0, Number.MAX_SAFE_INTEGER - cursorLifetimeMs) && Math.abs(now - value.now) <= clientDeadlineMs &&
       (value.scope === undefined || scope(value.scope)) && (value.limit === undefined || uint(value.limit, 1, 100)) &&
       (value.cursor === undefined || (typeof value.cursor === 'string' && value.cursor.length <= 4096));
+    case 'getMedia': return isReadBrokerMediaRequest(value);
     default: return false;
   }
 }

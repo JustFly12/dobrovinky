@@ -1,13 +1,19 @@
 import { chmodSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
-import { brokerConnectionLimit, brokerDeadlineMs, brokerUnavailable, configuredSocketOwner, effectiveSocketOwner,
+import { isAbsolute, normalize } from 'node:path';
+import { brokerConnectionLimit, brokerDeadlineMs, brokerResponseLimit, brokerUnavailable, configuredSocketOwner, effectiveSocketOwner,
   initialSocketMode, isReadBrokerRequest, readBrokerSocketEnv, readSocketBody, requestBytes, responseBytes, socketMode,
-  validateBrokerSocket, validateSocketPath, type ReadBrokerRequest } from '../../lib/db/read-broker-protocol';
+  uint, validOwnerId, validateBrokerSocket, validateSocketPath, type ReadBrokerMediaRequest, type ReadBrokerMediaValue,
+  type ReadBrokerRequest } from '../../lib/db/read-broker-protocol';
 import { createReader, type PublicationReader } from '../../lib/db/reader';
 import { DbError } from '../../lib/db/store';
+import { renditionByteCaps } from '../../lib/db/types';
 import { decodeRefreshSecret } from '../../lib/feed/refresh';
+import { verifyCompleteWebP } from '../../lib/images/delivery';
+import { mediaPhysicalKey } from '../../lib/images/storage';
+import { createLocalMediaStore } from '../images/local-store';
 
-function read(reader: PublicationReader, request: ReadBrokerRequest) {
+function read(reader: PublicationReader, request: Exclude<ReadBrokerRequest, ReadBrokerMediaRequest>) {
   switch (request.op) {
     case 'getState': return reader.getState();
     case 'listCategories': return reader.listCategories();
@@ -18,8 +24,29 @@ function read(reader: PublicationReader, request: ReadBrokerRequest) {
   }
 }
 
-export async function startReadBroker({ filename, socketPath, cursorKey }: {
-  filename: string; socketPath: string; cursorKey: Uint8Array;
+type BrokerMediaConfig = { directory: string; bucket: string; ownerUid: number; mediaGroup: number };
+
+function openBrokerMedia({ directory, bucket, ownerUid, mediaGroup }: BrokerMediaConfig) {
+  if (!isAbsolute(directory) || normalize(directory) !== directory || directory === '/' || directory.endsWith('/') ||
+    /[\u0000-\u001f\u007f]/.test(directory) || !uint(ownerUid, 0, 0xfffffffe) || !uint(mediaGroup, 0, 0xfffffffe)) {
+    throw brokerUnavailable();
+  }
+  const { store } = createLocalMediaStore(directory, bucket, { ownerUid, mediaGroup });
+  return async (reader: PublicationReader, { digest, role, method }: ReadBrokerMediaRequest,
+    signal: AbortSignal): Promise<ReadBrokerMediaValue> => {
+    const objectKey = mediaPhysicalKey(bucket, digest);
+    const bytes = await reader.getPublishedMediaGrant({ digest, role, objectKey });
+    if (bytes === null) return null;
+    if (!uint(bytes, 20, renditionByteCaps[role])) throw brokerUnavailable();
+    const body = await store.read({ key: objectKey, limit: bytes, signal });
+    const verified = body?.byteLength === bytes && await verifyCompleteWebP(body, digest);
+    if (!verified) throw brokerUnavailable();
+    return method === 'HEAD' ? { bytes } : { bytes, body: Buffer.from(verified).toString('base64') };
+  };
+}
+
+export async function startReadBroker({ filename, socketPath, cursorKey, media }: {
+  filename: string; socketPath: string; cursorKey: Uint8Array; media?: BrokerMediaConfig;
 }) {
   const owner = configuredSocketOwner();
   const effective = effectiveSocketOwner();
@@ -31,21 +58,24 @@ export async function startReadBroker({ filename, socketPath, cursorKey }: {
   const open = (brokerDeadline: number) => createReader({ kind: 'local', filename }, { cursorKey: key, brokerDeadline });
   const initial = open(performance.now() + brokerDeadlineMs);
   try { await initial.getState(); } finally { initial.close(); }
+  const readMedia = media && openBrokerMedia(media);
 
   const sockets = new Set<Socket>();
+  let activeMedia = 0;
   const server = createServer({ allowHalfOpen: true }, socket => {
     try { validateBrokerSocket(socketPath, owner); }
     catch { socket.destroy(); return; }
     sockets.add(socket);
     const deadline = performance.now() + brokerDeadlineMs;
-    const expire = setTimeout(() => socket.destroy(), brokerDeadlineMs);
+    const controller = new AbortController();
+    const expire = setTimeout(() => { controller.abort(); socket.destroy(); }, brokerDeadlineMs);
     socket.on('error', () => socket.destroy());
-    socket.once('close', () => { clearTimeout(expire); sockets.delete(socket); });
+    socket.once('close', () => { controller.abort(); clearTimeout(expire); sockets.delete(socket); });
 
-    const send = (body: { status: number; value?: unknown }) => {
+    const send = (body: { status: number; value?: unknown }, limit = responseBytes) => {
       if (socket.destroyed || performance.now() >= deadline) { socket.destroy(); return; }
       const json = JSON.stringify(body);
-      if (Buffer.byteLength(json) <= responseBytes && performance.now() < deadline) socket.end(json);
+      if (Buffer.byteLength(json) <= limit && performance.now() < deadline) socket.end(json);
       else socket.destroy();
     };
     async function handle() {
@@ -56,6 +86,15 @@ export async function startReadBroker({ filename, socketPath, cursorKey }: {
       if (!isReadBrokerRequest(input, Date.now())) { send({ status: 400 }); return; }
       const reader = open(deadline);
       try {
+        if (input.op === 'getMedia') {
+          if (!readMedia || activeMedia >= brokerConnectionLimit) throw brokerUnavailable();
+          activeMedia++;
+          try {
+            const value = await readMedia(reader, input, controller.signal);
+            send({ status: 200, value }, brokerResponseLimit(input));
+          } finally { activeMedia--; }
+          return;
+        }
         send({ status: 200, value: await read(reader, input) });
       } catch (error) {
         if ((input.op !== 'readFeed' && input.op !== 'getArticle') || !(error instanceof DbError) ||
@@ -100,11 +139,22 @@ export async function startReadBroker({ filename, socketPath, cursorKey }: {
   return { close, wait };
 }
 
+function configuredBrokerMedia(): BrokerMediaConfig | undefined {
+  const {
+    DOBROVINKY_READ_BROKER_MEDIA_DIR: directory, DOBROVINKY_READ_BROKER_MEDIA_BUCKET: bucket,
+    DOBROVINKY_READ_BROKER_MEDIA_OWNER_UID: uid, DOBROVINKY_READ_BROKER_MEDIA_GROUP_GID: gid,
+  } = process.env;
+  if ([directory, bucket, uid, gid].every(value => value === undefined)) return undefined;
+  if (!directory || !bucket || !validOwnerId(uid) || !validOwnerId(gid)) throw brokerUnavailable();
+  return { directory, bucket, ownerUid: Number(uid), mediaGroup: Number(gid) };
+}
+
 export async function runReadBrokerCli(args: string[]) {
   const [fileFlag, filename] = args;
   const socketPath = process.env[readBrokerSocketEnv];
   if (args.length !== 2 || fileFlag !== '--file' || !filename || !socketPath) throw new Error('Invalid read broker configuration');
-  const broker = await startReadBroker({ filename, socketPath, cursorKey: decodeRefreshSecret(process.env.DOBROVINKY_CURSOR_SECRET) });
+  const broker = await startReadBroker({ filename, socketPath, cursorKey: decodeRefreshSecret(process.env.DOBROVINKY_CURSOR_SECRET),
+    media: configuredBrokerMedia() });
   const stop = () => { void broker.close().catch(() => { process.exitCode = 1; }); };
   process.once('SIGINT', stop);
   process.once('SIGTERM', stop);
