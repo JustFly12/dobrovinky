@@ -120,3 +120,9 @@ and protection of a previously completed component.
 
 Both packaged fixtures passed on Linux amd64 with Node 22.23.5 and local image
 `sha256:980a9841498eae1a9515603356c52f8ea591f9517163e6b324b11ba7e92db43c`.
+Independent review also verified rejection of a database mutation that kept its
+row counts and a complete surviving receipt after a process was killed just
+after the receipt link. The hub rebuilt the same image from `c7df840` and
+matched the packaged code to the Git blobs. Two local emulated runs hit exit
+139 and a fixture wait timeout respectively. The repository-mounted cutoff
+fixture passed on retry. Native host and power-loss behavior remain open.
