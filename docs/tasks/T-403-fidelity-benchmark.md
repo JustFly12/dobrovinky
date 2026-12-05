@@ -1,6 +1,6 @@
 # T-403 candidate factual-fidelity replay selection
 
-Prepared offline 2026-12-05. This is a **provisional, manually assessed candidate selection**, not a frozen benchmark, executable evaluation, new verifier rule, or publication decision. The selection covers two publisher stories and cannot support a general estimate of factual-verifier performance. Independent claim and grouping review is still required.
+Prepared offline 2026-12-05. This **provisional, manually assessed selection** covers two publisher stories. The offline diagnostic below reproduces its evidence bindings. Independent claim and grouping review is required before using the selection to evaluate verifier performance.
 
 ## Evidence bindings
 
@@ -32,11 +32,25 @@ Keep every variant of one story in the same split, including originals, drafts, 
 
 P1 and P4 are paired controls, not two independent stories. S2–S5 refer to one reading copy and S1 to a separate automatic revision of the same original. The Pontevedra chronology concern in issue 5 remains a review concern; this selection does not convert it to a false omission or resolve the whole edition. The full objection audits, including qualifications and omitted details, remain authoritative context for these provisional labels.
 
-## Measurement and next steps
+## Run the offline diagnostic
 
-A future machine-readable manifest should pin the story-group identity, source and candidate digests, exact claim locations, origin (`observed` or `synthetic`), expected finding, independent review status and frozen split. Bind each result to a configuration and evidence digest, retain receipt provenance privately, reject duplicates or split leakage and report missing results. A synthetic P4 input must be generated deterministically from the exact bound draft with a verified single change, retained privately, and given its own digest. Validate the perex as well as body and captions.
+The [fixture](../../fixtures/editorial-calibration/t403-fidelity-v1.json) records the nine provisional judgments, split, origin and exact evidence pointers. From the repository root, generate a receipt template inside the ignored archive and fill in the judgments from the diagnostic recording you want to examine.
 
-Report results at **claim level**: true material errors correctly flagged, material errors missed, supported claims wrongly flagged, and coverage, each with explicit denominators and missing cases. Classify unresolved or disputed claims separately; don't silently turn them into either correct or incorrect judgments. Group and report by source story and draft; never count repeated receipts, variants, drafts or ratings as independent stories, nor treat multiple issues in one checker response as independent model trials. The present two-story set is a diagnostic only, and the synthetic counterfactual is not a recorded model outcome. Compare changes on newly collected, cross-story held-out groups with independent labels; no score or performance improvement is claimed here.
+```sh
+(umask 077; python3 scripts/editorial/evaluate-fidelity.py --template > .local/t403-receipt.json)
+python3 scripts/editorial/evaluate-fidelity.py .local/t403-receipt.json
+npm test -- tests/editorial/t403-fidelity-diagnostic.test.ts
+```
+
+The template is a single `t403-fidelity-receipt-v1` JSON object with a `receipt_id`, the pinned `configuration_sha256` of the fixture and a `cases` array. Use a private, meaningful receipt ID. Keep each submitted row's `case_id`, `group`, `origin` and `bindings` verbatim. Each binding identifies the source, candidate or recorded checker evidence and contains the artifact ID, SHA-256 and exact pointers. JSON pointers use zero-based array indices. The table above uses one-based paragraph and issue numbers.
+
+- Use `flagged` when the recording alleges the particular factual error or missing fact in the case. Use `unflagged` when the recording was adjudicated for that claim and made no such allegation. A whole-edition hold supplies neither judgment by itself.
+- Keep `unresolved` for examined claims with disputed or uncertain normalization. Remove rows for which no result was submitted. For S2 and S4, the fixture binds the observed source and reading copy. Consult the audit when assigning any label to those claims.
+- P4 accepts only a synthetic diagnostic result. The validator derives the variant in memory from the exact P1 draft, verifies one numeric change confined to the perex, then matches its separate SHA-256. It hashes UTF-8 compact JSON with sorted keys and retains the private base draft in the ignored archive.
+
+The template can be generated without the private archive. Evaluation requires the exact local evidence for every submitted row. It opens SQLite read-only and reuses the repository's existing offline HTML extractor for Pontevedra, which needs the locally installed Node dependencies. It verifies both the raw capture and the extracted paragraph sequence before checking the source pointers. Invalid evidence, duplicate cases or mismatched groups invalidate the receipt and return exit code 2.
+
+The report groups cases by source story, candidate and observed or synthetic origin. It counts flagged material errors, missed material errors and wrongly flagged supported claims. For each category it gives the fixture total and resolved denominator, and lists missing and unresolved cases separately. These are counts against the provisional judgments for the supplied receipt. A model comparison requires independently reviewed, previously unseen publisher-story groups. The report carries no publication decision.
 
 ## Preserved decisions and ratings
 

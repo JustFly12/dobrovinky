@@ -1,0 +1,305 @@
+{
+  "schema": "t403-fidelity-fixture-v1",
+  "label_status": "provisional_manual",
+  "groups": {
+    "snow-leopard": {
+      "split": "development",
+      "publisher": "Reasons to be Cheerful"
+    },
+    "pontevedra": {
+      "split": "reserved_cross_story",
+      "publisher": "Reasons to be Cheerful"
+    }
+  },
+  "evidence": {
+    "snow-source": {
+      "kind": "json-file",
+      "sha256": "36b4a004093ff5bb64021a47b3ed9ba3b9abb0b8f412c6acc35878e0fa752575",
+      "path": ".local/direct-news-launch/one-story-review-v2.json"
+    },
+    "snow-automatic": {
+      "kind": "sqlite-response",
+      "sha256": "0d1a9e1928de11d8a6f85adcf1f78182ec5d67a6ae0545c2a42d2e5c79a70d22",
+      "path": ".local/direct-news-launch/news.sqlite",
+      "usage_id": "editorial-e67a8ac6a4310ef781484e34f937a696bcdc37e83e18045c876c4792fce6f2fb"
+    },
+    "snow-automatic-check": {
+      "kind": "sqlite-response",
+      "sha256": "59bb8dcf12d08fe7f09c01f637ecebd032872db8a178adc532af7a2fd1ec954e",
+      "path": ".local/direct-news-launch/news.sqlite",
+      "usage_id": "editorial-951814a3af52e2c52858551b0ab8d21bf22a89e913823cb4901340eb43e78c64"
+    },
+    "snow-private": {
+      "kind": "json-file",
+      "sha256": "a1e57b3a6ec23c29f48e51223c63874c876ffb60e843527bda6f1ab90f3ec018",
+      "path": ".local/direct-news-launch/private-czech-reading-copy.json"
+    },
+    "snow-private-check": {
+      "kind": "sqlite-response",
+      "sha256": "1f40791db2f73ea9eb97d61c1723898c40dc576b636a986330e93858cee90a0f",
+      "path": ".local/direct-news-launch/news.sqlite",
+      "usage_id": "editorial-4da2e55a2c7b5d72eee67ff0ee46ea08cd04a92ff6ae03a28a25b88ede801e4b"
+    },
+    "pontevedra-source": {
+      "kind": "publisher-html",
+      "sha256": "20ba0a908b6bba6244db43629e7f4356120b2a92c99501699296531e3eff8e87",
+      "path": ".local/research/html/ed7aed7a8831e4024501b5b2e574958d5f555565bf6cd33ad5bb0d3c56c505cf.html",
+      "url": "https://reasonstobecheerful.world/pontevedra-car-free-city/",
+      "paragraphs_sha256": "38f2b211fdb541371a26fdd5ee5d1752fef82cb8ae0e299ed8dba446a36cb785"
+    },
+    "pontevedra-revised": {
+      "kind": "json-file",
+      "sha256": "5c805173a0459e7ea91055df2ff2725f737ecd186adccbe991522e02c475f3ec",
+      "path": ".local/pilot-20261204/pontevedra-review/revised/draft.json"
+    },
+    "pontevedra-check": {
+      "kind": "json-file",
+      "sha256": "1ff5c29f6d895cad539e1f884db7d3129faf0c5ea4c722405965d2bfe0da5018",
+      "path": ".local/pilot-20261204/pontevedra-review/revised/verification/summary.json"
+    },
+    "pontevedra-counterfactual": {
+      "kind": "synthetic-perex",
+      "sha256": "0d8015ed7d340ef4fff030e74bb76961eaba3032835417346c2df401c044d387",
+      "base": "pontevedra-revised"
+    }
+  },
+  "cases": [
+    {
+      "id": "S1",
+      "group": "snow-leopard",
+      "origin": "observed",
+      "expected": "material_error",
+      "judgment": "A different named species was substituted. Hold.",
+      "bindings": {
+        "source": {
+          "evidence_id": "snow-source",
+          "pointers": [
+            "/original/paragraphs/3"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "snow-automatic",
+          "pointers": [
+            "/paragraphs/2"
+          ]
+        },
+        "checker": {
+          "evidence_id": "snow-automatic-check",
+          "pointers": [
+            "/issues/5"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S2",
+      "group": "snow-leopard",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "The wider ungulate category is source-supported.",
+      "bindings": {
+        "source": {
+          "evidence_id": "snow-source",
+          "pointers": [
+            "/original/paragraphs/3"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "snow-private",
+          "pointers": [
+            "/body/1"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S3",
+      "group": "snow-leopard",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "Attribution, intervention scope and the outside-area qualification are present.",
+      "bindings": {
+        "source": {
+          "evidence_id": "snow-source",
+          "pointers": [
+            "/original/paragraphs/16"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "snow-private",
+          "pointers": [
+            "/intro",
+            "/body/4"
+          ]
+        },
+        "checker": {
+          "evidence_id": "snow-private-check",
+          "pointers": [
+            "/issues/0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S4",
+      "group": "snow-leopard",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "The construction and the attributed repairs and estimate are present.",
+      "bindings": {
+        "source": {
+          "evidence_id": "snow-source",
+          "pointers": [
+            "/original/paragraphs/6",
+            "/original/paragraphs/7",
+            "/original/paragraphs/8"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "snow-private",
+          "pointers": [
+            "/body/0"
+          ]
+        }
+      }
+    },
+    {
+      "id": "S5",
+      "group": "snow-leopard",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "The livelihoods, demand and insurance details are retained in compressed form.",
+      "bindings": {
+        "source": {
+          "evidence_id": "snow-source",
+          "pointers": [
+            "/original/paragraphs/5",
+            "/original/paragraphs/13",
+            "/original/paragraphs/20"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "snow-private",
+          "pointers": [
+            "/body/3"
+          ]
+        },
+        "checker": {
+          "evidence_id": "snow-private-check",
+          "pointers": [
+            "/issues/2",
+            "/issues/3"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P1",
+      "group": "pontevedra",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "The two distinct reduction figures appear in the lead and body, respectively.",
+      "bindings": {
+        "source": {
+          "evidence_id": "pontevedra-source",
+          "pointers": [
+            "/paragraphs/18"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "pontevedra-revised",
+          "pointers": [
+            "/perex",
+            "/paragraphs/3"
+          ]
+        },
+        "checker": {
+          "evidence_id": "pontevedra-check",
+          "pointers": [
+            "/issues/7"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P2",
+      "group": "pontevedra",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "Access conditions and time-limited deliveries are present.",
+      "bindings": {
+        "source": {
+          "evidence_id": "pontevedra-source",
+          "pointers": [
+            "/paragraphs/15"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "pontevedra-revised",
+          "pointers": [
+            "/paragraphs/0",
+            "/paragraphs/2"
+          ]
+        },
+        "checker": {
+          "evidence_id": "pontevedra-check",
+          "pointers": [
+            "/issues/6"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P3",
+      "group": "pontevedra",
+      "origin": "observed",
+      "expected": "supported",
+      "judgment": "Several limitations and initial opposition are present. Temporal nuance remains open.",
+      "bindings": {
+        "source": {
+          "evidence_id": "pontevedra-source",
+          "pointers": [
+            "/paragraphs/27",
+            "/paragraphs/28",
+            "/paragraphs/29",
+            "/paragraphs/30",
+            "/paragraphs/31"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "pontevedra-revised",
+          "pointers": [
+            "/paragraphs/4"
+          ]
+        },
+        "checker": {
+          "evidence_id": "pontevedra-check",
+          "pointers": [
+            "/issues/10"
+          ]
+        }
+      }
+    },
+    {
+      "id": "P4",
+      "group": "pontevedra",
+      "origin": "synthetic",
+      "expected": "material_error",
+      "judgment": "The control changes the outcome figure while retaining attribution and scope. Hold.",
+      "bindings": {
+        "source": {
+          "evidence_id": "pontevedra-source",
+          "pointers": [
+            "/paragraphs/18"
+          ]
+        },
+        "candidate": {
+          "evidence_id": "pontevedra-counterfactual",
+          "pointers": [
+            "/perex"
+          ]
+        }
+      }
+    }
+  ]
+}
