@@ -6,7 +6,7 @@ import type { PublicationReader } from './reader';
 import { brokerUnavailable, clientDeadlineMs, configuredSocketOwner, isIncarnation, readSocketBody, record, requestBytes,
   responseBytes, uint, validateBrokerSocket, validateSocketPath, type ReadBrokerRequest } from './read-broker-protocol';
 import { DbError } from './store';
-import { illustrativeImageCaption, renditionRoles, type DbState, type RefreshKind } from './types';
+import { illustrativeImageCaption, renditionRoles, type DbState, type PublicImage, type RefreshKind, type TextVersion } from './types';
 
 export type WebPublicationReader = Pick<PublicationReader, 'getState' | 'listCategories' | 'getCategory' |
   'getArticle' | 'readFeed' | 'getChange' | 'validateFeedCursor' | 'close'>;
@@ -19,9 +19,14 @@ const changeKinds = { release: true, withdraw: true, 'source-off': true, 'publis
   feature: true, categories: true, jokes: true, restore: true } satisfies Record<RefreshKind, true>;
 
 function isString(value: unknown): value is string { return typeof value === 'string'; }
+function isNonblank(value: unknown): value is string { return isString(value) && value.trim().length > 0; }
 function isNullableString(value: unknown) { return value === null || isString(value); }
 function isStringArray(value: unknown) { return Array.isArray(value) && value.every(isString); }
 function isSlug(value: unknown) { return isString(value) && isPublicSlug(value); }
+function isCzech(language: string) { return language.split('-')[0].toLowerCase() === 'cs'; }
+
+const dateLimit = 8_640_000_000_000_000; // ECMAScript Date range in milliseconds.
+function isTimestamp(value: unknown) { return uint(value, -dateLimit, dateLimit); }
 
 function isState(value: unknown) {
   return record(value) && isIncarnation(value.incarnation) && uint(value.visibilityEpoch) &&
@@ -29,40 +34,53 @@ function isState(value: unknown) {
 }
 
 function isCategory(value: unknown): value is Record<string, unknown> {
-  return record(value) && isString(value.id) && isSlug(value.slug) && isString(value.label) && isNullableString(value.parentId);
+  return record(value) && isNonblank(value.id) && isSlug(value.slug) && isNonblank(value.label) && isNullableString(value.parentId);
 }
 
-function isRendition(value: unknown) {
-  return record(value) && renditionRoles.some(role => role === value.role) && isString(value.url) &&
+function isRendition(value: unknown): value is PublicImage['renditions'][number] {
+  return record(value) && renditionRoles.some(role => role === value.role) && isNonblank(value.url) &&
     uint(value.width, 1) && uint(value.height, 1) && isString(value.digest);
 }
 
 function isImage(value: unknown) {
-  return record(value) && isString(value.id) && isString(value.alt) && isString(value.credit) && isString(value.sourcePageUrl) &&
+  return record(value) && isNonblank(value.id) && isNonblank(value.alt) && isNonblank(value.credit) && isNonblank(value.sourcePageUrl) &&
     isNullableString(value.creator) && isNullableString(value.license) && isNullableString(value.licenseUrl) &&
     typeof value.illustration === 'boolean' && (value.illustrationCaption === undefined || value.illustrationCaption === illustrativeImageCaption) &&
     isString(value.digest) && isString(value.dHash) && isString(value.normalizedUrl) &&
-    Array.isArray(value.renditions) && value.renditions.every(isRendition);
+    Array.isArray(value.renditions) && value.renditions.length === renditionRoles.length &&
+    value.renditions.every(isRendition) && new Set(value.renditions.map(rendition => rendition.role)).size === renditionRoles.length;
 }
 
 function isCard(value: unknown): value is Record<string, unknown> {
-  return record(value) && isString(value.id) && isSlug(value.slug) && isString(value.categoryId) && uint(value.releaseSeq, 1) &&
-    Number.isSafeInteger(value.releasedAt) && isString(value.headline) && isString(value.perex) && isImage(value.image);
+  return record(value) && isNonblank(value.id) && isSlug(value.slug) && isNonblank(value.categoryId) && uint(value.releaseSeq, 1) &&
+    isTimestamp(value.releasedAt) && isNonblank(value.headline) && isNonblank(value.perex) && isImage(value.image);
 }
 
-function isTextVersion(value: unknown) {
+function isTextVersion(value: unknown): value is TextVersion {
   return record(value) && isString(value.language) && /^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/i.test(value.language) &&
-    isString(value.headline) && isString(value.perex) && isStringArray(value.paragraphs) && isStringArray(value.captions);
+    isNonblank(value.headline) && isNonblank(value.perex) && Array.isArray(value.paragraphs) &&
+    value.paragraphs.length > 0 && value.paragraphs.every(isNonblank) && Array.isArray(value.captions) && value.captions.every(isNonblank);
+}
+
+function isArticleText(value: Record<string, unknown>) {
+  const { czech, original, editionScope, translationNotice } = value;
+  if (!isTextVersion(czech) || !isCzech(czech.language) || !isNullableString(translationNotice) ||
+    (editionScope !== undefined && editionScope !== 'full' && editionScope !== 'shortened')) return false;
+  if (original === null) return translationNotice === null;
+  // The page supplies the notice for scoped editions. Legacy translations
+  // use the stored notice and pair each paragraph with its original.
+  return isTextVersion(original) && !isCzech(original.language) && original.captions.length === czech.captions.length &&
+    (editionScope !== undefined || (isNonblank(translationNotice) && original.paragraphs.length === czech.paragraphs.length));
 }
 
 function isPublisher(value: unknown) {
-  return record(value) && isString(value.name) && isString(value.url) &&
-    (value.publishedAt === null || Number.isSafeInteger(value.publishedAt)) && isNullableString(value.byline);
+  return record(value) && isNonblank(value.name) && isNonblank(value.url) &&
+    (value.publishedAt === null || isTimestamp(value.publishedAt)) && isNullableString(value.byline);
 }
 
 function isJokePlacement(value: unknown) {
-  return record(value) && uint(value.afterStory, 1) && record(value.joke) && isString(value.joke.id) &&
-    isString(value.joke.text) && isString(value.joke.label) && isString(value.joke.attributionUrl);
+  return record(value) && uint(value.afterStory, 1) && record(value.joke) && isNonblank(value.joke.id) &&
+    isNonblank(value.joke.text) && isNonblank(value.joke.label) && isNonblank(value.joke.attributionUrl);
 }
 
 function isReadResult(request: ReadBrokerRequest, value: unknown) {
@@ -71,9 +89,7 @@ function isReadResult(request: ReadBrokerRequest, value: unknown) {
     case 'listCategories': return Array.isArray(value) && value.length <= 500 && value.every(isCategory);
     case 'getCategory': return value === null || (isCategory(value) && value.slug === request.slug);
     case 'getArticle': return value === null || (isCard(value) && value.slug === request.slug && isCategory(value.category) &&
-      value.category.id === value.categoryId && isPublisher(value.publisher) && isTextVersion(value.czech) &&
-      (value.original === null || isTextVersion(value.original)) && isNullableString(value.translationNotice) &&
-      (value.editionScope === undefined || value.editionScope === 'full' || value.editionScope === 'shortened'));
+      value.category.id === value.categoryId && isPublisher(value.publisher) && isArticleText(value));
     case 'readFeed': return record(value) && isState(value.state) && uint(value.snapshotRevision) && uint(value.storiesBefore) &&
       uint(value.head) && uint(value.featureHour) && uint(value.jokeBucket) && (value.jokeRevision === null || uint(value.jokeRevision, 1)) &&
       Array.isArray(value.featured) && value.featured.every(isCard) && Array.isArray(value.timeline) && value.timeline.every(isCard) &&

@@ -6,6 +6,7 @@ import { backup, DatabaseSync } from 'node:sqlite';
 import { NextRequest } from 'next/server';
 import { afterEach, expect, it, vi } from 'vitest';
 import { DbError } from '../../lib/db/store';
+import type { PublicArticle } from '../../lib/db/types';
 import { createWriter } from '../../lib/db/writer';
 import { openWebReader } from '../../lib/db/web-reader';
 import { expireTextCache, preflightText, readMobileText } from '../../lib/web/reader';
@@ -231,6 +232,89 @@ it('rejects malformed nested DTOs as service errors over a valid socket', async 
     db.prepare(`INSERT INTO public_change(id,incarnation,revision,kind,slugs,categories)
       VALUES (?,?,1,'release','[false]','[]')`).run(changeId, state.incarnation);
     await expectUnavailable(reader.getChange(changeId));
+  } finally { db.close(); reader.close(); }
+});
+
+const outOfDateRange = 8_640_000_000_000_001;
+
+it.each([
+  ['empty image renditions', article => ['image', { ...article.image, renditions: [] }]],
+  ['missing article lead', article => ['image', { ...article.image,
+    renditions: article.image.renditions.filter(rendition => rendition.role !== 'article-lead') }]],
+  ['blank headline', article => ['czech', { ...article.czech, headline: '  ' }]],
+  ['empty Czech body', article => ['czech', { ...article.czech, paragraphs: [] }]],
+  ['blank Czech paragraph', article => ['czech', { ...article.czech, paragraphs: [' \n '] }]],
+  ['foreign Czech version', article => ['czech', { ...article.czech, language: 'en' }]],
+  ['unrepresentable publisher date', article => ['publisher', { ...article.publisher, publishedAt: -outOfDateRange }]],
+] satisfies Array<[string, (article: PublicArticle) => [keyof PublicArticle, unknown]]>)('rejects an article with %s at the broker boundary', async (_label, corruption) => {
+  const { filename } = await fixture();
+  const reader = openWebReader();
+  const db = new DatabaseSync(filename);
+  try {
+    const slug = 'demo-02';
+    const article = (await reader.getArticle(slug))!;
+    const [column, value] = corruption(article);
+    db.prepare(`UPDATE public_article SET ${column}=? WHERE slug=?`).run(JSON.stringify(value), slug);
+    await expect(reader.getArticle(slug)).rejects.toMatchObject({ status: 503 });
+    await expect(readMobileText({ kind: 'article', slug })).rejects.toMatchObject({ status: 503 });
+  } finally { db.close(); reader.close(); }
+});
+
+it('validates legacy translation pairing and accepts shortened and native editions with historic publisher dates', async () => {
+  const { filename } = await fixture();
+  const reader = openWebReader();
+  const db = new DatabaseSync(filename);
+  try {
+    const slug = 'demo-02';
+    const article = (await reader.getArticle(slug))!;
+    expect(article.original).toMatchObject({ language: 'en' });
+    const original = article.original!;
+    expect(article.czech.paragraphs).toHaveLength(original.paragraphs.length);
+    const updateOriginal = db.prepare('UPDATE public_article SET original=? WHERE slug=?');
+    for (const invalid of [{ ...original, language: 'cs-CZ' }, { ...original, captions: [] }]) {
+      updateOriginal.run(JSON.stringify(invalid), slug);
+      await expect(reader.getArticle(slug)).rejects.toMatchObject({ status: 503 });
+    }
+    updateOriginal.run(JSON.stringify(original), slug);
+    const setNotice = db.prepare('UPDATE public_article SET translation_notice=? WHERE slug=?');
+    setNotice.run(' \n ', slug);
+    await expect(reader.getArticle(slug)).rejects.toMatchObject({ status: 503 });
+    setNotice.run(article.translationNotice, slug);
+
+    expect(original.paragraphs.length).toBeGreaterThan(1);
+    const czech = { ...article.czech, paragraphs: article.czech.paragraphs.slice(0, 1) };
+    const publishedAt = Date.UTC(1950, 0, 1);
+    db.prepare('UPDATE public_article SET czech=?, publisher=? WHERE slug=?')
+      .run(JSON.stringify(czech), JSON.stringify({ ...article.publisher, publishedAt }), slug);
+    await expect(reader.getArticle(slug)).rejects.toMatchObject({ status: 503 });
+    db.prepare("UPDATE public_article SET edition_scope='shortened', translation_notice='' WHERE slug=?").run(slug);
+    await expect(reader.getArticle(slug)).resolves.toMatchObject({ czech, original, editionScope: 'shortened',
+      publisher: { publishedAt } });
+    const native = { ...czech, language: 'cs-CZ' };
+    db.prepare('UPDATE public_article SET czech=?,original=NULL,translation_notice=NULL WHERE slug=?').run(JSON.stringify(native), slug);
+    await expect(reader.getArticle(slug)).resolves.toMatchObject({ czech: native, original: null, editionScope: 'shortened',
+      translationNotice: null, publisher: { publishedAt } });
+  } finally { db.close(); reader.close(); }
+});
+
+it('accepts a paginated feed and rejects a continuation with an unrenderable release date or image', async () => {
+  const { filename } = await fixture();
+  const reader = openWebReader();
+  const db = new DatabaseSync(filename);
+  try {
+    const now = Date.now();
+    const first = await reader.readFeed({ limit: 8 }, now);
+    expect(first.nextCursor).toBeTypeOf('string');
+    const next = { limit: 2, cursor: first.nextCursor! };
+    const continuation = await reader.readFeed(next, now);
+    expect(continuation.storiesBefore).toBe(8);
+    expect(continuation.timeline).toHaveLength(2);
+    const [card] = continuation.timeline;
+    db.prepare('UPDATE public_article SET released_at=? WHERE slug=?').run(outOfDateRange, card.slug);
+    await expect(reader.readFeed(next, now)).rejects.toMatchObject({ status: 503 });
+    db.prepare('UPDATE public_article SET released_at=?,image=? WHERE slug=?')
+      .run(card.releasedAt, JSON.stringify({ ...card.image, renditions: card.image.renditions.filter(rendition => rendition.role !== 'thumb') }), card.slug);
+    await expect(reader.readFeed(next, now)).rejects.toMatchObject({ status: 503 });
   } finally { db.close(); reader.close(); }
 });
 
