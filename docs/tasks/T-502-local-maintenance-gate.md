@@ -9,7 +9,7 @@ Declare both `DOBROVINKY_MAINTENANCE_DB` and `DOBROVINKY_MAINTENANCE_LOCK` in th
 | Commands | Admission |
 | --- | --- |
 | `migrate`, `ingestion-seed`, `ingestion-tick`, `news-tick`, `release-tick`, `jokes-seed`, `jokes-import`, `withdraw` | Shared when configured. The command must start its arguments with exactly one `--file FILE` matching the declared path. |
-| `ingestion-status`, `ingestion-activity`, `read-broker` | No gate. The commands retain their existing reader and configuration checks. |
+| `ingestion-status`, `ingestion-activity`, `read-broker`, `sqlite-wal-anchor` | No gate. The commands retain their reader and configuration checks. The [anchor](T-504-sqlite-idle-sidecars.md#packaged-read-only-anchor) only holds an idle read-only SQLite connection. |
 | `dobrovinky-maintenance exclusive DB -- EXECUTABLE ARG …` | Exclusive. A trusted caller supplies the executable and binds its work to the declared database. |
 
 Both admission modes are immediate. Exit 75 with `Maintenance lock is busy` means contention and no workload startup. Invalid gate configuration returns 78, including partial or empty declarations on mutations and unknown commands when configured. Once admitted, the workload owns its exit status. Two unset variables preserve existing disposable launches without a fence. The explicit gate executable always requires both declarations. The production service definition must require both settings and deny bypass through an unconfigured service or an alternate command. There is no waiter fairness or guarantee that repeated backup retries will beat newly arriving shared admissions. A supervisor or operator should use bounded retries or stop writer admission in a coordinated drain.
