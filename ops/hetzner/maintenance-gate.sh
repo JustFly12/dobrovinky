@@ -6,6 +6,12 @@ invalid() {
   exit 78
 }
 
+canonical_path() {
+  # A marker keeps command substitution from stripping filename newlines.
+  resolved=$(realpath "$1" -- "$2" 2>/dev/null && printf '.') || return 1
+  [ "$resolved" = "$(printf '%s\n.' "$2")" ]
+}
+
 # Trusted local callers supply a fixed command and the database it will use.
 [ "$#" -ge 4 ] && [ "$3" = -- ] || invalid
 case "$1" in
@@ -21,8 +27,8 @@ configured_db=${DOBROVINKY_MAINTENANCE_DB:-}
 case "$lock" in /*) ;; *) invalid ;; esac
 case "$database" in /*) ;; *) invalid ;; esac
 [ "$database" = "$configured_db" ] && [ "$database" != "$lock" ] || invalid
-[ "$(realpath -m -- "$database")" = "$database" ] || invalid
-[ "$(realpath -e -- "$lock" 2>/dev/null)" = "$lock" ] || invalid
+canonical_path -m "$database" || invalid
+canonical_path -e "$lock" || invalid
 
 # Trust only root-owned directories without group/world write permission.
 # The writer must also lack any privilege that can replace their entries.

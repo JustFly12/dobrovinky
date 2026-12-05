@@ -53,6 +53,12 @@ expect_status 78 "$worker" migrate --file "$data/wrong.sqlite"
 [ ! -e "$data/wrong.sqlite" ]
 expect_status 78 "$worker" migrate --file "$db" --file="$data/wrong.sqlite"
 expect_status 78 "$worker" migrate --file "$data/../gate-data/news.sqlite"
+newline_alias=$data/newline.sqlite
+newline_target=$(printf '%s\n.' "$newline_alias")
+newline_target=${newline_target%.}
+ln -s "$newline_target" "$newline_alias"
+expect_status 78 env DOBROVINKY_MAINTENANCE_DB="$newline_alias" "$worker" migrate --file "$newline_alias"
+[ ! -e "$newline_target" ]
 
 for invalid in "" /gate-fixture /gate-fixture/missing.lock /gate-fixture/alias.lock \
   /gate-fixture/writable.lock /gate-fixture/writable-dir/maintenance.lock; do
