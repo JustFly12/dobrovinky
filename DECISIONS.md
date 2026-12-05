@@ -48,4 +48,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-037 | 2026-12-05 | The owner approved a disposable Hetzner preview on the existing HTTPS address under /dobrovinky/ after the local build passes. Use one loopback-only reader, one Nginx route, synthetic stories and reversible rollback. Keep the existing Wrapped pages, bot and production scheduler outside this change. | [Hetzner preflight](docs/tasks/T-504-hetzner-readiness.md) |
 
+| D-038 | 2026-12-05 | Technical decision for D-036 production: give the web process public DTOs through a private local Unix socket broker. Keep the complete SQLite file and its sidecars out of the web process and preserve authoritative visibility checks and withdrawal. Offline implementation may proceed. The D-037 synthetic preview uses its separate fixture. | [Broker ADR](docs/adr/0005-local-publication-read-broker.md) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
