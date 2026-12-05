@@ -239,6 +239,8 @@ One call per candidate, JSON constrained by a schema, rubric text placed first i
 
 **Starting thresholds [R], tuned in T-404:** publish only if `core_subject_traumatic` is false, no blocking flag, `stress` ≤ 1, `interest` ≥ 3, `credibility` ≥ 3, `novelty` ≥ 2 and `confidence` ≥ 0.7. Stories in the grey band (`stress` = 2, or `confidence` 0.5–0.7, or decision `uncertain`) are escalated once to the stronger model. Still uncertain → reject.
 
+**Sponsorship [C, D-047]:** The `sponsored` flag excludes advertising, paid placement and funder-controlled coverage. A disclosed grant with stated editorial independence remains eligible. Use the existing context and uncertainty flow when the available evidence is unclear. Compare grant-funded editorial reporting and paid placement in the offline replay before live activation. [Owner decision](DECISIONS.md)
+
 **Owner taste rules [C, per O7]:** stories tagged `seniors_pensions` (pensions, retirement homes, senior care and similar) need `interest` = 4 to pass and are capped at one a day. A general variety rule keeps any single topic tag under about 15% of a day's stories [R]. The list of down-weighted topics is a setting the owner can extend.
 
 ### 5.2 Test set and targets

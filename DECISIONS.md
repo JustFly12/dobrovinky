@@ -66,4 +66,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-046 | 2026-12-05 | Implement an operator-triggered Chrome upload to the D-025 publisher-link inbox through a narrowly scoped, authenticated HTTPS receiver. Validate a bounded array of HTTPS URLs and write an atomic digest-named batch. The ingestion worker retains editorial and publication authority. Live activation requires separate approval. | [Upload boundary](docs/adr/0001-publication-and-hosting.md#uploaded-publisher-links) |
 
+| D-047 | 2026-12-05 | Allow editorially independent grant-funded reporting through the sponsorship check when the grant is disclosed and the publisher states that the funder has no editorial control. Keep advertising, paid placement and funder-controlled coverage excluded. All other editorial checks apply. The original River Tone verdict remains historical evidence. | [Screening requirement](SPEC.md) · [River Tone evidence](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#river-tone-live-screening--2026-12-05-utc) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
