@@ -21,12 +21,19 @@ export interface Connection {
 
 const writerQueues = new Map<string, Promise<unknown>>();
 
-export function openLocalFile(filename: string, readOnly: boolean) {
+function checkLocalDeadline(deadline: number | undefined) {
+  if (deadline !== undefined && performance.now() >= deadline) throw new Error("Local publication read deadline exceeded");
+}
+
+export function openLocalFile(filename: string, readOnly: boolean, brokerDeadline?: number) {
+  checkLocalDeadline(brokerDeadline);
   const db = new DatabaseSync(filename, {
-    readOnly, enableForeignKeyConstraints: true, timeout: 5000,
+    readOnly, enableForeignKeyConstraints: true, timeout: brokerDeadline === undefined ? 5000 : 0,
   });
   try {
+    checkLocalDeadline(brokerDeadline);
     db.exec(readOnly ? "PRAGMA query_only = ON" : "PRAGMA journal_mode = WAL");
+    checkLocalDeadline(brokerDeadline);
     return db;
   } catch (error) {
     db.close();
@@ -34,14 +41,21 @@ export function openLocalFile(filename: string, readOnly: boolean) {
   }
 }
 
-function openLocal(filename: string, role: "reader" | "writer" | "migrator"): Connection {
+function openLocal(filename: string, role: "reader" | "writer" | "migrator", brokerDeadline?: number): Connection {
   const path = resolve(filename);
   if (role === "migrator") mkdirSync(dirname(path), { recursive: true, mode: 0o700 });
   else accessSync(path);
   const readOnly = role === "reader";
-  const db = openLocalFile(path, readOnly);
+  const db = openLocalFile(path, readOnly, brokerDeadline);
   const session: Session = {
-    async query(sql, args = []) { return db.prepare(sql).all(...args) as Row[]; },
+    async query(sql, args = []) {
+      checkLocalDeadline(brokerDeadline);
+      const statement = db.prepare(sql);
+      checkLocalDeadline(brokerDeadline);
+      const rows = statement.all(...args) as Row[];
+      checkLocalDeadline(brokerDeadline);
+      return rows;
+    },
     async run(sql, args = []) { return Number(db.prepare(sql).run(...args).changes); },
     async script(sql) { db.exec(sql); },
   };
@@ -52,15 +66,20 @@ function openLocal(filename: string, role: "reader" | "writer" | "migrator"): Co
     // A synchronous SQLite wait must never block the same event loop holding this write lock.
     const previous = write ? writerQueues.get(path) : undefined;
     const pending = Promise.allSettled([queue, previous]).then(async () => {
+      checkLocalDeadline(brokerDeadline);
       db.exec(write ? "BEGIN IMMEDIATE" : "BEGIN");
+      let result: T;
       try {
-        const result = await work(session);
+        checkLocalDeadline(brokerDeadline);
+        result = await work(session);
+        checkLocalDeadline(brokerDeadline);
         db.exec("COMMIT");
-        return result;
       } catch (error) {
         db.exec("ROLLBACK");
         throw error;
       }
+      checkLocalDeadline(brokerDeadline);
+      return result;
     });
     queue = pending;
     if (write) {
@@ -117,6 +136,7 @@ function openHosted(target: HostedDatabaseTarget, readOnly: boolean): Connection
   };
 }
 
-export function connect(target: DatabaseTarget, role: "reader" | "writer" | "migrator"): Connection {
-  return target.kind === "local" ? openLocal(target.filename, role) : openHosted(target, role === "reader");
+export function connect(target: DatabaseTarget, role: "reader" | "writer" | "migrator", brokerDeadline?: number): Connection {
+  const readOnly = role === "reader";
+  return target.kind === "local" ? openLocal(target.filename, role, readOnly ? brokerDeadline : undefined) : openHosted(target, readOnly);
 }

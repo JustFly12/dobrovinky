@@ -14,6 +14,7 @@ export const brokerConnectionLimit = 16;
 export const brokerDeadlineMs = 1500;
 export const clientDeadlineMs = 2000;
 export const socketMode = 0o660;
+export const initialSocketMode = 0o600;
 
 type Visibility = Pick<DbState, 'incarnation' | 'visibilityEpoch'>;
 export type ReadBrokerRequest =
@@ -26,13 +27,41 @@ export type ReadBrokerRequest =
 
 export function brokerUnavailable() { return new DbError('Publication reader unavailable', 503); }
 
-export function validateSocketPath(path: string) {
+type SocketOwner = { uid: number; gid: number };
+
+export function effectiveSocketOwner(): SocketOwner {
+  const uid = process.geteuid?.();
+  const gid = process.getegid?.();
+  if (uid === undefined || gid === undefined) throw brokerUnavailable();
+  return { uid, gid };
+}
+
+export function configuredSocketOwner(): SocketOwner {
+  const { DOBROVINKY_READ_BROKER_UID: uid, DOBROVINKY_READ_BROKER_GID: gid } = process.env;
+  if (uid === undefined && gid === undefined) return effectiveSocketOwner();
+  if (!validOwnerId(uid) || !validOwnerId(gid)) throw brokerUnavailable();
+  return { uid: Number(uid), gid: Number(gid) };
+}
+
+function validOwnerId(value: string | undefined) {
+  return value !== undefined && /^(0|[1-9][0-9]{0,9})$/.test(value) && Number(value) < 0xffffffff;
+}
+
+export function validateSocketPath(path: string, owner: SocketOwner) {
   // Use the smallest supported pathname capacity, with space for the NUL terminator.
   if (!isAbsolute(path) || normalize(path) !== path || path.startsWith('//') || path.endsWith('/') ||
     dirname(path) === '/' || Buffer.byteLength(path) > 100 || /[\u0000-\u001f\u007f]/.test(path)) throw brokerUnavailable();
-  const parent = lstatSync(dirname(path));
+  const parent = lstatSync(dirname(path), { throwIfNoEntry: false });
   // Keep the address inside a private directory. The web group needs traversal only.
-  if (!parent.isDirectory() || (parent.mode & 0o027) !== 0) throw brokerUnavailable();
+  if (!parent?.isDirectory() || parent.uid !== owner.uid || parent.gid !== owner.gid ||
+    ![0o700, 0o710].includes(parent.mode & 0o7777)) throw brokerUnavailable();
+}
+
+export function validateBrokerSocket(path: string, owner: SocketOwner, mode = socketMode) {
+  validateSocketPath(path, owner);
+  const node = lstatSync(path, { throwIfNoEntry: false });
+  if (!node?.isSocket() || node.uid !== owner.uid || node.gid !== owner.gid ||
+    (node.mode & 0o7777) !== mode) throw brokerUnavailable();
 }
 
 export async function readSocketBody(socket: Socket, maxBytes: number): Promise<unknown> {

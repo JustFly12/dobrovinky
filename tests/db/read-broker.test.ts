@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { chmodSync, lstatSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, chownSync, lstatSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createConnection, createServer } from 'node:net';
 import { dirname, join } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 import { NextRequest } from 'next/server';
 import { afterEach, expect, it, vi } from 'vitest';
+import { DbError } from '../../lib/db/store';
 import { createWriter } from '../../lib/db/writer';
 import { openWebReader } from '../../lib/db/web-reader';
 import { expireTextCache, preflightText, readMobileText } from '../../lib/web/reader';
@@ -24,11 +25,13 @@ afterEach(async () => {
 async function fixture(start = true, mode: 'visual' | 'empty' = 'visual') {
   const dir = mkdtempSync('/tmp/dobrovinky-broker-');
   cleanup.push(() => rmSync(dir, { recursive: true, force: true }));
+  // macOS may inherit /tmp's group instead of the broker's effective group.
+  if (lstatSync(dir).gid !== process.getegid!()) chownSync(dir, process.geteuid!(), process.getegid!());
   const filename = join(dir, 'fixture.sqlite');
   const socketPath = join(dir, 'reader.sock');
   await makeMobileFixture(filename, mode);
   for (const variable of ['DOBROVINKY_LOCAL_DB', 'DOBROVINKY_LOCAL_FIXTURE_TIME', 'DOBROVINKY_READER_PRIMARY_URL',
-    'DOBROVINKY_READER_TOKEN']) vi.stubEnv(variable, undefined);
+    'DOBROVINKY_READER_TOKEN', 'DOBROVINKY_READ_BROKER_UID', 'DOBROVINKY_READ_BROKER_GID']) vi.stubEnv(variable, undefined);
   vi.stubEnv('DOBROVINKY_CURSOR_SECRET', cursorKey.toString('base64url'));
   vi.stubEnv('DOBROVINKY_READ_BROKER_SOCKET', start ? socketPath : undefined);
   if (!start) return { filename, socketPath, stop: undefined };
@@ -159,6 +162,78 @@ it('keeps the existing local database and fixture clock when the setting is unse
   await expect(readMobileText(request)).rejects.toMatchObject({ status: 503 });
 });
 
+it('rejects a socket owned by an identity other than the configured broker', async () => {
+  const { filename, socketPath } = await fixture();
+  const { uid, gid } = lstatSync(socketPath);
+  for (const [expectedUid, expectedGid] of [[uid + 1, gid], [uid, gid + 1]]) {
+    vi.stubEnv('DOBROVINKY_READ_BROKER_UID', String(expectedUid));
+    vi.stubEnv('DOBROVINKY_READ_BROKER_GID', String(expectedGid));
+    await expect(preflightText({ kind: 'home' })).rejects.toMatchObject({ status: 503 });
+    const startup = startReadBroker({ filename, socketPath: join(dirname(socketPath), 'second.sock'), cursorKey });
+    await expect(startup.then(broker => broker.close())).rejects.toMatchObject({ status: 503 });
+  }
+  vi.stubEnv('DOBROVINKY_READ_BROKER_UID', String(uid));
+  vi.stubEnv('DOBROVINKY_READ_BROKER_GID', String(gid));
+  chmodSync(dirname(socketPath), 0o710);
+  await expect(preflightText({ kind: 'home' })).resolves.toBeUndefined();
+});
+
+it('rejects new connections on both ends when the socket mode drifts', async () => {
+  const { socketPath } = await fixture();
+  chmodSync(socketPath, 0o666);
+  await expect(openWebReader().getState()).rejects.toHaveProperty('status', 503);
+  await expect(rawRequest(socketPath, '{"op":"getState"}')).rejects.toBeInstanceOf(Error);
+  chmodSync(socketPath, 0o660);
+  await expect(rawRequest(socketPath, '{"op":"getState"}')).resolves.toMatchObject({ status: 200 });
+});
+
+it('returns unavailable promptly for a real SQLite exclusive lock and recovers after release', async () => {
+  const { filename, socketPath } = await fixture(true, 'empty');
+  const locker = new DatabaseSync(filename);
+  try {
+    locker.exec('PRAGMA journal_mode = DELETE; BEGIN EXCLUSIVE');
+    const started = performance.now();
+    await expect(rawRequest(socketPath, '{"op":"getState"}')).resolves.toEqual({ status: 503 });
+    expect(performance.now() - started).toBeLessThan(750);
+    locker.exec('ROLLBACK');
+    await expect(rawRequest(socketPath, '{"op":"getState"}')).resolves.toMatchObject({ status: 200 });
+  } finally { locker.close(); }
+}, 8_000);
+
+it('rejects malformed nested DTOs as service errors over a valid socket', async () => {
+  const { filename } = await fixture();
+  const reader = openWebReader();
+  const state = await reader.getState();
+  const article = (await reader.getArticle('demo-02', state))!;
+  const feed = await reader.readFeed();
+  expect(feed.timeline.length).toBeGreaterThan(0);
+  const changeId = randomUUID();
+  const db = new DatabaseSync(filename);
+  async function expectUnavailable(pending: Promise<unknown>) {
+    await expect(pending).rejects.toBeInstanceOf(DbError);
+    await expect(pending).rejects.toHaveProperty('status', 503);
+  }
+  try {
+    for (const [column, value] of [
+      ['image', { ...article.image, renditions: [{ ...article.image.renditions[0], width: 'wide' }] }],
+      ['czech', { ...article.czech, paragraphs: [false] }],
+      ['original', { ...article.czech, language: 42 }],
+      ['publisher', { ...article.publisher, byline: 42 }],
+    ] as const) {
+      db.prepare(`UPDATE public_article SET ${column}=? WHERE slug=?`).run(JSON.stringify(value), article.slug);
+      await expectUnavailable(reader.getArticle(article.slug, state));
+      const original = article[column];
+      db.prepare(`UPDATE public_article SET ${column}=? WHERE slug=?`).run(original === null ? null : JSON.stringify(original), article.slug);
+    }
+    db.prepare('UPDATE public_article SET image=? WHERE slug=?')
+      .run(JSON.stringify({ ...feed.timeline[0].image, credit: 42 }), feed.timeline[0].slug);
+    await expectUnavailable(reader.readFeed());
+    db.prepare(`INSERT INTO public_change(id,incarnation,revision,kind,slugs,categories)
+      VALUES (?,?,1,'release','[false]','[]')`).run(changeId, state.incarnation);
+    await expectUnavailable(reader.getChange(changeId));
+  } finally { db.close(); reader.close(); }
+});
+
 it('drops oversized or incomplete requests and remains available to other callers', async () => {
   const { socketPath } = await fixture();
   await expect(rawRequest(socketPath, ' '.repeat(8193))).rejects.toBeInstanceOf(Error);
@@ -201,12 +276,12 @@ it('fails closed on a malformed or unresponsive service at the configured socket
   const peer = createServer({ allowHalfOpen: true }, socket => {
     socket.resume();
     socket.once('end', () => {
-      if (malformed) socket.end('{"status":200,"value":{}}');
+      if (reply !== undefined) socket.end(reply);
     });
     sockets.add(socket);
     socket.once('close', () => sockets.delete(socket));
   });
-  let malformed = true;
+  let reply: string | undefined = '{"status":200,"value":{}}';
   const sockets = new Set<ReturnType<typeof createConnection>>();
   await new Promise<void>((resolve, reject) => {
     peer.once('error', reject);
@@ -219,6 +294,13 @@ it('fails closed on a malformed or unresponsive service at the configured socket
   chmodSync(socketPath, 0o660);
   const request = { kind: 'home' as const };
   await expect(preflightText(request)).rejects.toMatchObject({ status: 503 });
-  malformed = false;
+  reply = JSON.stringify({ status: 200, value: {
+    state: { incarnation: '0'.repeat(32), visibilityEpoch: 0, revision: 1, lastReleaseSeq: 4, lastReleaseAt: 1 },
+    snapshotRevision: 1, storiesBefore: 0, head: 4, featureHour: 0, jokeBucket: 0, jokeRevision: 1,
+    featured: [], timeline: [], nextCursor: null,
+    jokes: [{ afterStory: 4, joke: { id: 'joke', text: 'Fixture', label: 'Fixture source', attributionUrl: false } }],
+  } });
+  await expect(openWebReader().readFeed()).rejects.toHaveProperty('status', 503);
+  reply = undefined;
   await expect(preflightText(request)).rejects.toMatchObject({ status: 503 });
 });

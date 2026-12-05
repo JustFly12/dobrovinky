@@ -86,10 +86,12 @@ async function selectJokes(tx: Session, bucket: number, revision: number | null 
   return { revision: activeRevision, jokes };
 }
 
-export function createReader(target: DatabaseTarget, options: { clock?: () => number; cursorKey?: Uint8Array } = {}) {
+export function createReader(target: DatabaseTarget, options: {
+  clock?: () => number; cursorKey?: Uint8Array; brokerDeadline?: number;
+} = {}) {
   const cursorKey = options.cursorKey && Buffer.from(options.cursorKey);
   const clock = options.clock ?? Date.now;
-  const db = connect(target, "reader");
+  const db = connect(target, "reader", options.brokerDeadline);
   return {
     getState: () => db.read(publicState),
     validateFeedCursor: (cursor: string, scope: CursorScope | undefined, now: number, state: DbState) => {

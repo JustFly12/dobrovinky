@@ -1,7 +1,8 @@
 import { chmodSync } from 'node:fs';
 import { createServer, type Socket } from 'node:net';
-import { brokerConnectionLimit, brokerDeadlineMs, isReadBrokerRequest, readBrokerSocketEnv, readSocketBody, requestBytes,
-  responseBytes, socketMode, validateSocketPath, type ReadBrokerRequest } from '../../lib/db/read-broker-protocol';
+import { brokerConnectionLimit, brokerDeadlineMs, brokerUnavailable, configuredSocketOwner, effectiveSocketOwner,
+  initialSocketMode, isReadBrokerRequest, readBrokerSocketEnv, readSocketBody, requestBytes, responseBytes, socketMode,
+  validateBrokerSocket, validateSocketPath, type ReadBrokerRequest } from '../../lib/db/read-broker-protocol';
 import { createReader, type PublicationReader } from '../../lib/db/reader';
 import { DbError } from '../../lib/db/store';
 import { decodeRefreshSecret } from '../../lib/feed/refresh';
@@ -20,16 +21,21 @@ function read(reader: PublicationReader, request: ReadBrokerRequest) {
 export async function startReadBroker({ filename, socketPath, cursorKey }: {
   filename: string; socketPath: string; cursorKey: Uint8Array;
 }) {
-  validateSocketPath(socketPath);
+  const owner = configuredSocketOwner();
+  const effective = effectiveSocketOwner();
+  if (owner.uid !== effective.uid || owner.gid !== effective.gid) throw brokerUnavailable();
+  validateSocketPath(socketPath, owner);
   if (cursorKey.byteLength < 32) throw new Error('Invalid publication cursor key');
   const key = Buffer.from(cursorKey);
   // Reopen for each operation so a restored authoritative file cannot leave an old handle in service.
-  const open = () => createReader({ kind: 'local', filename }, { cursorKey: key });
-  const initial = open();
+  const open = (brokerDeadline: number) => createReader({ kind: 'local', filename }, { cursorKey: key, brokerDeadline });
+  const initial = open(performance.now() + brokerDeadlineMs);
   try { await initial.getState(); } finally { initial.close(); }
 
   const sockets = new Set<Socket>();
   const server = createServer({ allowHalfOpen: true }, socket => {
+    try { validateBrokerSocket(socketPath, owner); }
+    catch { socket.destroy(); return; }
     sockets.add(socket);
     const deadline = performance.now() + brokerDeadlineMs;
     const expire = setTimeout(() => socket.destroy(), brokerDeadlineMs);
@@ -48,7 +54,7 @@ export async function startReadBroker({ filename, socketPath, cursorKey }: {
       catch { send({ status: 400 }); return; }
       if (socket.destroyed || performance.now() >= deadline) return;
       if (!isReadBrokerRequest(input, Date.now())) { send({ status: 400 }); return; }
-      const reader = open();
+      const reader = open(deadline);
       try {
         send({ status: 200, value: await read(reader, input) });
       } catch (error) {
@@ -64,10 +70,14 @@ export async function startReadBroker({ filename, socketPath, cursorKey }: {
   server.maxConnections = brokerConnectionLimit;
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen({ path: socketPath, backlog: brokerConnectionLimit }, () => {
-      server.off('error', reject);
-      resolve();
-    });
+    // Exclusive Unix listen binds synchronously. Start owner-only before granting group access.
+    const previousMask = process.umask(0o177);
+    try {
+      server.listen({ path: socketPath, backlog: brokerConnectionLimit, exclusive: true }, () => {
+        server.off('error', reject);
+        resolve();
+      });
+    } finally { process.umask(previousMask); }
   });
 
   let closing: Promise<void> | undefined;
@@ -77,7 +87,11 @@ export async function startReadBroker({ filename, socketPath, cursorKey }: {
       for (const socket of sockets) socket.destroy();
     });
   }
-  try { chmodSync(socketPath, socketMode); }
+  try {
+    validateBrokerSocket(socketPath, owner, initialSocketMode);
+    chmodSync(socketPath, socketMode);
+    validateBrokerSocket(socketPath, owner);
+  }
   catch (error) { await close(); throw error; }
   const wait = new Promise<void>((resolve, reject) => {
     server.once('close', resolve);
