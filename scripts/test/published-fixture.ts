@@ -17,8 +17,8 @@ const review = (id: string): ReviewInput => ({
 
 type ArticleOptions = { headline?: string; alt?: string; publisherImage?: boolean };
 
-export async function publishedFixture(file: string, directory: string, clock: () => number) {
-  const writer = createWriter({ kind: 'local', filename: file }, { clock, mediaDeliveryOrigin: offlineMediaOrigin });
+export async function publishedFixture(file: string, directory: string, clock: () => number, mediaDeliveryBase = offlineMediaOrigin) {
+  const writer = createWriter({ kind: 'local', filename: file }, { clock, mediaDeliveryOrigin: mediaDeliveryBase });
   const close = () => writer.close();
   try {
     await mkdir(directory, { recursive: true, mode: 0o700 });
@@ -30,11 +30,11 @@ export async function publishedFixture(file: string, directory: string, clock: (
     }
     await writer.putCategory(fence, { id: 'parent-not-slug', slug: 'veda', label: 'Věda', active: true });
     await writer.putCategory(fence, { id: 'child-not-slug', slug: 'vesmir', label: 'Vesmír', parentId: 'parent-not-slug', active: true });
-    return { writer, fence, close, schedule: (slug: string, sourceId: string, options: ArticleOptions = {}) => prepare(slug, sourceId, directory, writer, fence, clock(), options) };
+    return { writer, fence, close, schedule: (slug: string, sourceId: string, options: ArticleOptions = {}) => prepare(slug, sourceId, directory, writer, fence, clock(), options, mediaDeliveryBase) };
   } catch (error) { close(); throw error; }
 }
 
-async function prepare(slug: string, sourceId: string, directory: string, writer: ReturnType<typeof createWriter>, fence: Fence, now: number, options: ArticleOptions) {
+async function prepare(slug: string, sourceId: string, directory: string, writer: ReturnType<typeof createWriter>, fence: Fence, now: number, options: ArticleOptions, mediaDeliveryBase: string) {
   const url = `https://publisher.example.org/${slug}`;
   const original: TextVersion = { language: 'en', headline: `Original ${slug}`, perex: 'Original synthetic preview',
     paragraphs: ['First complete paragraph.', 'Second complete paragraph.'], captions: [options.publisherImage ? 'Photograph supplied by the publisher.' : 'Synthetic illustration.', 'Second photo caption.'] };
@@ -70,7 +70,7 @@ async function prepare(slug: string, sourceId: string, directory: string, writer
     if (!attempt.created) throw new Error('Offline object unexpectedly already exists');
     await writeFile(join(directory, rendition.sha256 + '.webp'), rendition.bytes, { flag: 'wx' });
     await writer.settleObject(fence, id, { kind: 'confirmed' });
-    manifest.push({ role: rendition.role, objectKey: key, url: `${offlineMediaOrigin}/${rendition.sha256}/${rendition.role}.webp`,
+    manifest.push({ role: rendition.role, objectKey: key, url: `${mediaDeliveryBase}/${rendition.sha256}/${rendition.role}.webp`,
       digest: rendition.sha256, bytes: rendition.bytes.length, width: rendition.width, height: rendition.height, recipeVersion });
   }
   const imageId = `img-${slug}`, imageReviewId = `photo-${slug}`;
