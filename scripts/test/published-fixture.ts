@@ -7,17 +7,17 @@ import { computeTranslationEvidenceDigest } from '../../lib/db/publication';
 import { createWriter } from '../../lib/db/writer';
 import type { Fence, PreparedTranslation, ReviewInput, TextVersion } from '../../lib/db/types';
 import { renderMobileRaster, recipeVersion } from '../../lib/images/recipes';
-import { offlineMediaOrigin } from './mobile-fixture';
 
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
+const defaultMediaDeliveryBase = 'https://offline-media.example.org';
 const review = (id: string): ReviewInput => ({
   id, rubricVersion: 'fixture', promptVersion: 'fixture', model: 'offline', schemaVersion: 1, attempt: 0,
   stress: 0, interest: 4, novelty: 4, credibility: 4, confidence: 1, flags: [], tags: [], reasons: [], rawDecision: 'pass', decision: 'pass',
 });
 
-type ArticleOptions = { headline?: string; alt?: string; publisherImage?: boolean };
+type ArticleOptions = { headline?: string; alt?: string; publisherImage?: boolean; publisher?: { id: string; domain: string } };
 
-export async function publishedFixture(file: string, directory: string, clock: () => number, mediaDeliveryBase = offlineMediaOrigin) {
+export async function publishedFixture(file: string, directory: string, clock: () => number, mediaDeliveryBase = defaultMediaDeliveryBase) {
   const writer = createWriter({ kind: 'local', filename: file }, { clock, mediaDeliveryOrigin: mediaDeliveryBase });
   const close = () => writer.close();
   try {
@@ -35,10 +35,11 @@ export async function publishedFixture(file: string, directory: string, clock: (
 }
 
 async function prepare(slug: string, sourceId: string, directory: string, writer: ReturnType<typeof createWriter>, fence: Fence, now: number, options: ArticleOptions, mediaDeliveryBase: string) {
-  const url = `https://publisher.example.org/${slug}`;
+  const publisher = options.publisher ?? { id: 'p', domain: 'publisher.example.org' };
+  const url = `https://${publisher.domain}/${slug}`;
   const original: TextVersion = { language: 'en', headline: `Original ${slug}`, perex: 'Original synthetic preview',
     paragraphs: ['First complete paragraph.', 'Second complete paragraph.'], captions: [options.publisherImage ? 'Photograph supplied by the publisher.' : 'Synthetic illustration.', 'Second photo caption.'] };
-  let item = await writer.upsertItem(fence, sourceId, { id: slug, publisherId: 'p', canonicalUrl: url,
+  let item = await writer.upsertItem(fence, sourceId, { id: slug, publisherId: publisher.id, canonicalUrl: url,
     headline: original.headline, description: original.perex, language: original.language, observedAt: now,
     contentDigest: hash(`discovery:${slug}`), cluster: { id: `cluster-${slug}`, fingerprint: hash(slug), headlineTokens: slug } });
   const commit = async (result: Parameters<typeof writer.commitStage>[1]['result']) => {
