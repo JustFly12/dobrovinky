@@ -243,7 +243,7 @@ test.each(["contextual-illustration", "actual-subject", "unknown"] as const)(
       },
     });
     const request = vi.spyOn(model, "request");
-    const verify = imageVerifier(model, f.fence, item);
+    const verify = imageVerifier(model, f.writer, f.fence, item);
     const result = await f.worker(verify, f.journalPath, f.entries.filter(entry => entry.origin === "commons"))
       .prepareImages(f.fence, item, "garden");
     const call = request.mock.calls[0][1];
@@ -251,7 +251,7 @@ test.each(["contextual-illustration", "actual-subject", "unknown"] as const)(
       properties: { depicts: { enum: ["contextual-illustration", "unknown"] } },
     });
     expect(call.prompt.instructions).toContain("even if it shows the same place or subject");
-    expect(call.subject).toBe("editorial-vision/2/" + JSON.parse(call.prompt.input).binding);
+    expect(call.subject).toBe("editorial-vision/3/" + JSON.parse(call.prompt.input).binding);
     if (depicts === "contextual-illustration") {
       expect(result).toMatchObject({ status: "verified", image: { origin: "commons", illustration: true } });
     } else {

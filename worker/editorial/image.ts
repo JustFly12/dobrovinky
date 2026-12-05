@@ -1,18 +1,28 @@
 import { renditionRoles } from "../../lib/db/types";
 import type { Fence, SourceItemState } from "../../lib/db/types";
+import type { PublicationWriter } from "../../lib/db/writer";
 import { ImageReviewPaused, type ImageVerifier } from "../images/prepare";
-import { EditorialBudgetPause, type EditorialModel } from "./model";
+import { EditorialBudgetPause, editorialRequestIdentity, type EditorialModel } from "./model";
 
-export function imageVerifier(model: EditorialModel, fence: Fence, item: SourceItemState): ImageVerifier {
+const legacyIndexedVersion = "editorial-vision/2";
+
+export function imageVerifier(model: EditorialModel, writer: Pick<PublicationWriter, "hasEditorialUsage">,
+  fence: Fence, item: SourceItemState): ImageVerifier {
   return async (request, signal) => {
     const mime = request.original[0] === 0xff ? "image/jpeg" : request.original[0] === 0x89 ? "image/png" : "image/webp";
     const indexed = request.provenance.origin !== "publisher";
-    const version = indexed ? "editorial-vision/2" : "editorial-vision/1";
+    // Keep an existing request's payload and identity so the model can recover
+    // a matching receipt or reject the already consumed attempt.
+    const constrainBinding = indexed && !await writer.hasEditorialUsage([
+      editorialRequestIdentity(legacyIndexedVersion + "/" + request.binding, "image", 0).requestId,
+    ]);
+    const version = constrainBinding ? "editorial-vision/3" : indexed ? legacyIndexedVersion : "editorial-vision/1";
     const depiction = indexed ? ["contextual-illustration", "unknown"] : ["actual-subject", "contextual-illustration", "unknown"];
     const yesNo = { type: "boolean" };
+    const bindingSchema = constrainBinding ? { type: "string", enum: [request.binding] } : { type: "string" };
     const schema = { type: "object", additionalProperties: false,
       required: ["binding", "safe", "relevant", "credited", "depicts", "alt", "crops"],
-      properties: { binding: { type: "string" }, safe: yesNo, relevant: yesNo, credited: yesNo,
+      properties: { binding: bindingSchema, safe: yesNo, relevant: yesNo, credited: yesNo,
         depicts: { type: "string", enum: depiction }, alt: { type: "string" },
         crops: { type: "object", additionalProperties: false, required: [...renditionRoles],
           properties: Object.fromEntries(renditionRoles.map(role => [role, yesNo])) } } };

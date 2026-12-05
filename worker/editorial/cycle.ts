@@ -89,7 +89,7 @@ export function createNewsWorker(options: {
     let image = await writer.editorialImage(fence, item, categoryId);
     if (!image) {
       const imageWorker = createImageWorker({ writer, storage: options.storage, clock, network, index: options.imageIndex,
-        commitImage: writer.commitEditorialImage, verify: imageVerifier(model, fence, item) });
+        commitImage: writer.commitEditorialImage, verify: imageVerifier(model, writer, fence, item) });
       const result = await imageWorker.prepareImages(fence, item, categoryId);
       if (result.status !== "verified") return false;
       image = result;
