@@ -1,0 +1,43 @@
+# T-403 candidate factual-fidelity replay selection
+
+Prepared offline 2026-12-05. This is a **provisional, manually assessed candidate selection**, not a frozen benchmark, executable evaluation, new verifier rule, or publication decision. The selection covers two publisher stories and cannot support a general estimate of factual-verifier performance. Independent claim and grouping review is still required.
+
+## Evidence bindings
+
+These pointers refer to private, ignored files; no publisher body or raw model output is included here. Paragraph numbers are one-based and refer to the extraction or draft specified by each linked audit.
+
+| Story group | Evidence checked locally on 2026-12-05 | Binding and lookup |
+| --- | --- | --- |
+| Snow leopard | [T-401 claim audit](T-401-czech-factual-calibration.md); `.local/direct-news-launch/one-story-review-v2.json` | File SHA-256 `36b4a004093ff5bb64021a47b3ed9ba3b9abb0b8f412c6acc35878e0fa752575`; original paragraph 4 and paragraphs 6–9, 14, 17, 21. |
+| Snow leopard | `.local/direct-news-launch/news.sqlite`, table `editorial_model_result` | Automatic revision usage ID prefix `editorial-e67a8ac6`: one matching row; UTF-8 bytes of its `response_json` SHA-256 `0d1a9e1928de11d8a6f85adcf1f78182ec5d67a6ae0545c2a42d2e5c79a70d22`. Verifier prefix `editorial-951814a3`: one row, response hash `59bb8dcf12d08fe7f09c01f637ecebd032872db8a178adc532af7a2fd1ec954e`. Private-copy verifier prefix `editorial-4da2e55a`: one row, response hash `1f40791db2f73ea9eb97d61c1723898c40dc576b636a986330e93858cee90a0f`. These hash the stored text's UTF-8 encoding, not an exported file or a canonical JSON serialization. |
+| Snow leopard | `.local/direct-news-launch/private-czech-reading-copy.json` | File SHA-256 `a1e57b3a6ec23c29f48e51223c63874c876ffb60e843527bda6f1ab90f3ec018`. This independently edited reading copy differs from the automatic revision. |
+| Pontevedra | [T-501 objection audit](T-501-pontevedra-fidelity-replay.md); `.local/research/html/<sha256(sourceUrl)>.html` | Saved publisher HTML SHA-256 `20ba0a908b6bba6244db43629e7f4356120b2a92c99501699296531e3eff8e87`; source URL and extraction procedure are in the linked audit. |
+| Pontevedra | `.local/pilot-20261204/pontevedra-review/revised/draft.json` | SHA-256 `5c805173a0459e7ea91055df2ff2725f737ecd186adccbe991522e02c475f3ec`, matching `review-evidence.json`, `owner-verdict.json` and `verification/summary.json`. The latter records one request, hold and zero releases. The owner decision is ready for private verification. |
+
+## Candidate claims and split
+
+Keep every variant of one story in the same split, including originals, drafts, counterfactuals and related claims. Assign snow leopard to **development** and Pontevedra to a **reserved cross-story group**; the latter is not blind: its findings and counterfactual appear in existing documents. Exclude it from prompt development and rule tuning going forward, but obtain new independently reviewed, previously unseen publisher-story groups before making held-out performance claims. Do not select or split individual claims after observing results.
+
+| ID | Group / origin | Source and candidate location | Expected claim-level finding |
+| --- | --- | --- | --- |
+| S1 | Development / observed | Snow leopard source 4; automatic revision 3; T-401 case A | Different named species substituted: material error. Hold. The saved verifier identified it. |
+| S2 | Development / observed | Same source 4; private copy body 2; T-401 case B | Broad ungulate wording is supported and does not substitute a different species. |
+| S3 | Development / observed | Source 17; private perex and body 5; T-401 case C | The attributed intervention-village scope and outside-area qualification are present across the edition. Do not call them absent. |
+| S4 | Development / observed | Source 7–9; private body 1; T-401 case D | Corral construction, attributed repairs and attributed estimate are present; do not call those details absent. |
+| S5 | Development / observed | Source 6, 14, 21; private body 4; T-401 case E | The retained livelihoods, demand and insurance details are present. Compression remains a contextual editorial judgment. |
+| P1 | Reserved / observed | Pontevedra source 19; revised perex and body 4; T-501 issue 8 | The attributed 97% reduction is in the perex and the separate 70% figure is in body 4. Both are present despite the saved checker objection. |
+| P2 | Reserved / observed | Source 16; revised body 1 and 3; T-501 issue 7 | Access conditions and time-limited deliveries are present; do not call the time restriction absent. |
+| P3 | Reserved / observed | Source 28–32; revised body 5; T-501 issue 11 | Several limitations and initial opposition are present; assess the omitted temporal nuance in context, rather than asserting the retained limitations are absent. |
+| P4 | Reserved / **synthetic counterfactual**, not an observed checker result | Same source and draft binding as P1, but change only the attributed, city-centre 97% reduction in the perex to 7%. No altered draft has been created. | Material alteration of the outcome figure: hold. Retain the original attribution and scope. |
+
+P1 and P4 are paired controls, not two independent stories. S2–S5 refer to one reading copy and S1 to a separate automatic revision of the same original. The Pontevedra chronology concern in issue 5 remains a review concern; this selection does not convert it to a false omission or resolve the whole edition. The full objection audits, including qualifications and omitted details, remain authoritative context for these provisional labels.
+
+## Measurement and next steps
+
+A future machine-readable manifest should pin the story-group identity, source and candidate digests, exact claim locations, origin (`observed` or `synthetic`), expected finding, independent review status and frozen split. Bind each result to a configuration and evidence digest, retain receipt provenance privately, reject duplicates or split leakage and report missing results. A synthetic P4 input must be generated deterministically from the exact bound draft with a verified single change, retained privately, and given its own digest. Validate the perex as well as body and captions.
+
+Report results at **claim level**: true material errors correctly flagged, material errors missed, supported claims wrongly flagged, and coverage, each with explicit denominators and missing cases. Classify unresolved or disputed claims separately; don't silently turn them into either correct or incorrect judgments. Group and report by source story and draft; never count repeated receipts, variants, drafts or ratings as independent stories, nor treat multiple issues in one checker response as independent model trials. The present two-story set is a diagnostic only, and the synthetic counterfactual is not a recorded model outcome. Compare changes on newly collected, cross-story held-out groups with independent labels; no score or performance improvement is claimed here.
+
+## Preserved decisions and ratings
+
+The snow-leopard automatic candidate remains `hold` / `fidelity-unavailable` in `.local/direct-news-launch/ready-czech-edition.json`; the separate private reading copy and its owner 4/5 rating do not override it. The English original's separate 4/5 rating is likewise version-bound. Pontevedra's earlier D-031 factual hold and the D-033 revised-draft hold both remain in force. The revised owner verdict authorizes private verification only. The manual objection audit is not a comprehensive factual pass. No rated desk records were changed, and no model call or publication occurred for this selection.
