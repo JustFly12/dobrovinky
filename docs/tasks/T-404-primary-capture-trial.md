@@ -53,3 +53,83 @@ for (const [v, prefix] of [['v8','db7c9c86'], ['v8','e78d1293'],
 }
 JS
 ```
+
+## Remaining template and metadata holds
+
+2026-12-05. A final bounded offline inspection covers the three unrecognized-template captures and two URL metadata holds from the [gap diagnosis](T-404-full-input-gap.md). Each frozen manifest pointer resolves to bytes with its exact `body_sha256`. For all five, the saved canonical URL exactly equals the frozen source URL. The first three also have an exactly equal `og:url`. In the two Guardian captures, `og:url` differs only in scheme (`http` rather than `https`); the host, path and remaining URL components match. This explains the guard failure but does not independently establish a complete, accessible article or justify changing the guard.
+
+| Body SHA-256 prefix | Saved structural evidence | Disposition |
+| --- | --- | --- |
+| `58eb7fcd` | One `blog-section-text` container has 18 nonempty paragraphs; the reproduction found no string-valued structured `articleBody` to compare. | Hold: complete ordered story boundaries, any external captions and attribution, and independent completeness are unresolved. |
+| `a9b6cfcf` | The `main-content` container has 23 nonempty paragraphs, six headings, one block quote and five caption text/credit pairs. | Hold: story versus surrounding content, complete ordering of the five caption/credit pairs, attribution and completeness are unresolved. |
+| `a70a5cb6` | The `page_main` container has 24 nonempty paragraphs, eight headings and an iframe. | Hold: the media's material content and the article boundary, attribution and completeness are unresolved. |
+| `bff9d4af` | The marked article-body container has 13 nonempty paragraphs; two `figcaption` elements exist elsewhere in the saved document. | Hold: captions, credits and article boundary need complete reconciliation. |
+| `7eacc416` | The marked article-body container has 15 nonempty paragraphs, including a blockquote inside a figure; one `figcaption` exists in the document. | Hold: embedded material, caption/credit, story boundary and completeness need reconciliation. |
+
+These are DOM descendant counts, not a visibility-certified transcription: nested elements can overlap, and a container can include navigation or related material. The narrowly scoped root-text search below found no occurrences of the selected English access and continuation phrases in any of the five roots, and no document `link rel=next`. This is a limited signal, not proof of unrestricted access or a complete ending; restrictions and continuations can use different text, be elsewhere, or be absent from the capture. No candidate or transformed-input digest was produced. All 14 previously held cases remain held; the only previously accepted full input remains one of 15, with no full-coverage reservation or model-performance claim. Independent review, the frozen split and the predeclared representation conditions still apply before any prepared input could be used.
+
+### Reproduction of remaining five
+
+Run in the checkout with installed dependencies. It reads only the five frozen pointers and prints hashes as match booleans, metadata relationships, structural counts and limited signal counts; it emits no article text. It checks DOM contents, not visual rendering or completeness.
+
+```sh
+node <<'JS'
+const fs = require('fs');
+const crypto = require('crypto');
+const { parseDocument } = require('htmlparser2');
+const du = require('domutils');
+const cases = [['v9','58eb7fcd'], ['v11','a9b6cfcf'], ['v12','a70a5cb6'],
+  ['v12','bff9d4af'], ['v12','7eacc416']];
+for (const [v, prefix] of cases) {
+  const rows = JSON.parse(fs.readFileSync(`fixtures/editorial-calibration/t401-increment-${v}.json`)).rows;
+  const matches = rows.filter(r => r.body_sha256?.startsWith(prefix));
+  if (matches.length !== 1) throw Error(`Expected one frozen pointer for ${prefix}`);
+  const row = matches[0], bytes = fs.readFileSync(row.pointer.body);
+  const hashMatch = crypto.createHash('sha256').update(bytes).digest('hex') === row.body_sha256;
+  if (!hashMatch) throw Error(`Hash mismatch for ${prefix}`);
+  const doc = parseDocument(bytes.toString('utf8'));
+  const nodes = du.findAll(n => !!n.name, doc.children);
+  const attr = (n, k) => n?.attribs?.[k] || '';
+  const text = n => du.textContent(n).replace(/\s+/g, ' ').trim();
+  const canonical = attr(nodes.find(n => n.name === 'link' && attr(n, 'rel') === 'canonical'), 'href');
+  const og = attr(nodes.find(n => n.name === 'meta' && attr(n, 'property') === 'og:url'), 'content');
+  const sourceUrl = new URL(row.source_url), ogUrl = new URL(og);
+  const sameExceptScheme = sourceUrl.host === ogUrl.host && sourceUrl.pathname === ogUrl.pathname &&
+    sourceUrl.search === ogUrl.search && sourceUrl.hash === ogUrl.hash;
+  const roots = nodes.filter(n => prefix === '58eb7fcd' ? attr(n, 'class').split(/\s+/).includes('blog-section-text') :
+    prefix === 'a9b6cfcf' ? attr(n, 'id') === 'main-content' :
+    prefix === 'a70a5cb6' ? attr(n, 'id') === 'page_main' :
+    attr(n, 'class').includes('article-body-commercial-selector'));
+  if (roots.length !== 1) throw Error(`Expected one inspection container for ${prefix}`);
+  const descendants = du.findAll(n => !!n.name, roots[0].children);
+  const rootText = text(roots[0]);
+  const count = re => (rootText.match(re) || []).length;
+  const structuredBodies = [];
+  for (const script of nodes.filter(n => n.name === 'script' && attr(n, 'type') === 'application/ld+json')) {
+    try {
+      const visit = x => {
+        if (!x || typeof x !== 'object') return;
+        if (typeof x.articleBody === 'string') structuredBodies.push(x.articleBody.length);
+        Object.values(x).forEach(visit);
+      };
+      visit(JSON.parse(du.textContent(script)));
+    } catch { /* malformed structured data is not evidence of completeness */ }
+  }
+  console.log(JSON.stringify({ prefix, hashMatch, canonicalMatches: canonical === row.source_url,
+    ogMatches: og === row.source_url, ogSameExceptScheme: sameExceptScheme,
+    sourceScheme: sourceUrl.protocol, ogScheme: ogUrl.protocol,
+    rootParagraphs: descendants.filter(n => n.name === 'p' && text(n)).length,
+    rootHeadings: descendants.filter(n => /^h[1-6]$/.test(n.name)).length,
+    rootCaptionTexts: descendants.filter(n => attr(n, 'class').split(/\s+/).includes('rplm-caption__text')).length,
+    rootCaptionCredits: descendants.filter(n => attr(n, 'class').split(/\s+/).includes('rplm-caption__credit')).length,
+    rootBlockquotes: descendants.filter(n => n.name === 'blockquote').length,
+    rootFigures: descendants.filter(n => n.name === 'figure').length,
+    rootIframes: descendants.filter(n => n.name === 'iframe').length,
+    documentFigcaptions: nodes.filter(n => n.name === 'figcaption').length,
+    structuredBodyLengths: structuredBodies,
+    accessPhraseMatches: count(/subscribe|subscription|sign in|log in|members only|paywall|premium/ig),
+    continuationPhraseMatches: count(/continue reading|read more|next page|page \d+ of \d+/ig),
+    nextLinks: nodes.filter(n => n.name === 'link' && attr(n, 'rel') === 'next').length }));
+}
+JS
+```
