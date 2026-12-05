@@ -1,6 +1,6 @@
 import {
-  closeSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdtempSync, openSync, readFileSync,
-  realpathSync, rmSync,
+  closeSync, constants, fstatSync, fsyncSync, linkSync, lstatSync, mkdtempSync, openSync, readFileSync,
+  readSync, realpathSync, rmSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
@@ -45,6 +45,8 @@ export function contains(directory: string, candidate: string) {
 }
 
 export const sqliteSidecars = ['-journal', '-shm', '-wal'];
+export const backupGenerationMarker = 'component.json';
+export const backupGenerationKind = 'dobrovinky-local-backup-component';
 
 export function assertProtectedDirectories(directory: string, uid: number, allowStickyRoot = false) {
   for (let ancestor = directory; ; ancestor = dirname(ancestor)) {
@@ -53,6 +55,32 @@ export function assertProtectedDirectories(directory: string, uid: number, allow
     const stickySystemDirectory = allowStickyRoot && info.uid === 0 && Boolean(info.mode & 0o1000);
     if (!info.isDirectory() || (!protectedDirectory && !stickySystemDirectory)) {
       throw new SqliteSnapshotError('SQLite snapshot path has an unprotected ancestor');
+    }
+    if (ancestor === dirname(ancestor)) break;
+  }
+}
+
+function recognizableBackupMarker(path: string) {
+  try {
+    const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    try {
+      if (!fstatSync(fd).isFile()) return false;
+      const buffer = Buffer.alloc(8193);
+      const count = readSync(fd, buffer);
+      return count < buffer.length && JSON.parse(buffer.toString('utf8', 0, count))?.kind === backupGenerationKind;
+    } finally { closeSync(fd); }
+  } catch {
+    return false;
+  }
+}
+
+export function assertOutsideBackupGeneration(directory: string) {
+  for (let ancestor = directory; ; ancestor = dirname(ancestor)) {
+    const marker = join(ancestor, backupGenerationMarker);
+    const exists = (name: string) => lstatSync(join(ancestor, name), { throwIfNoEntry: false });
+    const knownLayout = exists('media-manifest.json') && exists('cutoff') && exists('media');
+    if (knownLayout || (exists(backupGenerationMarker) && recognizableBackupMarker(marker))) {
+      throw new SqliteSnapshotError('Backup destination is inside a finalized generation');
     }
     if (ancestor === dirname(ancestor)) break;
   }
@@ -68,6 +96,7 @@ export function availableDestination(filename: string, output: string) {
     throw new SqliteSnapshotError('SQLite snapshot requires a separate canonical output directory owned by the operator with mode 0700');
   }
   assertProtectedDirectories(dirname(directory), uid, true);
+  assertOutsideBackupGeneration(directory);
   for (const suffix of ['', ...sqliteSidecars]) {
     if (lstatSync(output + suffix, { throwIfNoEntry: false })) {
       throw new SqliteSnapshotError('SQLite snapshot output or a SQLite sidecar already exists');

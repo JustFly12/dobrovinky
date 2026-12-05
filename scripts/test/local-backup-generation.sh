@@ -437,4 +437,119 @@ async function check() {
 check().catch(error => { console.error(error); process.exitCode = 1; });
 JS
 expect_status 0 "$gate" exclusive "$db" -- true
+
+check_reservation_binding() {
+  "$gate" shared "$db" -- node --import tsx - "$db" "$signals" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { reserveObject, settleObject } = require('./lib/db/accounting.ts');
+const { appendAttemptJournal } = require('./lib/db/attempt-journal.ts');
+const { connect } = require('./lib/db/connection.ts');
+const [filename, signals] = process.argv.slice(2);
+const target = connect({ kind: 'local', filename }, 'writer');
+async function check() {
+  const refs = ['shared-held', 'grant-only'].map(name => {
+    const key = fs.readFileSync(signals + '/' + name, 'utf8');
+    return { key, bytes: fs.statSync('/generation-media/' + key).size };
+  });
+  const digest = '2'.repeat(64);
+  const attempt = { id: 'real-put', period: 'fixture', kind: 'put',
+    key: 'offline/' + digest + '.webp', digest, bytes: 42, prospectiveLive: refs };
+  try {
+    const reservation = await target.write(tx => reserveObject(tx, 5, attempt));
+    assert.equal(reservation.at, 5);
+    await target.write(tx => settleObject(tx, 6, attempt.id, { kind: 'failed' }));
+    const matching = { ...attempt, prospectiveLive: [refs[1], refs[0], refs[0]] };
+    const conflicting = { ...attempt, prospectiveLive: [refs[0]] };
+    assert.equal((await target.write(tx => reserveObject(tx, reservation.at, matching, false, true))).created, false);
+    await assert.rejects(target.write(tx => reserveObject(tx, reservation.at, conflicting, false, true)),
+      /idempotency key conflicts/);
+    for (const [name, replay, at] of [
+      ['matching', matching, reservation.at],
+      ['conflicting', conflicting, reservation.at],
+      ['wrong-time', matching, reservation.at + 1],
+    ]) appendAttemptJournal(signals + '/' + name, { kind: 'object', at, attempt: replay });
+    appendAttemptJournal(signals + '/invalid-recovery', {
+      kind: 'object', at: reservation.at, attempt: matching, recovery: 'false',
+    });
+  } finally { target.close(); }
+}
+check().catch(error => { console.error(error); process.exitCode = 1; });
+JS
+
+  for case_name in matching conflicting wrong-time; do
+    cp "$signals/$case_name" "$DOBROVINKY_JOURNAL_PATH"
+    expect_generation 0 "journal-$case_name"
+    node - "$db" "$output/journal-$case_name" "$case_name" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const { DatabaseSync } = require('node:sqlite');
+const [file, path, name] = process.argv.slice(2);
+const read = leaf => JSON.parse(fs.readFileSync(path + '/' + leaf));
+const marker = read('component.json');
+const manifest = read('media-manifest.json');
+assert.equal(read('cutoff/receipt.json').attempts.completeFrames, 1);
+const matched = name === 'matching';
+assert.equal(marker.status, matched ? 'verified-local' : 'needs-reconciliation', name);
+assert.deepEqual(manifest.pendingOperations, []);
+assert.deepEqual(manifest.unmatchedJournalObjects.map(({ id, reason }) => [id, reason]),
+  matched ? [] : [['real-put', 'conflicting-row']]);
+const db = new DatabaseSync(file, { readOnly: true });
+assert.equal(db.prepare('SELECT local_complete FROM backup_run WHERE id=?').get(marker.generationId).local_complete,
+  Number(matched));
+db.close();
+JS
+  done
+  cp "$signals/invalid-recovery" "$DOBROVINKY_JOURNAL_PATH"
+  reject journal-invalid-recovery
+  rm "$DOBROVINKY_JOURNAL_PATH"
+}
+
+check_descendant_captures() {
+  membership=$(find "$output/verified" -print | sort)
+  digests=$(find "$output/verified" -type f -exec sha256sum {} + | sort)
+  expect_generation 1 verified/nested
+  expect_status 1 "$worker" backup-cutoff --file "$db" --output "$output/verified/cutoff/nested"
+  expect_status 1 "$worker" sqlite-snapshot --file "$db" --output "$output/verified/media/offline/nested.sqlite"
+  [ "$membership" = "$(find "$output/verified" -print | sort)" ]
+  [ "$digests" = "$(find "$output/verified" -type f -exec sha256sum {} + | sort)" ]
+  expect_generation 0 verified --recover
+  expect_generation 0 sibling
+  assert_run sibling finished
+
+  mkdir -m 0700 "$output/unrelated"
+  printf '%s\n' '{"kind":"unrelated-component"}' >"$output/unrelated/component.json"
+  expect_status 0 "$worker" backup-cutoff --file "$db" --output "$output/unrelated/cutoff"
+  expect_status 0 "$worker" sqlite-snapshot --file "$db" --output "$output/unrelated/unrelated.sqlite"
+  expect_generation 0 unrelated/generation
+  assert_run unrelated/generation finished
+}
+
+check_exact_membership() {
+  expect_generation 0 exact-tree
+  tree="$output/exact-tree"
+  for directory in "$tree" "$tree/cutoff" "$tree/media" "$tree/media/offline"; do
+    printf 'unbound fixture\n' >"$directory/extra"
+    membership=$(find "$tree" -print | sort)
+    digests=$(find "$tree" -type f -exec sha256sum {} + | sort)
+    expect_generation 1 exact-tree --recover
+    [ "$membership" = "$(find "$tree" -print | sort)" ]
+    [ "$digests" = "$(find "$tree" -type f -exec sha256sum {} + | sort)" ]
+    assert_run exact-tree finished
+    rm "$directory/extra"
+  done
+  expect_generation 0 exact-tree --recover
+  printf '%s\n' '{damaged marker' >"$tree/component.json"
+  membership=$(find "$tree" -print | sort)
+  digests=$(find "$tree" -type f -exec sha256sum {} + | sort)
+  expect_generation 1 exact-tree --recover
+  expect_generation 1 exact-tree/nested
+  [ "$membership" = "$(find "$tree" -print | sort)" ]
+  [ "$digests" = "$(find "$tree" -type f -exec sha256sum {} + | sort)" ]
+  assert_run exact-tree finished
+}
+
+check_reservation_binding
+check_descendant_captures
+check_exact_membership
 printf '%s\n' 'Packaged local backup generation and retention pin checks passed'

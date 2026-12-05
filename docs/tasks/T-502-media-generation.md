@@ -27,8 +27,12 @@ dobrovinky-worker backup-generation --file /data/news.sqlite \
 ```
 
 Use a previously unused canonical output under a preexisting 0700,
-owner-controlled parent outside the source trees. Make room for one full
-SQLite copy, both journal cutoffs and one independent copy of the listed
+owner-controlled parent outside the source trees and any earlier generation.
+Once a component marker exists, `backup-generation`, `backup-cutoff` and
+`sqlite-snapshot` reject destinations anywhere beneath it. The recognizable
+generation layout also protects the tree if the marker is damaged or missing.
+Use a sibling directory for another capture. Make room for one full SQLite
+copy, both journal cutoffs and one independent copy of the listed
 media. Keep the preceding good generation. This staging format takes full
 copies per generation. The [capacity plan](../architecture/capacity.md)
 assumes deduplicated media across retained daily and weekly backups, so
@@ -49,7 +53,7 @@ The private output contains:
 - `media-manifest.json` with the cutoff receipt hash, copied keys, digests
   and byte counts, non-ready references, reserved or unknown PUT, COPY and
   DELETE rows, failed deletes still in the deleting state, unmatched or
-  conflicting complete journal object mutation frames, and journals with
+  conflicting complete object journal frames, and journals with
   incomplete final frames. Foreign-key corruption fails the underlying
   cutoff. A required ready file with missing bytes,
   a permissions mismatch, or different metadata, length or digest fails
@@ -60,10 +64,14 @@ The private output contains:
 
 `verified-local` records verified files and no unresolved storage records
 or journal tails identified by this operation. `needs-reconciliation`
-records verified available bytes and explicit outstanding evidence. The
-operator still needs to reconcile the copied journals, including any
-post-snapshot actions and unsettled model accounting, before relying on
-restored operation. Journal replay, provider settlement, encryption,
+records verified available bytes and explicit outstanding evidence. A complete
+object frame matches a reservation only when its canonical accounting
+fingerprint and creation timestamp match the captured row. The fingerprint
+includes normalized prospective live media and the recovery flag. Malformed
+object frames fail verification. The operator still needs to reconcile the
+copied journals, including any post-snapshot actions and unsettled model
+accounting, before relying on restored operation. Journal replay, provider
+settlement, encryption,
 transfer, restore and automatic expiry are separate operations.
 
 ## Interrupted capture
@@ -96,11 +104,13 @@ dobrovinky-worker backup-generation --file /data/news.sqlite \
 ```
 
 - With a published marker, the worker verifies its exact bytes against a
-  manifest recomputed from the copied database and journals, verifies the
-  manifest and every copied media digest and length, and compares the
-  recorded hashes and same-generation pins. It only finalizes an
-  unfinished matching row. A verified previous row and its files remain
-  intact. Verification failure preserves the pins and reports an error.
+  manifest recomputed from the copied database and journals. It verifies
+  the exact directory entry sets at the component root, cutoff, media
+  directory and bucket, then verifies every copied media digest and length
+  and compares the recorded hashes and same-generation pins. It only
+  finalizes an unfinished matching row. A verified previous row and its
+  files remain intact. Verification failure preserves the pins and reports
+  an error.
 - Without a marker, the worker removes only this attempt's unfinished run
   and pins in a single transaction. It refuses to release pins if the source
   records a finished run whose marker is missing. This case requires an
@@ -129,9 +139,15 @@ The generation fixture checks shared held renditions, grant-only media,
 old pins, invalid ready files, unresolved operations and gate contention.
 It kills the worker during cutoff receipt publication, during media copy,
 inside the pin transaction, after pin commit and after marker publication.
-Recovery rejects altered receipts, copied bytes and substituted pins. The
-fixture also exercises the existing GC admission check with the grant-only
-key and verifies that the preceding generation stays byte-for-byte intact.
+Recovery rejects altered receipts, copied bytes, substituted pins and
+unlisted directory entries. The fixture verifies that complete object frames
+with changed prospective live media or creation timestamps require
+reconciliation, while equivalent normalized media entries match. It also
+checks that all three capture commands reject nested output and that an
+ordinary sibling capture succeeds without changing the prior files or directory
+membership. The fixture covers an unrelated `component.json` and a damaged
+generation marker, and exercises the existing GC admission check with the
+grant-only key.
 
 On 2026-12-05, the generation fixture passed with standard Node flags in
 the network-disabled Linux amd64 worker image
@@ -140,3 +156,14 @@ using Node 22.23.5. The cutoff and snapshot fixtures passed on that image
 with fixture-only `NODE_OPTIONS=--jitless` after intermittent exit 139
 on earlier emulated runs. The snapshot fixture also passed with standard
 flags on the preliminary package build.
+
+The correction fixtures reproduced three failures on the earlier image.
+Accounting replay rejected a complete PUT with altered prospective media,
+but the generation reported `verified-local`. A nested generation capture
+returned success, and recovery returned success after an unbound file was
+added to a finalized component root.
+
+On 2026-12-05, the corrected generation, cutoff, standalone snapshot and
+maintenance gate fixtures passed on the network-disabled Linux amd64 worker image
+`sha256:df8956d4e6eaf684c6bfba48f635e6d3f4a6491229ede36a61180a2b8714577f`
+with fixture-only `NODE_OPTIONS=--jitless`.

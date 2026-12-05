@@ -248,7 +248,7 @@ export async function verifyProjectedRenditionCapacity(tx: Session, now: number,
   await assertProspectiveLive(tx, limits, new Map(manifest.map(entry => [entry.key, entry.bytes])));
 }
 
-export async function reserveObject(tx: Session, now: number, input: ObjectOperation, recovery = false, replay = false) {
+export function objectReservationBinding(input: ObjectOperation, recovery: boolean) {
   const id = nonempty(input.id, "object operation ID");
   const key = objectKey(input.key);
   const writeBytes = input.kind === "put" || input.kind === "copy";
@@ -268,6 +268,11 @@ export async function reserveObject(tx: Session, now: number, input: ObjectOpera
     }
   }
   const hash = digest([input.period, input.kind, key, fingerprint, bytes, recovery, [...prospective].sort()]);
+  return { id, key, writeBytes, bytes, fingerprint, cls, prospective, hash };
+}
+
+export async function reserveObject(tx: Session, now: number, input: ObjectOperation, recovery = false, replay = false) {
+  const { id, key, writeBytes, bytes, fingerprint, cls, prospective, hash } = objectReservationBinding(input, recovery);
   const prior = await first(tx, "SELECT payload_digest,status FROM object_operation WHERE id=?", [id]);
   if (prior) {
     if (prior.payload_digest !== hash) throw new DbError("Object operation idempotency key conflicts");
