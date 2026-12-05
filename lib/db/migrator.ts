@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { connect } from "./connection";
 import { migrateJokeSequences, quarantineOldJokeExtractions } from "./jokes";
+import { backfillPublishedMediaGrants } from "./published-media";
 import { emitChange, first } from "./store";
 import type { DatabaseTarget } from "./types";
 
@@ -17,6 +18,7 @@ const filenames = [
   "0009_discovery_published_at.sql",
   "0010_editorial_model_result.sql",
   "0011_czech_edition.sql",
+  "0012_published_media_grant.sql",
 ] as const;
 
 export const schemaVersion = filenames.length;
@@ -74,6 +76,7 @@ export function createMigrator(target: DatabaseTarget, clock = Date.now) {
           if (migration.version === 7 && await quarantineOldJokeExtractions(tx)) {
             await emitChange(tx, appliedAt, "jokes", { visibility: true });
           }
+          if (migration.version === 12) await backfillPublishedMediaGrants(tx);
           await tx.run("INSERT INTO schema_migration VALUES (?,?,?,?)",
             [migration.version, migration.filename, migration.checksum, appliedAt]);
           applied.push(migration.version);

@@ -363,7 +363,8 @@ export async function settleObject(tx: Session, now: number, id: string, receipt
     }
   }
   if (kind === "delete" && (receipt.kind === "confirmed" || receipt.kind === "absent")) {
-    await tx.run("UPDATE stored_object SET state='deleted' WHERE key=? AND state='deleting'", [key]);
+    const retired = await tx.run("UPDATE stored_object SET state='deleted' WHERE key=? AND state='deleting'", [key]);
+    if (retired) await tx.run("DELETE FROM public_media_grant WHERE object_key=?", [key]);
   }
   // A failed DELETE may follow an earlier unknown attempt. Keep it charged until absence is confirmed.
   await tx.run("UPDATE object_operation SET status=?,settled_at=?,settlement_digest=? WHERE id=?",

@@ -9,6 +9,7 @@ import { CzechEditionNotice, editorialRubricVersion, needsFullArticle } from "./
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
 import { assertCurrentItem, computeExtractionDigest, itemRow, recordReview } from "./discovery";
+import { imageRenditionEvidenceV1, insertPublishedMediaGrant } from "./published-media";
 import {
   array, checkDigest, completeText, DbError, digest, emitChange, expectChange, first, https,
   integer, nonempty, num, optionalNum, optionalStr, parse, required, siteState, str,
@@ -71,11 +72,6 @@ async function loadRenditions(tx: Session, imageId: string) {
   return tx.query(`SELECT r.role,r.object_key,r.url,r.digest,r.bytes,r.width,r.height,r.recipe_version,r.delivery_origin
     FROM rendition r JOIN stored_object o ON o.key=r.object_key
     WHERE r.image_id=? AND r.verified=1 AND o.state='ready' AND o.digest=r.digest AND o.bytes=r.bytes ORDER BY r.role`, [imageId]);
-}
-
-function imageEvidence(itemDigest: string, imageId: string, imageDigest: string, rows: Row[]) {
-  return digest([itemDigest, imageId, imageDigest, rows.map(r =>
-    [r.role, r.object_key, r.url, r.digest, r.bytes, r.width, r.height, r.recipe_version])]);
 }
 
 export function validateMediaDeliveryOrigin(origin: string) {
@@ -185,7 +181,7 @@ export async function commitImage(tx: Session, input: ImageCommitInput, origin: 
     }
   }
   const manifest = await loadRenditions(tx, image.id);
-  const target = imageEvidence(item.inputDigest, image.id, image.digest, manifest);
+  const target = imageRenditionEvidenceV1(item.inputDigest, image.id, image.digest, manifest);
   const prior = input.selection && await first(tx, "SELECT digest,item_id,stage,decision,flags FROM review WHERE id=?", [review.id]);
   if (prior) {
     if (prior.item_id !== item.id || prior.stage !== "image" || prior.digest !== target ||
@@ -264,7 +260,7 @@ async function assertReviews(tx: Session, item: Row, image: Row, ids: { summary:
   const inputs = [
     ["summary", str(item, "content_digest"), ids.summary],
     ["full", str(item, "stage_digest"), ids.full],
-    ["image", imageEvidence(str(item, "stage_digest"), str(image, "id"), str(image, "digest"), manifest), ids.image],
+    ["image", imageRenditionEvidenceV1(str(item, "stage_digest"), str(image, "id"), str(image, "digest"), manifest), ids.image],
   ];
   let alt = str(image, "alt");
   let fullRubricVersion = "";
@@ -608,6 +604,7 @@ export async function publishReady(tx: Session, now: number, input: ReleaseInput
     WHERE id=? AND state='scheduled' AND revision=?`, [now, sequence, input.articleId, input.expectedRevision]);
   await tx.run("INSERT INTO image_use VALUES (?,?,?,?,?,?)",
     [str(gate.image, "id"), input.articleId, sequence, now, str(article, "category_id"), str(gate.image, "family")]);
+  for (const rendition of gate.manifest) await insertPublishedMediaGrant(tx, rendition);
   await projectArticle(tx, { ...article, release_seq: sequence, released_at: now }, gate);
   await expectChange(tx, "UPDATE site_state SET last_release_seq=?,last_release_at=? WHERE singleton=1", [sequence, now]);
   const categoryIds = (await tx.query("SELECT category_id FROM public_category_member WHERE article_id=? ORDER BY category_id",

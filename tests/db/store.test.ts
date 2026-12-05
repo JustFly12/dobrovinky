@@ -5,9 +5,10 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createPublicationWorker } from "../../worker/publication/cycle";
+import { connect } from "../../lib/db/connection";
 import { createMigrator } from "../../lib/db/migrator";
 import { renditionRoles } from "../../lib/db/types";
-import type { ArticlePreparation, ReviewInput, SourceItemInput } from "../../lib/db/types";
+import type { ArticlePreparation, RenditionInput, ReviewInput, SourceItemInput } from "../../lib/db/types";
 
 const dirs: string[] = [];
 const closes: Array<() => void> = [];
@@ -68,7 +69,7 @@ async function sources(f: Awaited<ReturnType<typeof fixture>>) {
 
 async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, options: {
   sourceId?: string; publisherId?: string; language?: string; omitTranslation?: boolean; tags?: string[]; fullReviewTags?: string[]; interest?: number;
-  renditionUrl?: string; categoryId?: string; imageWidth?: number;
+  renditionUrl?: string; categoryId?: string; imageWidth?: number; renditions?: RenditionInput[];
   amendTranslation?: (value: NonNullable<ArticlePreparation["translation"]>) => void | Promise<void>;
 } = {}) {
   const { writer, fence } = f;
@@ -92,12 +93,15 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
     bodyDigest: sha(id), extractedDigest, outcome: "clean", sourceUrl: input.canonicalUrl } });
   await commit({ kind: "full", review: { ...review(`full-${id}`), interest: options.interest ?? 9, tags: options.fullReviewTags ?? [] } });
   expect(await f.writer.getCurrentExtraction(id, state.inputDigest)).toMatchObject({ id: `extract-${id}`, paragraphs: original.paragraphs });
-  const renditions = renditionRoles.map(role => ({ role, objectKey: "bucket/shared.webp",
+  const renditions = options.renditions ?? renditionRoles.map(role => ({ role, objectKey: "bucket/shared.webp",
     url: options.renditionUrl ?? `${mediaOrigin}/${sha("shared")}/${role}.webp`, digest: sha("shared"), bytes: 20, width: 380, height: 220, recipeVersion: "v1" }));
   await f.writer.observeQuota(f.fence, observation(f.clock()));
-  const upload = await f.writer.reserveObject(f.fence, { id: "upload-shared", period: "nov",
-    kind: "put", key: "bucket/shared.webp", digest: sha("shared"), bytes: 20 });
-  if (upload.created) await f.writer.settleObject(f.fence, "upload-shared", { kind: "confirmed" });
+  for (const [key, rendition] of new Map(renditions.map(r => [r.objectKey, r]))) {
+    const id = "upload-" + key;
+    const upload = await f.writer.reserveObject(f.fence, { id, period: "nov",
+      kind: "put", key, digest: rendition.digest, bytes: rendition.bytes });
+    if (upload.created) await f.writer.settleObject(f.fence, id, { kind: "confirmed" });
+  }
   await writer.commitImage(fence, { item: state, review: review(`img-review-${id}`), renditions, image: {
     id: `img-${id}`, origin: "commons", sourceId: "images", sourcePageUrl: `https://images.example.org/${id}`,
     assetUrl: `https://images.example.org/${id}.jpg`, normalizedUrl: `https://images.example.org/${id}.jpg`,
@@ -135,6 +139,21 @@ function observation(now: number, bytes = 8_000_000_000) {
     measuredAt: now, validUntil: now + 30_000, allocatedBytes: bytes, measuredPhysicalBytes: 0,
     historicalPeakBytes: 0, classALimit: 100, classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0,
     recoveryA: 2, recoveryB: 2 };
+}
+
+function mediaRenditions(set: string, bucket = "bucket"): RenditionInput[] {
+  return renditionRoles.map(role => {
+    const digest = sha(set + ":" + role);
+    return { role, digest, objectKey: `${bucket}/${digest}.webp`, url: `${mediaOrigin}/${digest}/${role}.webp`,
+      bytes: 30, width: 380, height: 220, recipeVersion: "v1" };
+  });
+}
+
+async function granted(f: Awaited<ReturnType<typeof fixture>>, rendition: Pick<RenditionInput, "digest" | "role" | "objectKey">) {
+  const { lookupPublishedMediaGrant } = await import("../../lib/db/published-media");
+  const db = connect(f.target, "reader");
+  try { return await db.read(tx => lookupPublishedMediaGrant(tx, rendition)); }
+  finally { db.close(); }
 }
 
 it("deduplicates discovery aliases and atomically advances only a successful poll watermark", async () => {
@@ -224,9 +243,150 @@ it("rolls back release, use record, outbox, and sequence when projection inserti
     expect(await f.reader.getArticle("atomic")).toBeNull();
     expect(db.prepare("SELECT state FROM article").get()?.state).toBe("scheduled");
     expect(db.prepare("SELECT COUNT(*) AS n FROM image_use").get()?.n).toBe(0);
+    expect(await granted(f, { digest: sha("shared"), role: "thumb", objectKey: "bucket/shared.webp" })).toBeNull();
     db.exec("DROP TRIGGER forced_projection_failure");
     await expect(publish(f, "atomic", scheduled.revision)).resolves.toMatchObject({ releaseSeq: 1 });
     expect(await publish(f, "atomic", scheduled.revision)).toMatchObject({ releaseSeq: 1 });
+  } finally { db.close(); }
+});
+
+it("grants exactly the five ready roles only when a scheduled article actually releases", async () => {
+  const f = await fixture();
+  await sources(f);
+  const renditions = mediaRenditions("exact");
+  const [thumb, portrait] = renditions;
+  const article = await prepare(f, "exact", { renditions });
+  expect(await granted(f, thumb)).toBeNull();
+  const scheduled = await schedule(f, article.id, article.revision);
+  expect(await granted(f, thumb)).toBeNull();
+  await publish(f, article.id, scheduled.revision);
+  for (const rendition of renditions) expect(await granted(f, rendition)).toBe(rendition.bytes);
+  expect(await granted(f, { ...thumb, role: portrait.role })).toBeNull();
+  expect(await granted(f, { ...thumb, digest: portrait.digest })).toBeNull();
+  expect(await granted(f, { ...thumb, objectKey: portrait.objectKey })).toBeNull();
+
+  const db = new DatabaseSync(f.filename);
+  try {
+    db.prepare("UPDATE stored_object SET bytes=bytes+1 WHERE key=?").run(thumb.objectKey);
+    expect(await granted(f, thumb)).toBeNull();
+    db.prepare("UPDATE stored_object SET bytes=bytes-1,digest=? WHERE key=?").run(portrait.digest, thumb.objectKey);
+    expect(await granted(f, thumb)).toBeNull();
+    expect(await granted(f, portrait)).toBe(portrait.bytes);
+  } finally { db.close(); }
+});
+
+it("migrates only exact schema-11 release evidence, including already withdrawn articles, once", async () => {
+  const f = await fixture();
+  await sources(f);
+  const [historical, changed, held, scheduledOnly, mismatched] = ["historical", "historical-edited", "held", "scheduled", "wrong-use"]
+    .map(id => ({ id, media: mediaRenditions(id) }));
+  for (const entry of [historical, changed, mismatched]) {
+    const article = await prepare(f, entry.id, { renditions: entry.media });
+    const scheduled = await schedule(f, article.id, article.revision);
+    await publish(f, article.id, scheduled.revision);
+    f.advance(900_000);
+  }
+  const waiting = await prepare(f, scheduledOnly.id, { renditions: scheduledOnly.media });
+  const scheduled = await schedule(f, waiting.id, waiting.revision);
+  await prepare(f, held.id, { renditions: held.media });
+  await f.writer.withdraw(f.fence,
+    { requestId: "old-withdrawal", actor: "owner", targetKind: "article", targetId: historical.id, reason: "fixture" });
+
+  const db = new DatabaseSync(f.filename);
+  const migrator = createMigrator(f.target, f.clock);
+  try {
+    // Reconstruct the preceding additive schema from real writer releases.
+    db.exec("DROP TABLE IF EXISTS public_media_grant; DELETE FROM schema_migration WHERE version>11");
+    db.prepare("UPDATE stored_object SET bytes=bytes+1 WHERE key=?").run(historical.media[1].objectKey);
+    db.prepare("UPDATE stored_object SET created_at=? WHERE key=?").run(f.clock(), historical.media[2].objectKey);
+    db.prepare("UPDATE image_use SET used_at=used_at+1 WHERE article_id=?").run(mismatched.id);
+    const replacement = held.media[0];
+    db.prepare("UPDATE rendition SET digest=?,object_key=?,url=? WHERE image_id=? AND role='thumb'")
+      .run(replacement.digest, replacement.objectKey, replacement.url, "img-" + changed.id);
+    db.prepare(`INSERT INTO public_article (id,slug,category_id,release_seq,released_at,headline,perex,
+      image,publisher,czech,original,translation_notice,delivery_verified)
+      SELECT ?,?,category_id,100,released_at,headline,perex,?,publisher,czech,original,translation_notice,1
+      FROM public_article WHERE id=?`)
+      .run(held.id, held.id, JSON.stringify({ renditions: held.media }), mismatched.id);
+
+    expect(await migrator.migrate()).toEqual({ from: 11, to: 12, applied: [12] });
+    expect(await granted(f, historical.media[0])).toBe(historical.media[0].bytes);
+    expect(await granted(f, historical.media[1])).toBeNull();
+    expect(await granted(f, historical.media[2])).toBeNull();
+    for (const entry of [changed, held, scheduledOnly, mismatched]) expect(await granted(f, entry.media[0])).toBeNull();
+    expect(await granted(f, changed.media[1])).toBeNull();
+
+    db.prepare("UPDATE stored_object SET bytes=bytes-1 WHERE key=?").run(historical.media[1].objectKey);
+    expect(await migrator.migrate()).toEqual({ from: 12, to: 12, applied: [] });
+    expect(await granted(f, historical.media[1])).toBeNull();
+    await publish(f, waiting.id, scheduled.revision);
+    expect(await granted(f, scheduledOnly.media[0])).toBe(scheduledOnly.media[0].bytes);
+  } finally { db.close(); migrator.close(); }
+});
+
+it.each(["confirmed", "absent"] as const)("retires only the deleted physical key on %s and never revives its old grant", async kind => {
+  const f = await fixture();
+  await sources(f);
+  const first = mediaRenditions("shared");
+  const alternate = mediaRenditions("shared", "other");
+  const [thumb, portrait] = first;
+  const sameRoleOtherKey = alternate[0];
+  for (const [id, renditions] of [["first", first], ["other", alternate], ["shared", first]] as const) {
+    const article = await prepare(f, id, { renditions });
+    const scheduled = await schedule(f, id, article.revision);
+    await publish(f, id, scheduled.revision);
+    f.advance(900_000);
+  }
+  await f.writer.withdraw(f.fence, { requestId: "withdraw-first", actor: "owner", targetKind: "article", targetId: "first", reason: "fixture" });
+  expect(await f.reader.getArticle("first")).toBeNull();
+  expect(await granted(f, thumb)).toBe(thumb.bytes);
+  expect(await granted(f, sameRoleOtherKey)).toBe(sameRoleOtherKey.bytes);
+
+  const db = new DatabaseSync(f.filename);
+  try {
+    const deletion = { id: "old-thumb-delete", period: "nov", kind: "delete", key: thumb.objectKey } as const;
+    await f.writer.observeQuota(f.fence, observation(f.clock()));
+    await expect(f.writer.reserveObject(f.fence, deletion)).rejects.toThrow(/references/);
+    const removeReference = db.prepare("DELETE FROM rendition WHERE image_id=? AND role='thumb'");
+    removeReference.run("img-first");
+    await expect(f.writer.reserveObject(f.fence, deletion)).rejects.toThrow(/references/);
+    await f.writer.withdraw(f.fence, { requestId: "withdraw-shared", actor: "owner", targetKind: "article", targetId: "shared", reason: "fixture" });
+    removeReference.run("img-shared");
+    expect(await granted(f, thumb)).toBe(thumb.bytes);
+    await expect(f.writer.reserveObject(f.fence, deletion)).rejects.toThrow(/grace/);
+
+    db.prepare("UPDATE stored_object SET created_at=? WHERE key=?").run(f.clock() - 7 * 86_400_000, thumb.objectKey);
+    db.prepare("INSERT INTO backup_run (id,revision,started_at) VALUES ('keep-thumb',0,?)").run(f.clock());
+    db.prepare("INSERT INTO backup_object_pin VALUES ('keep-thumb',?)").run(thumb.objectKey);
+    await expect(f.writer.reserveObject(f.fence, deletion)).rejects.toThrow(/references/);
+    db.exec("DELETE FROM backup_object_pin");
+    await f.writer.reserveObject(f.fence, deletion);
+    expect(await granted(f, thumb)).toBeNull();
+    await f.writer.settleObject(f.fence, deletion.id, { kind: "unknown" });
+    expect(db.prepare("SELECT 1 FROM public_media_grant WHERE object_key=?").get(thumb.objectKey)).toBeDefined();
+    db.exec(`CREATE TRIGGER stop_grant_retirement BEFORE DELETE ON public_media_grant
+      BEGIN SELECT RAISE(ABORT,'fixture retirement failure'); END`);
+    await expect(f.writer.settleObject(f.fence, deletion.id, { kind })).rejects.toThrow(/fixture retirement failure/);
+    expect(db.prepare("SELECT state FROM stored_object WHERE key=?").get(thumb.objectKey)?.state).toBe("deleting");
+    expect(db.prepare("SELECT status FROM object_operation WHERE id=?").get(deletion.id)?.status).toBe("unknown");
+    db.exec("DROP TRIGGER stop_grant_retirement");
+    await f.writer.settleObject(f.fence, deletion.id, { kind });
+    expect(db.prepare("SELECT 1 FROM public_media_grant WHERE object_key=?").get(thumb.objectKey)).toBeUndefined();
+    expect(await granted(f, sameRoleOtherKey)).toBe(sameRoleOtherKey.bytes);
+    expect(await granted(f, portrait)).toBe(portrait.bytes);
+    expect(await f.reader.getArticle("other")).not.toBeNull();
+
+    const reupload = { id: "reupload-thumb", period: "nov", kind: "put", key: thumb.objectKey, digest: thumb.digest, bytes: thumb.bytes } as const;
+    expect(await f.writer.reserveObject(f.fence, reupload)).toMatchObject({ created: true });
+    await f.writer.settleObject(f.fence, reupload.id, { kind: "confirmed" });
+    const newArticle = await prepare(f, "new-held", { renditions: first });
+    expect(await granted(f, thumb)).toBeNull();
+    expect(await granted(f, sameRoleOtherKey)).toBe(sameRoleOtherKey.bytes);
+    const newRelease = await schedule(f, newArticle.id, newArticle.revision);
+    await publish(f, newArticle.id, newRelease.revision);
+    expect(await granted(f, thumb)).toBe(thumb.bytes);
+    await f.writer.settleObject(f.fence, deletion.id, { kind });
+    expect(await granted(f, thumb)).toBe(thumb.bytes);
   } finally { db.close(); }
 });
 
@@ -640,7 +800,7 @@ it("restores a real v2 database without re-exposing its unbound foreign publicat
       .get(foreign.id)?.paragraph).toBe("Údaj z jiného příběhu.");
   } finally { legacy.close(); }
 
-  expect(await migrator.migrate()).toEqual({ from: 2, to: 11, applied: [3, 4, 5, 6, 7, 8, 9, 10, 11] });
+  expect(await migrator.migrate()).toEqual({ from: 2, to: 12, applied: [3, 4, 5, 6, 7, 8, 9, 10, 11, 12] });
   const writer = createWriter(target, { clock: f.clock, mediaDeliveryOrigin: mediaOrigin });
   const reader = createReader(target);
   closes.push(() => reader.close(), () => writer.close());

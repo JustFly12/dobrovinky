@@ -472,7 +472,7 @@ it("holds v2 text altered by inherited style after a v6 upgrade", async () => {
     await writer.putSource({ ...seed, ...controls, adapterVersion: "joke-html-v2", revision: 6, enabled: true });
     const inherited = Buffer.from('<div style="white-space:pre"><div class="vtip" data-link="/v/8"><div class="vtip-text">První\nDruhý</div></div></div>');
     insertV5Joke(sql, "old-v2", "První Druhý", "candidate", 8, inherited, "joke-html-v2");
-    expect(await migrator.migrate()).toEqual({ from: 6, to: 11, applied: [7, 8, 9, 10, 11] });
+    expect(await migrator.migrate()).toEqual({ from: 6, to: 12, applied: [7, 8, 9, 10, 11, 12] });
     await seedJokeSources(writer);
     expect(await writer.getJokeSource(seed.id)).toMatchObject({ ...controls, adapterVersion: "joke-html-v3", revision: 7, enabled: true });
     const fence = (await writer.claim({ job: "v2-replay", owner: "fixture", dueAt: clock(), ttlMs: 60000 }))!;
@@ -531,7 +531,7 @@ it("upgrades real v4 rows through a reopened v5 file and preserves private membe
       const prepared = legacy.prepare("SELECT * FROM joke_sequence").all();
       const reopened = createMigrator(db, clock);
       try {
-        expect(await reopened.migrate()).toEqual({ from: 5, to: 11, applied: [6, 7, 8, 9, 10, 11] });
+        expect(await reopened.migrate()).toEqual({ from: 5, to: 12, applied: [6, 7, 8, 9, 10, 11, 12] });
       } finally { reopened.close(); }
       expect(legacy.prepare("SELECT * FROM joke_sequence").all()).toEqual(prepared);
       expect(legacy.prepare("SELECT joke_id FROM joke_member ORDER BY ordinal").all()).toEqual([{ joke_id: "kept" }, { joke_id: "gone" }]);
