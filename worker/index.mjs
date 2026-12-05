@@ -5,6 +5,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       npm run worker -- ingestion-tick --hosted");
   console.log("       npm run worker -- news-tick --hosted|--file FILE");
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
+  console.log("       npm run worker -- read-broker --file FILE (requires DOBROVINKY_READ_BROKER_SOCKET and DOBROVINKY_CURSOR_SECRET)");
   console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]");
 } else {
   try {
@@ -29,6 +30,9 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
     } else if (process.argv[2] === "release-tick") {
       const { runPublicationCli } = await import("./publication/cli.ts");
       console.log(JSON.stringify(await runPublicationCli(process.argv.slice(2))));
+    } else if (process.argv[2] === "read-broker") {
+      const { runReadBrokerCli } = await import("./publication/read-broker.ts");
+      await runReadBrokerCli(process.argv.slice(3));
     } else if (process.argv[2] === "withdraw") {
       const { WithdrawalCliError, runWithdrawalCli } = await import("./operations/withdraw.ts");
       try {
