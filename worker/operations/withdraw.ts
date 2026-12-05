@@ -80,7 +80,8 @@ export async function runWithdrawalCli(args: string[]) {
   const database = statSync(filename);
   if (!database.isFile() || database.nlink !== 1) throw new Error("Expected a singly linked regular database file");
   const directory = statSync(dirname(filename));
-  if (directory.uid !== userInfo().uid || (directory.mode & 0o077) !== 0) {
+  // Match backup-cutoff's withdrawal directory permissions: the broker group can read and search.
+  if (directory.uid !== userInfo().uid || (directory.mode & 0o7027) !== 0) {
     throw new WithdrawalCliError("Verify the attempt journal and its private operator directory");
   }
   const target = { kind: "local" as const, filename };

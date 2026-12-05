@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, existsSync, linkSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, linkSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { backup, DatabaseSync } from "node:sqlite";
@@ -185,6 +185,47 @@ it("creates a fresh journal intent and rejects a damaged journal before mutating
 
       const applied = withdraw(args(file));
       expect(applied.status, applied.stderr).toBe(0);
+      expect(readAttemptJournal(journal)).toEqual([{ kind: "withdrawal", at: expect.any(Number), intent }]);
+      expect(await reader.getArticle(intent.targetId)).toBeNull();
+    } finally { reader.close(); }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+}, 15_000);
+
+it("keeps the withdrawal journal private in a broker-readable database directory", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dobrovinky-withdraw-shared-"));
+  const file = join(dir, "writer.sqlite");
+  const journal = file + ".withdrawals.jsonl";
+  const clock = () => fixtureTime;
+  try {
+    const migrator = createMigrator(target(file), clock);
+    try { await migrator.migrate(); } finally { migrator.close(); }
+    const fixture = await publishedFixture(file, join(dir, "media"), clock);
+    try {
+      await fixture.schedule(intent.targetId, "news-one");
+      await fixture.writer.publishReady(fixture.fence, { articleId: intent.targetId, expectedRevision: 1, policyVersion: "fixture" });
+    } finally { fixture.close(); }
+
+    const reader = createReader(target(file), { clock, cursorKey: Buffer.alloc(32, 7) });
+    try {
+      chmodSync(dir, 0o770);
+      rejected(withdraw(args(file)), /verify the attempt journal/i);
+      expect(existsSync(journal)).toBe(false);
+
+      chmodSync(dir, 0o750);
+      writeFileSync(journal, "", { mode: 0o600 });
+      chmodSync(journal, 0o640);
+      rejected(withdraw(args(file)), /verify the attempt journal/i);
+      expect(readFileSync(journal, "utf8")).toBe("");
+      expect(await reader.getArticle(intent.targetId)).not.toBeNull();
+      rmSync(journal);
+
+      const applied = withdraw(args(file));
+      expect(applied.status, applied.stderr).toBe(0);
+      expect(JSON.parse(applied.stdout)).toMatchObject({ ...intent, affectedArticles: 1 });
+      const created = statSync(journal);
+      expect(created.mode & 0o777).toBe(0o600);
+      expect(created.uid).toBe(userInfo().uid);
+      expect(created.nlink).toBe(1);
       expect(readAttemptJournal(journal)).toEqual([{ kind: "withdrawal", at: expect.any(Number), intent }]);
       expect(await reader.getArticle(intent.targetId)).toBeNull();
     } finally { reader.close(); }

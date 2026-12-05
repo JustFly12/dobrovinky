@@ -338,17 +338,19 @@ npm run --silent worker -- withdraw --file "$database" --article "$article_id" \
   --reason "$reason" --request-id "$request_id"
 ```
 
-The database must be in a directory owned by the operator with owner-only
-permissions, such as mode 0700. Use the ignored `.local/` directory or a private
-location outside the checkout. Keep the resolved path and its ancestors stable
-and controlled by trusted accounts or the OS. Untrusted accounts must be unable
-to replace or rename any component. The CLI uses the OS username as the actor. It
+The database must be in a directory owned by the operator. Use mode `0700`
+for the ignored `.local/` directory or a private location outside the checkout.
+The broker-readable database directory can use mode `0750` with read and search
+permissions for its restricted group. The CLI rejects group write access and
+any access for others. Keep the resolved path and its ancestors stable and
+controlled by trusted accounts or the OS. Untrusted accounts must be unable to
+replace or rename any component. The CLI uses the OS username as the actor. It
 resolves the database path and writes to the adjacent
-`<canonical-database-filename>.withdrawals.jsonl` file with owner-only
-permissions. The fenced writer removes the article from public text
-projections, invalidates the feed's visibility epoch and stores the committed
-receipt. The command prints that receipt as JSON. Existing direct media URLs
-may still work.
+`<canonical-database-filename>.withdrawals.jsonl` file. The journal must be owned
+by the operator, singly linked and owner-only. The fenced writer removes the
+article from public text projections, invalidates the feed's visibility epoch
+and stores the committed receipt. The command prints that receipt as JSON.
+Existing direct media URLs may still work.
 
 If the command fails or its result is uncertain, retry with the same database,
 OS account, UUID, article ID and reason. An interrupted process can leave its
