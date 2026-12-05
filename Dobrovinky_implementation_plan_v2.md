@@ -733,14 +733,16 @@ Settled and removed from this list: the API cap (O8, formerly D3), access and ho
 
 ## 12. Definition of done (first iteration)
 
+The seven-day observation below is T-505 after production activation. D-013 closed the earlier T-103 source sampler. The original hosting and password requirements are superseded by D-001 and D-036. D-037 and D-044 cover the demonstration deployment. [Current decisions](DECISIONS.md)
+
 1. Phase zero passed and recorded, or a fallback approved by the owner.
 2. On the owner's phone the feed, article page and joke cards pass the visual suite and the owner's own judgement at G2.
-3. The site is live on its Vercel address behind the passphrase gate, with `noindex` on every response.
+3. The production mobile reader is live over HTTPS on the existing Hetzner host. Pages and images open without a visitor password and retain robots exclusion and `noindex` on every response.
 4. For seven consecutive days: the worker ran on schedule; new stories appeared through the day; every published story had passed screening and had a relevant image.
 5. Every foreign article opened in Czech as a whole article, switched to the genuine original and back without a network call, and showed the translation notice, the publisher and a source link.
 6. No image repeated within any 40 consecutive cards; no joke repeated on a page; every joke fit its slot.
 7. Zero stories withdrawn for being stressful during the soak, or each such case added to the golden set and thresholds re-tuned.
-8. Runtime spend inside the approved cap; hosted services inside their free limits or the overage approved; a database restore performed once successfully; status page accurate.
+8. Runtime spend stays within the approved cap, with hosting costs within approved limits. A restore from the selected encrypted off-host destination succeeds. Operator status accurately reports jobs and failures.
 9. Ledger complete: every task `done` or `skipped` with a reason; every deviation from this plan and every model fallback recorded.
 10. No secrets and no reference assets in the repository.
 
