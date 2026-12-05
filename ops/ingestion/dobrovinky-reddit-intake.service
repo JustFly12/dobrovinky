@@ -1,0 +1,22 @@
+[Unit]
+Description=Dobrovinky publisher link intake
+Requires=dobrovinky-reddit-intake.socket
+After=dobrovinky-reddit-intake.socket
+
+[Service]
+User=dobrovinky-intake
+Group=dobrovinky-intake
+WorkingDirectory=/srv/dobrovinky-intake/package
+ExecStart=/usr/bin/node --import tsx worker/ingestion/reddit-upload-service.ts
+LoadCredential=token-sha256:/etc/dobrovinky-intake/token-sha256
+UMask=0027
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+ReadWritePaths=/srv/dobrovinky-ingestion/journal/uploaded-links/incoming
+TasksMax=32
+MemoryMax=192M

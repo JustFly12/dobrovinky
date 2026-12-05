@@ -25,6 +25,8 @@ D-025 adds a private file inbox for operator-uploaded JSON arrays of publisher U
 
 A URL-only import records a local context hold and proceeds through the publisher gateway to full extraction. It receives the same full-text editorial, image, Czech edition and release checks as other stories.
 
+D-046 extends D-025 with a separate upload service. Chrome sends a bounded JSON array to one authenticated POST route. Nginx terminates HTTPS and forwards to a local Unix socket. The upload process runs as its own identity with write access to the inbox's `incoming` directory. It validates URL syntax and uses the existing publisher routing rules before writing a digest-named batch atomically. The ingestion worker takes over from the file and applies the ordinary per-source and publisher controls. The token grants inbox submission only. [Chrome upload runbook](../../ops/ingestion/README.md#authenticated-chrome-upload)
+
 ## Opening stock and operator activity
 
 D-028 uses the ordinary article pool for older opening stock and subsequent arrivals. Publisher dates describe the source. Dobrovinky release sequence governs feed order and pagination. Opening stock is prepared before reader access under the existing checks and release pacing.

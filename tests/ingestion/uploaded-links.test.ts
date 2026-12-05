@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, unlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
+import type { AddressInfo } from "node:net";
 import { expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
 import { createWriter } from "../../lib/db/writer";
 import { pollIntervalMs, type Dispatch } from "../../lib/ingestion/fetch";
 import { uploadedLinkSource } from "../../lib/ingestion/sources";
 import { createIngestion, seedSources } from "../../worker/ingestion/cycle";
+import { createRedditUploadServer, redditUploadPath } from "../../worker/ingestion/reddit-upload";
 import { foreign, mit, publisherPage, reducedFeed } from "../editorial/fixtures/t501-replay";
 
 const uploadedUrl = "https://garden.example.org/stories/a-seed-library";
@@ -121,6 +123,32 @@ it("keeps a later RSS listing from queuing an exact URL already admitted from a 
     expect(await env.ingestion.tick()).toMatchObject({ polled: 1 });
     expect(env.rows()).toMatchObject([{ source_id: uploadedLinkSource.id, canonical_url: foreign.url, stage: "extracted" }]);
   } finally { env.close(); }
+});
+
+it("imports an authenticated receiver batch through the ordinary scheduler and publisher gateway", async () => {
+  const env = await setup();
+  const token = "c".repeat(64);
+  const server = createRedditUploadServer({ incoming: join(env.inbox, "incoming"),
+    tokenDigest: createHash("sha256").update(token).digest() });
+  try {
+    await env.enable();
+    await new Promise<void>(resolve => server.listen(0, "127.0.0.1", resolve));
+    const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}${redditUploadPath}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+      body: JSON.stringify([uploadedUrl, foreign.url]),
+    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ links: 2, duplicate: false });
+    expect(env.requests).toEqual([]);
+    expect(env.rows()).toEqual([]);
+    expect(await env.ingestion.tick()).toMatchObject({ uploads: { processed: 1, imported: 1, duplicates: 1 } });
+    expect(env.rows()).toContainEqual(expect.objectContaining({ source_id: uploadedLinkSource.id, canonical_url: uploadedUrl,
+      stage: "extracted" }));
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+    env.close();
+  }
 });
 
 it("requires a file import to create an uploaded link and its provenance", async () => {

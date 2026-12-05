@@ -50,6 +50,12 @@ The extension reads the current tab on click in your existing Chrome session. Th
 
 Verified on 2026-12-05 in an isolated Chromium profile. The toolbar action downloaded a snapshot from a test feed, and the saved-page parser reproduced the expected publisher links in order. A feed with no cards and a different subreddit's page produced no download.
 
+### Send publisher links directly from Chrome
+
+After the upload endpoint is activated, reload the unpacked extension, open its **Options**, and save the operator's upload token for the current Chrome session. On the open r/UpliftingNews feed, right-click the toolbar icon and choose **Send links to Dobrovinky**. The badge shows the number of links queued by the receiver. Hover over the icon for the full receipt or error. The link intake worker processes queued batches during its regular run. [Receiver contract and activation](../../ops/ingestion/README.md#authenticated-chrome-upload)
+
+Verified locally on 2026-12-05. Nginx accepted an authenticated HTTPS fixture request over the Unix socket, rejected incorrect methods, missing authentication and malformed JSON, and reported an exact retry without creating another file. The normal worker imported a receiver batch and deduplicated against RSS. The Chromium fixture verified session-token save and clear. The Nginx configuration and systemd units passed local syntax checks. Live installation and the Chrome menu transfer against the actual host require activation.
+
 ### Capture from the command line
 
 On a Mac with Google Chrome installed, capture the latest listing and extract its publisher links in one command.

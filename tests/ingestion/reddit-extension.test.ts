@@ -39,7 +39,7 @@ test.runIf(process.env.DOBROVINKY_TEST_REDDIT_CAPTURE === "1")(
             <shreddit-post content-href="https://www.reddit.com/gallery/example"></shreddit-post>
             <shreddit-post content-href="https://example.org/b"></shreddit-post>
           </shreddit-feed>`;
-        await context.route("**/*", route => route.request().isNavigationRequest()
+        await context.route("https://**/*", route => route.request().isNavigationRequest()
           ? route.fulfill({ contentType: "text/html", body: route.request().url().endsWith("?empty") ? "<h1>Prove your humanity</h1>" : fixture })
           : route.abort());
         const page = context.pages()[0];
@@ -79,6 +79,23 @@ test.runIf(process.env.DOBROVINKY_TEST_REDDIT_CAPTURE === "1")(
         await trigger();
         await expect.poll(status).toMatch(/Open the r\/UpliftingNews feed/);
         expect(await readdir(filesDir)).toEqual(filenames);
+
+        const options = await context.newPage();
+        await options.goto(`chrome-extension://${id}/options.html`);
+        const credential = options.getByLabel("Upload token");
+        await credential.fill("a".repeat(64));
+        await options.getByRole("button", { name: "Save for this session" }).click();
+        await expect.poll(() => options.getByRole("status").textContent()).toMatch(/Token saved/);
+        expect(await credential.inputValue()).toBe("");
+        const stored = () => worker.evaluate(async () => {
+          const api = (globalThis as unknown as { chrome: { storage: {
+            session: { get(key: string): Promise<{ uploadToken?: string }> };
+          } } }).chrome;
+          return (await api.storage.session.get("uploadToken")).uploadToken;
+        });
+        expect(await stored()).toBe("a".repeat(64));
+        await options.getByRole("button", { name: "Clear token" }).click();
+        await expect.poll(stored).toBeUndefined();
       } finally {
         await context.close();
       }
