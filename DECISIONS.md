@@ -50,4 +50,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-038 | 2026-12-05 | Technical decision for D-036 production: give the web process public DTOs through a private local Unix socket broker. Keep the complete SQLite file and its sidecars out of the web process and preserve authoritative visibility checks and withdrawal. Offline implementation may proceed. The D-037 synthetic preview uses its separate fixture. | [Broker ADR](docs/adr/0005-local-publication-read-broker.md) |
 
+| D-039 | 2026-12-05 | Use a supervised, data-owned read-only SQLite connection to keep WAL available between scheduled writer runs. Keep the broker's filesystem access read-only and the web identity outside the private data directory. Verify the broker against the intended database at startup and after restore. The decision covers offline implementation. Actual host activation retains its existing approvals. | [Broker ADR](docs/adr/0005-local-publication-read-broker.md#keeping-sqlite-readable-between-worker-runs) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
