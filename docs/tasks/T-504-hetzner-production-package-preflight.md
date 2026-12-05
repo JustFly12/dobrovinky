@@ -35,8 +35,62 @@ This sequence is an offline acceptance proposal for the D-036/D-038–040 produc
 2. Start `read-broker --file /canonical/path/to/publication.sqlite` as the distinct broker identity with a read-only data mount, matching `DOBROVINKY_READ_BROKER_SOCKET`, `DOBROVINKY_READ_BROKER_UID` and `DOBROVINKY_READ_BROKER_GID`, and its required private cursor configuration. The data group permits broker reads of the DB and sidecars; the socket group permits only intended web access. Verify an actual broker public-state read against the expected database, not just process or sidecar presence. For media the broker receives the private store read-only under the accepted media-group and grant contract; the web receives neither data nor raw media mounts. Confirm the socket directory is broker-owned with shared socket group mode 0710 and the socket is 0660; inspect ancestors and ACLs as well.
 3. Start the packaged Next reader as a third identity with the socket group only, then probe a known synthetic feed and article through the actual reader. Require expected public state, no private markers, direct DB/WAL/SHM and raw-media denial for web, and socket denial for an unrelated identity. Only after these checks may the operator admit Dobrovinky traffic. Probe failures must fail closed; process liveness is not readiness. The holder and broker restart policy must re-establish holder readiness and broker reads before admitting or restoring traffic. Verify graceful and abrupt exits, warmed-cache 503 behavior, restart and recovery with the exact packaged identities and mounts.
 4. A separately authorized worker schedule may then invoke `news-tick --file /canonical/path/to/publication.sqlite` with its approved private configuration and egress policy; the offline test must not execute a real tick. The packaged maintenance gate uses shared nonblocking admission for configured authoritative writers and exclusive admission for snapshot/backup commands. Configure the same canonical `DOBROVINKY_MAINTENANCE_DB` and root-controlled `DOBROVINKY_MAINTENANCE_LOCK` for every writer: the existing lock is root:root 0444, one link, under root-owned non-group/world-writable ancestors. A conflict exits 75; do not treat it as success or bypass it. The holder and broker are deliberately outside that gate. Prevent ungated writers, and verify lock inode/mount consistency and writer concurrency in the actual runtime; the gate does not itself stop services or fence processes outside it.
-5. For planned stop, cutover or rollback, the Dobrovinky operator first removes only Dobrovinky admission and disables its separately approved schedule, waits for its active worker to finish, drains and stops the packaged reader, drains and stops the broker, fences authoritative writers, and suspends holder restart before stopping the holder. Keep the fence through database replacement/restore and verification; use a fresh database incarnation. The existing packaged exclusive backup commands do not provide a general restore fence: a reviewed procedure that holds exclusive admission throughout replacement and verification, and prevents ungated writers, remains an acceptance prerequisite. Restart holder, verify its readiness, start broker and verify the restored committed public state, then start/verify the reader and restore only Dobrovinky admission. Resume the schedule only after its own approval and checks. Preserve backups and evidence. No action targets Wrapped routes, services, bot, certificates or scheduler.
+5. For planned stop, cutover or rollback, the Dobrovinky operator first removes only Dobrovinky admission and disables its separately approved schedule, waits for its active worker to finish, drains and stops the packaged reader, drains and stops the broker, fences authoritative writers, and suspends holder restart before stopping the holder. Keep the fence through database replacement/restore and verification and use a fresh database incarnation. The [offline admission drill](#offline-restore-admission-drill--2026-12-05) exercises that lock window for configured writers. A reviewed restore procedure still needs native checks of supervisor drain, restart inhibition, shared lock inode across actual mounts and denial of ungated write authority. Restart holder, verify its readiness, start broker and verify the restored committed public state, then start/verify the reader and restore only Dobrovinky admission. Resume the schedule only after its own approval and checks. Preserve backups and evidence. Restrict changes to Dobrovinky routes, services and schedule.
 
 The current broker does not automatically remove an existing stale socket on startup. After an abrupt stop, an operator must first establish that the prior listener is stopped, then verify the exact socket path, type and ownership before removing that one stale entry and restarting; never blindly unlink a path. Test this procedure in a disposable fixture, including wrong owner or mode and replacement, and confirm withdrawal freshness after recovery. See [ADR 0005](../adr/0005-local-publication-read-broker.md#unix-socket-service-identities).
 
 Actual host UID/GID mappings, directory and file modes, canonical paths, inherited ACLs, mount isolation, network/egress confinement, supervision and stop ownership require host-specific authorization and evidence. Offline Linux results do not prove them, production restore, monitoring or scheduler operation. G3 provider access/spending and G4 production activation remain separate approvals; the D-037 preview is a separate synthetic service.
+
+## Offline restore admission drill — 2026-12-05
+
+The [disposable fixture](../../scripts/test/local-restore-admission.sh) uses the
+packaged gate and a standalone SQLite fixture prepared with the packaged
+migration. The exclusive process checks its inherited FD 9 against the same
+root-controlled lock inode at every checkpoint. A separate packaged `migrate`
+process returns exactly 75 and `Maintenance lock is busy` before replacement,
+with the canonical database missing, after replacement, while the read-only
+verification connection is open, and after verification and disposition while
+the lock remains held. The same configured command exits 0 after release.
+
+The success case checks SQLite integrity, foreign keys, the expected fresh
+incarnation and the installed bytes. The preceding copy retains its inode and
+digest. The fault case installs a valid SQLite fixture with the wrong
+incarnation, rejects it and restores the preceding inode and bytes under the
+same lock. The trial uses a separate database path per case and checks for
+unexpected sidecars. It covers configured writer admission. Native supervisor
+drain and denial of ungated write authority remain acceptance checks. See the
+[generation rehearsal](T-502-local-generation-restore.md) for SQLite, media and
+journal recovery evidence.
+
+Run from the repository root with the cached local Linux worker artifacts. The
+fixture enters through standard input. The container runs with loopback only
+and no host data mounts. Root sets up the lock and disposable directory, then
+the checks run as UID/GID `1000:1000` under Node `v22.23.5`.
+
+```sh
+sh -n scripts/test/local-restore-admission.sh
+docker image inspect --format '{{.Id}} {{.Os}}/{{.Architecture}}' \
+  dobrovinky-worker:t502-native-hub-local dobrovinky-worker:t502-detached-verification
+docker run --rm -i --pull=never --platform linux/arm64 --network none \
+  --user root --entrypoint /bin/sh dobrovinky-worker:t502-native-hub-local \
+  -c 'cat >/tmp/local-restore-admission.sh && exec /bin/sh /tmp/local-restore-admission.sh' \
+  <scripts/test/local-restore-admission.sh
+docker run --rm -i --pull=never --platform linux/amd64 --network none \
+  --user root -e NODE_OPTIONS=--jitless --entrypoint /bin/sh \
+  dobrovinky-worker:t502-detached-verification \
+  -c 'cat >/tmp/local-restore-admission.sh && exec /bin/sh /tmp/local-restore-admission.sh' \
+  <scripts/test/local-restore-admission.sh
+```
+
+The container printed these SHA-256 values for the packaged shell files, which
+match `ops/hetzner/maintenance-gate.sh` and `ops/hetzner/worker-entrypoint.sh`
+at source checkpoint `07bbfbcf8d042edc710b236e15e69df85b923317`. Both runs
+completed with ten exact exit-75 conflicts and two successful post-release
+migrations each (`from=12`, `to=12`, zero migrations applied).
+
+| Artifact | SHA-256 |
+| --- | --- |
+| Native ARM64 diagnostic image | `6ce34a911ac3e103b984d828fb6a4ed57d4b1b5262b2c9f989073ab4126bdd72` |
+| Pinned AMD64 worker image | `1cdd8ab270689c70eb2af6145b16ca929568da9d7e446d6c9302dd5a4b771440` |
+| Packaged maintenance gate | `b8c32aad0c3670e6a6a698e2f07bd62c709efc2765e5912f5b5ac6bd8f19a3d2` |
+| Packaged worker entrypoint | `4ea0637b2f25e8454ffdc85d2ef6a5f305cfcdfa47b8aa6db07fb18a8b2ca614` |
