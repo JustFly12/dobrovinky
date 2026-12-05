@@ -869,3 +869,5 @@ D-043 replaces the earlier retention target with two verified full encrypted bac
 D-044 approves the independently checked Tatras discovery story as the real lead on the disposable T-504 demo, with the other samples clearly labelled as fiction. Use the existing D-037 route, reader and fixture rollback. Production activation has its own approval. [Demo preflight](docs/tasks/T-504-hetzner-readiness.md)
 
 D-045 replaces the fictional demo content with a real-only opening edition from verified past stories. T-506 checks images, Czech editions, model generation and costs before the owner decides whether to enable the daily publication cycle and begin T-505. [Real-story launch plan](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md)
+
+D-049 defines the opening release as an owner-reviewed edition assembled from already collected stories that clear the normal editorial, Czech factual and image checks. The daily intake, editing and publication cycle follows opening approval and production checks. [Go-live checklist](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#go-live-checklist)
