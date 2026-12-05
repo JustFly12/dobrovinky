@@ -6,7 +6,7 @@ command=${1:-}
 shift
 admission=unfenced
 case "$command" in
-  sqlite-snapshot)
+  sqlite-snapshot|backup-cutoff)
     admission=exclusive
     ;;
   ingestion-status|ingestion-activity|read-broker|sqlite-wal-anchor)

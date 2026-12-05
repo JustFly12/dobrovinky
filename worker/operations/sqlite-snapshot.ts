@@ -1,6 +1,6 @@
 import {
   closeSync, fstatSync, fsyncSync, linkSync, lstatSync, mkdtempSync, openSync, readFileSync,
-  realpathSync, rmSync, statSync,
+  realpathSync, rmSync,
 } from 'node:fs';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
@@ -11,14 +11,18 @@ import { mapState } from '../../lib/db/store';
 
 export class SqliteSnapshotError extends Error {}
 
-function assertExclusiveAdmission(filename: string) {
+export function assertExclusiveAdmission(filename: string) {
   const lock = process.env.DOBROVINKY_MAINTENANCE_LOCK;
   if (process.platform === 'linux' && filename === process.env.DOBROVINKY_MAINTENANCE_DB && lock) {
     try {
-      const expected = statSync(lock, { bigint: true });
+      if (!isAbsolute(lock) || lock !== realpathSync(lock) || lock === filename) throw new Error();
+      assertProtectedDirectories(dirname(lock), 0);
+      const expected = lstatSync(lock, { bigint: true });
       const held = fstatSync(9, { bigint: true });
       const lockInfo = readFileSync('/proc/self/fdinfo/9', 'utf8');
-      if (held.dev === expected.dev && held.ino === expected.ino &&
+      if (expected.isFile() && expected.uid === 0n && expected.gid === 0n &&
+          (expected.mode & 0o7777n) === 0o444n && expected.nlink === 1n &&
+          held.dev === expected.dev && held.ino === expected.ino &&
           /^lock:\s+\d+:\s+FLOCK\s+ADVISORY\s+WRITE\s+-?\d+\s+\S+\s+0\s+EOF$/m.test(lockInfo)) return;
     } catch {
       // A direct invocation has no maintenance descriptor.
@@ -27,7 +31,7 @@ function assertExclusiveAdmission(filename: string) {
   throw new SqliteSnapshotError('SQLite snapshot requires packaged exclusive maintenance admission');
 }
 
-function sourceFile(filename: string) {
+export function sourceFile(filename: string) {
   const file = lstatSync(filename, { bigint: true, throwIfNoEntry: false });
   if (!file?.isFile() || file.nlink !== 1n || !isAbsolute(filename) || realpathSync(filename) !== filename) {
     throw new SqliteSnapshotError('SQLite snapshot requires an existing canonical source file with one link');
@@ -35,14 +39,26 @@ function sourceFile(filename: string) {
   return file;
 }
 
-function contains(directory: string, candidate: string) {
+export function contains(directory: string, candidate: string) {
   const child = relative(directory, candidate);
   return child === '' || (child !== '..' && !child.startsWith('..' + sep) && !isAbsolute(child));
 }
 
-const sqliteSidecars = ['-journal', '-shm', '-wal'];
+export const sqliteSidecars = ['-journal', '-shm', '-wal'];
 
-function availableDestination(filename: string, output: string) {
+export function assertProtectedDirectories(directory: string, uid: number, allowStickyRoot = false) {
+  for (let ancestor = directory; ; ancestor = dirname(ancestor)) {
+    const info = lstatSync(ancestor);
+    const protectedDirectory = (info.uid === 0 || info.uid === uid) && !(info.mode & 0o022);
+    const stickySystemDirectory = allowStickyRoot && info.uid === 0 && Boolean(info.mode & 0o1000);
+    if (!info.isDirectory() || (!protectedDirectory && !stickySystemDirectory)) {
+      throw new SqliteSnapshotError('SQLite snapshot path has an unprotected ancestor');
+    }
+    if (ancestor === dirname(ancestor)) break;
+  }
+}
+
+export function availableDestination(filename: string, output: string) {
   const directory = dirname(output);
   const uid = process.geteuid?.();
   const destination = lstatSync(directory, { throwIfNoEntry: false });
@@ -51,15 +67,7 @@ function availableDestination(filename: string, output: string) {
       realpathSync(directory) !== directory || contains(dirname(filename), directory) || contains(directory, filename)) {
     throw new SqliteSnapshotError('SQLite snapshot requires a separate canonical output directory owned by the operator with mode 0700');
   }
-  for (let ancestor = dirname(directory); ; ancestor = dirname(ancestor)) {
-    const { mode, uid: owner } = statSync(ancestor);
-    const protectedDirectory = (owner === 0 || owner === uid) && !(mode & 0o022);
-    const stickySystemDirectory = owner === 0 && Boolean(mode & 0o1000);
-    if (!protectedDirectory && !stickySystemDirectory) {
-      throw new SqliteSnapshotError('SQLite snapshot output directory has an unprotected ancestor');
-    }
-    if (ancestor === dirname(ancestor)) break;
-  }
+  assertProtectedDirectories(dirname(directory), uid, true);
   for (const suffix of ['', ...sqliteSidecars]) {
     if (lstatSync(output + suffix, { throwIfNoEntry: false })) {
       throw new SqliteSnapshotError('SQLite snapshot output or a SQLite sidecar already exists');
@@ -103,9 +111,74 @@ function databaseInventory(db: DatabaseSync) {
   return { site, published, migrations, schema, userVersion, counts };
 }
 
-function syncPath(path: string) {
+export function syncPath(path: string) {
   const fd = openSync(path, 'r');
   try { fsyncSync(fd); } finally { closeSync(fd); }
+}
+
+async function writeVerifiedCopy(source: DatabaseSync, expected: ReturnType<typeof databaseInventory>, staged: string) {
+  closeSync(openSync(staged, 'wx', 0o600));
+  await backup(source, staged);
+
+  // Make the copy self-contained without changing the source journal mode.
+  const copy = new DatabaseSync(staged, { timeout: 0 });
+  try {
+    if (copy.prepare('PRAGMA journal_mode=DELETE').get()?.journal_mode !== 'delete') {
+      throw new SqliteSnapshotError('SQLite snapshot could not finalize its journal mode');
+    }
+  } finally { copy.close(); }
+
+  const verification = openReadOnly(staged);
+  try {
+    verification.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
+    if (!isDeepStrictEqual(expected, databaseInventory(verification))) {
+      throw new SqliteSnapshotError('SQLite snapshot differs from the authoritative source');
+    }
+  } finally { verification.close(); }
+  if (sqliteSidecars.some(suffix => lstatSync(staged + suffix, { throwIfNoEntry: false }))) {
+    throw new SqliteSnapshotError('SQLite snapshot has unfinished SQLite sidecars');
+  }
+
+  syncPath(staged);
+}
+
+type VerifiedSnapshot = {
+  schemaVersion: number;
+  tableCount: number;
+  state: ReturnType<typeof mapState>;
+  verifySource: () => void;
+};
+
+export async function withSqliteSnapshot<T>(
+  filename: string,
+  original: ReturnType<typeof sourceFile>,
+  capture: (copy: (staged: string) => Promise<VerifiedSnapshot>) => Promise<T>,
+) {
+  const source = openReadOnly(filename);
+  try {
+    source.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; BEGIN');
+    const dataVersion = source.prepare('PRAGMA data_version');
+    const originalVersion = dataVersion.get();
+    const expected = databaseInventory(source);
+
+    function verifySource() {
+      const current = sourceFile(filename);
+      if (current.dev !== original.dev || current.ino !== original.ino ||
+          !isDeepStrictEqual(originalVersion, dataVersion.get())) {
+        throw new SqliteSnapshotError('SQLite snapshot source changed during verification');
+      }
+    }
+
+    return await capture(async staged => {
+      await writeVerifiedCopy(source, expected, staged);
+      source.exec('COMMIT');
+      verifySource();
+      return {
+        schemaVersion: expected.migrations.length, tableCount: expected.counts.length,
+        state: mapState(expected.site[0] as Row), verifySource,
+      };
+    });
+  } finally { source.close(); }
 }
 
 export async function runSqliteSnapshotCli(args: string[]) {
@@ -117,51 +190,17 @@ export async function runSqliteSnapshotCli(args: string[]) {
   const original = sourceFile(filename);
   availableDestination(filename, output);
 
-  const source = openReadOnly(filename);
-  try {
-    source.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF; BEGIN');
-    const dataVersion = source.prepare('PRAGMA data_version');
-    const originalVersion = dataVersion.get();
-    const expected = databaseInventory(source);
-
+  return withSqliteSnapshot(filename, original, async copy => {
     const directory = dirname(output);
     const staging = mkdtempSync(join(directory, '.sqlite-snapshot-'));
     const staged = join(staging, 'snapshot.sqlite');
     try {
-      closeSync(openSync(staged, 'wx', 0o600));
-      await backup(source, staged);
-
-      // Make the copy self-contained without changing the source journal mode.
-      const copy = new DatabaseSync(staged, { timeout: 0 });
-      try {
-        if (copy.prepare('PRAGMA journal_mode=DELETE').get()?.journal_mode !== 'delete') {
-          throw new SqliteSnapshotError('SQLite snapshot could not finalize its journal mode');
-        }
-      } finally { copy.close(); }
-
-      const verification = openReadOnly(staged);
-      try {
-        verification.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
-        if (!isDeepStrictEqual(expected, databaseInventory(verification))) {
-          throw new SqliteSnapshotError('SQLite snapshot differs from the authoritative source');
-        }
-      } finally { verification.close(); }
-      if (sqliteSidecars.some(suffix => lstatSync(staged + suffix, { throwIfNoEntry: false }))) {
-        throw new SqliteSnapshotError('SQLite snapshot has unfinished SQLite sidecars');
-      }
-
-      syncPath(staged);
-      source.exec('COMMIT');
-      const current = sourceFile(filename);
-      if (current.dev !== original.dev || current.ino !== original.ino ||
-          !isDeepStrictEqual(originalVersion, dataVersion.get())) {
-        throw new SqliteSnapshotError('SQLite snapshot source changed during verification');
-      }
+      const { schemaVersion, tableCount } = await copy(staged);
       availableDestination(filename, output);
       // The hard link installs one verified file atomically and fails if the name exists.
       linkSync(staged, output);
       syncPath(directory);
-      return { schemaVersion: expected.migrations.length, tableCount: expected.counts.length };
+      return { schemaVersion, tableCount };
     } finally { rmSync(staging, { recursive: true, force: true }); }
-  } finally { source.close(); }
+  });
 }

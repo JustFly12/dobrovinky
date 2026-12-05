@@ -1,5 +1,5 @@
 import {
-  closeSync, constants, fstatSync, fsyncSync, mkdirSync, openSync, readFileSync, writeSync,
+  closeSync, constants, fstatSync, fsyncSync, mkdirSync, openSync, readFileSync, readSync, writeSync,
 } from "node:fs";
 import { dirname } from "node:path";
 import { digest, integer } from "./store";
@@ -14,6 +14,8 @@ const maxLineBytes = 32_768;
 const maxJournalBytes = 64 * 1024 * 1024;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const withdrawalPrefix = Buffer.from(String.raw`{"version":1,"payload":"{\"kind\":\"withdrawal\",\"at\":`);
+const attemptPrefixes = ["usage", "object"].map(kind =>
+  Buffer.from(String.raw`{"version":1,"payload":"{\"kind\":\"${kind}\",\"at\":`));
 
 type WithdrawalEntry = Extract<AttemptJournalEntry, { kind: "withdrawal" }>;
 
@@ -106,6 +108,51 @@ export function readAttemptJournal(path: string): AttemptJournalEntry[] {
 function asWithdrawal(entry: AttemptJournalEntry): WithdrawalEntry {
   if (entry.kind !== "withdrawal") throw new Error("Expected an article withdrawal journal");
   return entry;
+}
+
+export function readJournalCutoff(fd: number, journal: "attempts" | "withdrawals") {
+  const size = checkFile(fd);
+  if (size > maxJournalBytes) throw new Error("Attempt journal exceeds bound");
+  const data = Buffer.alloc(size);
+  for (let offset = 0; offset < size;) {
+    const bytes = readSync(fd, data, offset, size - offset, offset);
+    if (!bytes) throw new Error("Attempt journal changed during read");
+    offset += bytes;
+  }
+
+  function verifyFrame(line: Buffer) {
+    if (line.length >= maxLineBytes) throw new Error("Attempt journal record exceeds bound");
+    const entry = decodeFrame(utf8.decode(line));
+    if ((journal === "withdrawals") !== (entry.kind === "withdrawal")) {
+      throw new Error("Unexpected entry kind for journal cutoff");
+    }
+  }
+
+  let start = 0;
+  let completeFrames = 0;
+  for (let end = data.indexOf(10); end !== -1; end = data.indexOf(10, start)) {
+    verifyFrame(data.subarray(start, end));
+    start = end + 1;
+    completeFrames++;
+  }
+  const tail = data.subarray(start);
+  if (!tail.length) return { data, completeFrames, tail: null };
+  if (tail.length >= maxLineBytes) throw new Error("Attempt journal record exceeds bound");
+
+  try {
+    // Detect complete JSON even when an invalid code point would need replacement.
+    JSON.parse(tail.toString("utf8"));
+  } catch {
+    const prefixes = journal === "withdrawals" ? [withdrawalPrefix] : attemptPrefixes;
+    if (!prefixes.some(prefix => tail.subarray(0, prefix.length).equals(prefix.subarray(0, tail.length)))) {
+      throw new Error("Invalid attempt journal tail");
+    }
+    // A final UTF-8 code point may be torn. Earlier bytes must decode.
+    new TextDecoder("utf-8", { fatal: true }).decode(tail, { stream: true });
+    return { data, completeFrames, tail: { status: "incomplete" as const, bytes: tail.length } };
+  }
+  verifyFrame(tail);
+  return { data, completeFrames, tail: { status: "missing-newline" as const, bytes: tail.length } };
 }
 
 function scanWithdrawalData(data: Buffer) {
