@@ -24,6 +24,12 @@ The owner asked to open Dobrovinky to a broader audience with real stories from 
 - [ ] Obtain a clean live foreign-to-Czech result with the exact source, credited media and factual checks. Use the independent audit of the Luna hold as evidence. Keep unapproved drafts and results private.
 - [ ] Present the exact real-only opening feed to the owner, with source and image evidence, observed model cost, open holds and editorial approval status. Check the live reader at the five supported mobile widths, source attribution and media, and release/withdrawal behavior on an isolated database. Record the owner's verdict before activating recurring work.
 
+### Offline foreign-edition preflight (2026-12-05)
+
+- Portland reached full screening in the archived replay. Its eligible publisher lead, credited to Hannah Wallace, measured 480 × 640 and the normal worker held it before vision because it could not produce all five required crops. [Portland original](https://reasonstobecheerful.world/portland-urban-gleaners/)
+- The exact alternate River Tone capture reached private ready with synthetic model responses. The worker produced five required crops from the credited 2,278 × 1,290 publisher lead, retained the full English original with 30 body paragraphs and six captions, passed the Czech fidelity gate after one revision and created zero public rows. The private evidence and selection are under `.local/t506-portland-model-preflight/`. The replay made zero model API calls. [River Tone original](https://reasonstobecheerful.world/people-became-wildlife-river-tone/)
+- The proposed one-run ceiling is $0.300000 on December 5 UTC. The preflight reconciled $0.009352 already booked that day and retained the older $0.059610 unknown in December. Injected earlier spend stopped image dispatch, a separate run-cap check stopped drafting, and a missing image receipt held its full $0.265572 reservation. The six fixture reservation maxima sum to $0.365197. A live run can pause when settled charges plus its next reservation would breach the ceiling. Live execution and language quality remain open.
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] Verify approved recurring model access and budget, off-host encrypted restore, and the Hetzner service and alerting setup. Confirm the activation scope with the owner as part of milestone approval.
