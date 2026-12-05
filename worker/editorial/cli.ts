@@ -47,9 +47,12 @@ export async function runNewsCli(args: string[]) {
   if (hasReddit && !validRedditCredentials(credentials)) throw new Error("Incomplete Reddit connection");
   const uploadedLinkInbox = process.env.DOBROVINKY_UPLOADED_LINK_INBOX || undefined;
   if (uploadedLinkInbox && !isAbsolute(uploadedLinkInbox)) throw new Error("Uploaded link inbox requires an absolute path");
+  const groupSetting = values.hosted ? undefined : process.env.DOBROVINKY_MEDIA_GROUP_GID;
+  if (groupSetting !== undefined && (!/^(0|[1-9][0-9]*)$/.test(groupSetting) ||
+      !Number.isSafeInteger(Number(groupSetting)) || Number(groupSetting) >= 0xffffffff)) throw new Error("Invalid media group");
   const store = values.hosted ? createR2Store({ account: env("R2_ACCOUNT"), bucket,
     accessKeyId: env("R2_ACCESS_KEY_ID"), secretAccessKey: env("R2_SECRET_ACCESS_KEY") }) :
-    createLocalMediaStore(env("MEDIA_DIRECTORY"), bucket).store;
+    createLocalMediaStore(env("MEDIA_DIRECTORY"), bucket, groupSetting === undefined ? undefined : { mediaGroup: Number(groupSetting) }).store;
   const refreshUrl = process.env.DOBROVINKY_REFRESH_URL, refreshSecret = process.env.DOBROVINKY_REFRESH_SECRET;
   if (Boolean(refreshUrl) !== Boolean(refreshSecret)) throw new Error("Incomplete refresh configuration");
   const refresh = refreshUrl && refreshSecret ? { endpoint: validateRefreshEndpoint(refreshUrl), key: decodeRefreshSecret(refreshSecret) } : undefined;

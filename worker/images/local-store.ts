@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { constants } from "node:fs";
-import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, realpath, unlink } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { renditionByteCaps } from "../../lib/db/types";
 import type { MediaRead } from "../../lib/images/delivery";
@@ -11,8 +11,12 @@ const maxRenditionBytes = renditionByteCaps["article-lead"];
 const isCode = (error: unknown, code: string) => (error as NodeJS.ErrnoException)?.code === code;
 
 /** Local offline adapter. The root belongs to the trusted worker and must not be publicly mounted. */
-export function createLocalMediaStore(root: string, bucket: string) {
+export function createLocalMediaStore(root: string, bucket: string, options?: { mediaGroup: number; ownerUid?: number }) {
   mediaPhysicalKey(bucket, "0".repeat(64));
+  const group = options?.mediaGroup;
+  if (group !== undefined && (!Number.isSafeInteger(group) || group < 0 || group >= 0xffffffff || !process.getuid)) throw new Error("Invalid media group");
+  const owner = options?.ownerUid ?? process.getuid?.();
+  if (group !== undefined && (!Number.isSafeInteger(owner) || owner! < 0 || owner! >= 0xffffffff)) throw new Error("Invalid media owner");
   const parentPath = resolve(root);
   const directory = join(parentPath, bucket);
   const fileFor = (key: string) => {
@@ -21,10 +25,25 @@ export function createLocalMediaStore(root: string, bucket: string) {
     return join(directory, match[2] + ".webp");
   };
 
+  const verifyDirectory = async () => {
+    const dir = await lstat(directory);
+    if (!dir.isDirectory() || (owner !== undefined && dir.uid !== owner) ||
+        (group === undefined ? (dir.mode & 0o077) !== 0 :
+          dir.gid !== group || (dir.mode & 0o7777) !== 0o2750 || await realpath(directory) !== directory)) {
+      throw new Error("Local media directory must be private and correctly configured");
+    }
+  };
+  const verifyObject = (stat: import("node:fs").Stats) => {
+    if (group !== undefined && (stat.uid !== owner || stat.gid !== group || (stat.mode & 0o7777) !== 0o640)) {
+      throw new Error("Invalid local media object permissions");
+    }
+  };
+
   const readFile = async (key: string, limit: number, signal: AbortSignal, head: boolean) => {
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > maxRenditionBytes) throw new Error("Invalid media byte bound");
     signal.throwIfAborted();
     const filename = fileFor(key);
+    if (group !== undefined) await verifyDirectory();
     const handle = await open(filename, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK).catch(error => {
       if (isCode(error, "ENOENT")) return null;
       throw error;
@@ -32,6 +51,7 @@ export function createLocalMediaStore(root: string, bucket: string) {
     if (!handle) return null;
     try {
       const stat = await handle.stat();
+      verifyObject(stat);
       if (!stat.isFile() || stat.size < 1 || stat.size > limit) throw new Error("Local object exceeds byte bound");
       signal.throwIfAborted();
       if (head) return { bytes: stat.size };
@@ -52,16 +72,16 @@ export function createLocalMediaStore(root: string, bucket: string) {
   const store: ImmutableStore = {
     async create({ key, data, digest, signal }) {
       const file = fileFor(key);
+      if (group !== undefined && process.getuid!() !== owner) throw new Error("Only the media owner may create objects");
       if (key !== mediaPhysicalKey(bucket, digest) || data.length < 1 || data.length > maxRenditionBytes ||
           imageDigest(data) !== digest) throw new Error("Invalid local media checksum or size");
       if (signal.aborted) return { kind: "unsent" };
-      await mkdir(directory, { mode: 0o700 }).catch(error => {
-        if (!isCode(error, "EEXIST")) throw error;
-      });
-      const dir = await lstat(directory);
-      if (!dir.isDirectory() || (dir.mode & 0o077) !== 0 || (process.getuid && dir.uid !== process.getuid())) {
-        throw new Error("Local media directory must be private");
+      if (group === undefined) {
+        await mkdir(directory, { mode: 0o700 }).catch(error => {
+          if (!isCode(error, "EEXIST")) throw error;
+        });
       }
+      await verifyDirectory();
       const temporary = join(directory, "." + randomUUID() + ".tmp");
       const handle = await open(temporary, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
       try {
@@ -69,6 +89,15 @@ export function createLocalMediaStore(root: string, bucket: string) {
           if (signal.aborted) return { kind: "unsent" };
           await handle.writeFile(data);
           await handle.sync();
+          if (group !== undefined) {
+            const before = await handle.stat();
+            if (!before.isFile() || before.uid !== owner || before.gid !== group || (before.mode & 0o7777) !== 0o600) {
+              throw new Error("Invalid local media temporary permissions");
+            }
+            await handle.chmod(0o640);
+            verifyObject(await handle.stat());
+            await handle.sync();
+          }
         } finally {
           await handle.close();
         }
@@ -77,6 +106,10 @@ export function createLocalMediaStore(root: string, bucket: string) {
           if (isCode(error, "EEXIST")) return false;
           throw error;
         });
+        if (!created && group !== undefined) {
+          const existing = await readFile(key, maxRenditionBytes, signal, true);
+          if (!existing) throw new Error("Existing local media object disappeared");
+        }
         for (const path of [directory, parentPath]) {
           const parent = await open(path, constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW);
           try { await parent.sync(); } finally { await parent.close(); }
