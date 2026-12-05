@@ -54,4 +54,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-040 | 2026-12-05 | Record each authorized local media rendition when its article publishes. The broker serves only matching verified bytes from private storage over the local socket. Use a canonical HTTPS media prefix and preserve the existing immutable-media behavior after article withdrawal. This decision covers offline work. | [Media ADR](docs/adr/0006-local-publication-media.md) |
 
+| D-041 | 2026-12-05 | The owner chose to measure backup size before selecting an off-host destination. Use the measured archive and a separate production retention estimate to inform the choice. Provider choice and setup remain pending. | [Backup sizing](docs/tasks/T-502-off-host-recovery-options.md#backup-size-measurement--2026-12-05) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

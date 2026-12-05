@@ -22,7 +22,7 @@ Prefer an already owner-managed independent destination only if the owner identi
 
 Use authenticated client-side encryption before transfer, with recovery decryption material held by the owner separately from the production host, destination account credentials and repository. Separate the limited routine uploader from recovery/retention administration; test a compromised uploader cannot remove protected generations. Arrange independent access to retrieve and decrypt after total host loss, plus alerts on failed/late backups and a measured isolated restore. Encryption keys, remote credentials, retention and deletion policy must be selected and tested together; immutability can prevent timely deletion until expiry. Verify actual size of complete generations and growth, free quota shared with other workloads, and worst-case restore egress and time before choosing limits. A cap that blocks uploads requires an alert and preserves the last verified copy; a spending cap does not prove that backups are succeeding.
 
-**Future owner decision:** “Do you have an already owned, independently operated destination that can remain available for automated daily encrypted backups and recovery journals, with enough capacity and deletion protection, or should we prepare a separate Backblaze B2 account as the preferred candidate? If B2, what maximum recurring backup spend and restore-overage allowance would you authorize after actual size and current account pricing are measured, and where will you keep the separate recovery material?” If neither is acceptable, choose another destination before production. This choice alone does not authorize creating an account, buying service, uploading data, scheduling or deploying; those actions require their applicable approvals and successful recovery verification.
+The owner chose to measure backup size before selecting a destination. Once the destination is chosen, verify actual capacity, cost, recovery-key custody and a restore from the retained copy. [D-041](../../DECISIONS.md)
 
 ## Local encryption rehearsal · 2026-12-05
 
@@ -31,3 +31,29 @@ Temporarily downloaded `age` v1.4.0 for Linux amd64 and macOS arm64 and checked 
 The hub repeated the test with the exact accepted `2085102` fixture and a complete synthetic generation. Linux encrypted its archive with only the recipient. The Mac decrypted it and compared the marker against the separately captured fixture witness. The archive contained exactly 36 bound files. SQLite and both journals matched the cutoff receipt, and all 30 media hashes matched the manifest. The same fixture separately passed the application replay checks. [Synthetic restore](T-502-local-generation-restore.md)
 
 `age` is a locally verified format candidate. Before using a production backup, verify a completed generation against its independently retained expected identity and digest. The public recipient lets any holder create new ciphertext. Host packaging, production key custody, the destination, transfer and recovery from an independently retained copy remain open.
+
+## Backup size measurement · 2026-12-05
+
+The exact `2085102` fixture ran in the accepted network-disabled Linux worker image. It verified the restore and produced a complete generation with 36 files, including 30 generated WebPs. The hub packed the generation with `tar`, measured it both with and without `gzip -n`, encrypted each archive with the checksum-verified `age` v1.4.0, decrypted the compressed copy and compared it byte for byte. All counts below use bytes rather than allocated filesystem blocks. [Restore fixture](T-502-local-generation-restore.md)
+
+| Measured item | Bytes |
+| --- | ---: |
+| SQLite snapshot | 909,312 |
+| Two captured journals | 748 |
+| 30 generated WebPs | 165,352 |
+| Receipts, marker and manifest | 6,819 |
+| Complete generation, file contents | 1,082,231 |
+| Encrypted tar | 1,118,091 |
+| Gzip-compressed encrypted tar | 225,553 |
+| Separate post-cutoff journal witnesses, including the captured prefixes | 2,570 |
+
+The latest saved private pilot had an 831,488-byte SQLite file, a 1,394-byte attempt journal and five prepared WebPs totalling 144,728 bytes. Their digests matched the five files in the prior trial, so this is one distinct photo set. Those three measured components total 977,610 bytes before packaging. The pilot inventory measured existing files in place. The complete archive measurement used generated media and does not establish compression for production photos.
+
+For a 180-day planning scenario, the existing capacity plan uses 50 published stories a day, 726 MB of SQLite and up to 400 kB of WebP per story. Applying the measured pilot photo set and the design limit gives two inputs for full-copy planning. GB below are decimal. Each retained copy is counted at the 180-day size as a conservative simplification. The estimate uses uncompressed sizes. [Workload envelope](../architecture/capacity.md#workload-envelope)
+
+| Full-copy planning input | One generation | Seven daily and four weekly | With a distinct last-good copy |
+| --- | ---: | ---: | ---: |
+| 144,728 bytes of media per story | 2.03 GB | 22.31 GB | 24.34 GB |
+| 400,000 bytes of media per story | 4.33 GB | 47.59 GB | 51.91 GB |
+
+Allow separately for recovery journals, packaging, retained held and retired media, and staging. One photo is a sizing scenario, and 50 releases a day is a workload assumption. Measure real generation size and growth after an authorized start. The accepted staging tool copies media in full. A deduplicated destination would separately sum each database and journal and count the union of retained media objects once. Its implementation and retention behavior still need verification.
