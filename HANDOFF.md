@@ -6,7 +6,7 @@ Updated 2026-12-05, Europe/Prague. **Start the next chat here.** Keep this file 
 
 Use `/Users/evgeniy-mac-home/evg-repoz/dobrovinky` on local `main`. The current hosted preview checkpoint is `17cc96c`. The latest private trial hold is at `4b951ab`, with the independent factual replay at `ae3272c`. The offline follow-ups and their validation are below and in the ledger. Check `git status --short --branch`, `git log -3 --oneline` and current listeners before writing or starting a service.
 
-Apply the [workspace instructions](../AGENTS.md), [project instructions](AGENTS.md) and [workspace summary](../knowledge-base/projects/dobrovinky.md). Read the [current requirements](SPEC.md), [decision index](DECISIONS.md) and relevant entries in the [ledger](LEDGER.md). Later owner decisions supersede older plan language. Local commits are authorized. Pushing, provisioning, domain registration and changes to the unrelated bot require separate authorization.
+Apply the [workspace instructions](../AGENTS.md), [project instructions](AGENTS.md) and [workspace summary](../knowledge-base/projects/dobrovinky.md). Read the [current requirements](SPEC.md), [decision index](DECISIONS.md) and relevant entries in the [ledger](LEDGER.md). D-042 authorizes fast-forward pushes to the existing public GitHub branch `dobrovinky/main` when work finishes or a substantial checkpoint is accepted. Provisioning, deployment, domain registration and changes to the unrelated bot remain separate.
 
 ## Models and ticket ownership
 
@@ -23,7 +23,7 @@ The coordinating hub is GPT-6.2 Sol. Keep each worker in a fresh context with on
 
 Routine coordination, implementation and first-line review use Terra or Sol. An older ticket naming the architect can use its Sol fallback. The hub records the reason when it escalates to Astra. These are development models. The deployed application's API model, subscription credits and runtime limits are separate.
 
-Run at most two workers, or one when both ready tickets need Sol. Each agent validates and commits its own task, with one exclusive staging window at a time, explicit paths and the repository secret/path checks. Get independent review where the ticket requires it. Allow at most two correction attempts per task, each with a changed instruction. The hub owns the ledger, this handoff and required workspace knowledge maintenance. D-032 authorizes the hub to approve a scoped private one-time model run below $0.50 in worst-case new charges. Apply the existing UTC-day and $10 monthly caps, reconcile earlier reservations and keep broader evaluation, recurring paid processing and deployment gated.
+Run at most two workers, or one when both ready tickets need Sol. Each agent validates and commits its own task, with one exclusive staging window at a time, explicit paths and the repository secret/path checks. Get independent review where the ticket requires it. Allow at most two correction attempts per task, each with a changed instruction. The hub coordinates pushing the accepted checkpoint and owns the ledger, this handoff and required workspace knowledge maintenance. D-032 authorizes the hub to approve a scoped private one-time model run below $0.50 in worst-case new charges. Apply the existing UTC-day and $10 monthly caps, reconcile earlier reservations and keep broader evaluation, recurring paid processing and deployment gated.
 
 ## Product and accepted work
 

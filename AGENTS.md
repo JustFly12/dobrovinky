@@ -24,7 +24,7 @@
 - Run the repository's secret/path checks and relevant task validation before committing. Do not bypass hooks or hide real findings with broad exclusions. Never commit credentials, private keys, local databases, reference captures, or research scratch.
 - Include the task ID in the commit message and the commit SHA in the result report. If the commit is pending, report that explicitly rather than claiming the task is fully handed off.
 - The hub may split older accumulated work into honest, focused checkpoints and coordinate shared dependency changes. Do not fabricate historical commits or authorship.
-- Local commits are authorized. Do not push, create a remote repository, or change visibility without explicit owner instructions.
+- D-042 authorizes pushing completed, verified work and substantial accepted checkpoints to the existing GitHub branch `dobrovinky/main`. The hub coordinates the push with the shared staging window and verifies that the remote advanced to the intended commit. Keep pushes fast-forward. Repository creation, visibility changes and deployment require separate owner instructions.
 
 ## Recording requirement changes
 

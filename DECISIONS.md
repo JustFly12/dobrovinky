@@ -56,4 +56,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-041 | 2026-12-05 | The owner chose to measure backup size before selecting an off-host destination. Use the measured archive and a separate production retention estimate to inform the choice. Provider choice and setup remain pending. | [Backup sizing](docs/tasks/T-502-off-host-recovery-options.md#backup-size-measurement--2026-12-05) |
 
+| D-042 | 2026-12-05 | The owner wants agents to commit and push completed work or larger verified checkpoints to GitHub. Use the existing `dobrovinky/main` branch. Keep staged ownership serialized and use a fast-forward push for the accepted checkpoint. Repository creation, visibility changes and deployment remain separate. This supersedes the earlier requirement to obtain permission for each project push. | [Git workflow](AGENTS.md#git-and-task-completion--owner-decision-2026-11-29) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
