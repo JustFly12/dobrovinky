@@ -473,14 +473,32 @@ D-046 adds `POST /dobrovinky/api/intake/reddit-links` on the existing Hetzner HT
 
 The receiver has a single filesystem operation for accepted batches. It writes in the private `incoming` directory under a server-derived digest name, with an atomic link from a temporary file. The inbox has a 128-batch admission limit and Nginx rate limits the route per IP. A queued receipt is independent of ingestion, editorial review and publication. The worker's source must be enabled to consume files. The existing SSH intake remains available to operators.
 
-After separate host authorization, use these steps for the isolated endpoint:
+Use these steps for an authorized installation or rebuild of the isolated endpoint:
 
-1. Install the reviewed checkout and locked Node dependencies into root-owned `/srv/dobrovinky-intake/package`. The service template expects Node at `/usr/bin/node`. Create a dedicated nonlogin `dobrovinky-intake` user and group. Give that user traversal to the inbox's ancestors and read/write/traversal on `incoming` only. Make `incoming` setgid with the mapped worker group and verify that the worker can read and move a receiver-created `0640` file. Keep the receiver out of the writer, Docker and reader groups. Keep the database and writer configuration outside the receiver's filesystem grants.
+1. Install a verified Linux x64 Node 22 binary into root-owned `/srv/dobrovinky-intake/runtime/node`. Build the receiver from the reviewed commit using the checkout's locked esbuild and install `reddit-upload-service.cjs` into root-owned `/srv/dobrovinky-intake/package`. Create a dedicated nonlogin `dobrovinky-intake` user and group. Give that user traversal to the inbox's ancestors and read/write/traversal on `incoming` only. Keep the receiver out of the writer, Docker and reader groups. Keep the database and writer configuration outside the receiver's filesystem grants. Before activating the worker, grant its mapped identity queue access and test that it can read and move a receiver-created `0640` file.
 2. Generate an independent random 32-byte token, encoded as lowercase hex. Keep the token in operator custody and store its SHA-256 digest (hex of the hash of the token text with no newline) in root-only `/etc/dobrovinky-intake/token-sha256`. Give the browser the token through a trusted channel. Its extension options hold it in Chrome session storage. Restart the receiver service after replacing the digest to revoke the old token.
 3. Install `dobrovinky-reddit-intake.socket` and `dobrovinky-reddit-intake.service`. Match the socket user in the template to the actual Nginx worker identity. Verify both units with `systemd-analyze verify`. Include `ops/hetzner/reddit-intake-zone.nginx.conf` in Nginx's `http` context and `ops/hetzner/reddit-intake.nginx.conf` only in the Dobrovinky HTTPS server. Run `nginx -t`, start the socket and reload Nginx.
 4. With the worker source disabled and a disposable inbox, verify unauthorized and malformed requests write nothing. Verify one authenticated synthetic submission creates one complete file and an exact retry reports it already queued. Check TLS, Unix socket permissions, the service's filesystem grants, and continued reader access before admitting real submissions.
 
 To roll back, remove the two Nginx includes, validate and reload Nginx, then stop and disable `dobrovinky-reddit-intake.socket` and stop its service. Keep queued files for the operator's retention decision. Installation and the existing daily publication activation are separate operations.
+
+#### D-048 live receiver · 2026-12-05
+
+The host runs the Chrome receiver from `7f2dd468dfd0558a2312302dea301422f069b17a`. The pinned runtime is Node `v22.23.5` from the official `node-v22.23.5-linux-x64.tar.xz`. The archive's SHA-256 is `cdeb8670a0c81f51b4dc4ac61919f9b1ad917b304bf8221eb939570663d240f8`. The service runs the `esbuild 0.28.2` bundle with SHA-256 `60c92874fd7c25d5ba9258639c06e8bb3a8c39cd167c17afd6cb2e0033abce9c`. Rebuild without including working-tree files:
+
+```sh
+commit=7f2dd468dfd0558a2312302dea301422f069b17a
+project_root=$PWD
+mkdir -p .local
+build_dir=$(mktemp -d "$project_root/.local/reddit-receiver-build.XXXXXXXX")
+git archive "$commit" -- lib/ingestion worker/ingestion/reddit-upload.ts worker/ingestion/reddit-upload-service.ts | tar -xf - -C "$build_dir"
+(cd "$build_dir" && "$project_root/node_modules/.bin/esbuild" worker/ingestion/reddit-upload-service.ts --bundle --platform=node --target=node22 --format=cjs --outfile=reddit-upload-service.cjs)
+shasum -a 256 "$build_dir/reddit-upload-service.cjs"
+```
+
+The exact HTTPS location disables inherited Wrapped Basic auth and uses the receiver's bearer check. The reader snippet includes `/etc/nginx/snippets/dobrovinky-reddit-intake.conf` and the rate zone lives at `/etc/nginx/conf.d/dobrovinky-reddit-intake-zone.conf`. The root-only directory `/srv/dobrovinky-intake/rollback` holds the prior reader snippet and the installed Nginx configuration digests. Restore the backup only if no intervening changes would be lost. Otherwise remove the intake include from the current reader snippet and preserve its other contents.
+
+The socket is `0600 www-data:www-data`. The inbox is initially `2770 root:dobrovinky-intake` for queue-only operation. Live verification checked the process's mount namespace, durable write restriction and Unix-only socket family. HTTPS rejected GET (405), unauthenticated POST (401), malformed authenticated JSON (400) and POST to the adjacent path (403). One authenticated synthetic request returned 202 and its retry reported the same batch. The `0640` file matched its digest and was removed. The public reader returned 200, Wrapped retained its Basic challenge, and KinoPub remained running. The worker and scheduler were inactive. Worker identity mapping and an actual Chrome submission remain to be verified when applicable.
 
 ## Worker configuration at activation
 
