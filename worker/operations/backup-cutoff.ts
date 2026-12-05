@@ -92,14 +92,15 @@ function openJournal(path: string, kind: 'attempts' | 'withdrawals') {
   }
 }
 
-export function describeFsyncedFile(fd: number) {
+export function describePrivateFile(fd: number, sync: boolean, maxBytes = Number.MAX_SAFE_INTEGER) {
   const reference = fstatSync(fd, { bigint: true });
   if (!reference.isFile() || reference.nlink !== 1n || reference.uid !== BigInt(process.geteuid!()) ||
       (reference.mode & 0o7777n) !== 0o600n || reference.size > BigInt(Number.MAX_SAFE_INTEGER)) {
     throw new SqliteSnapshotError('Backup cutoff requires a private output file with one link');
   }
+  if (reference.size > BigInt(maxBytes)) throw new SqliteSnapshotError('Backup generation file exceeds its size bound');
 
-  fsyncSync(fd);
+  if (sync) fsyncSync(fd);
   const hash = createHash('sha256');
   const buffer = Buffer.alloc(64 * 1024);
   const bytes = Number(reference.size);
@@ -119,7 +120,7 @@ export function writePrivateFile(path: string, data: Buffer) {
   const fd = openSync(path, 'wx+', 0o600);
   try {
     writeFileSync(fd, data);
-    const copy = describeFsyncedFile(fd);
+    const copy = describePrivateFile(fd, true);
     if (copy.bytes !== data.length || copy.sha256 !== createHash('sha256').update(data).digest('hex')) {
       throw new SqliteSnapshotError('Backup cutoff output differs from verified input');
     }
@@ -153,7 +154,7 @@ async function capture<T>(
           const { verifySource, ...meta } = await copy(snapshot);
           const snapshotFd = openSync(snapshot, readFlags);
           let description;
-          try { description = describeFsyncedFile(snapshotFd); } finally { closeSync(snapshotFd); }
+          try { description = describePrivateFile(snapshotFd, true); } finally { closeSync(snapshotFd); }
           const receipt = {
             version: 1,
             kind: 'dobrovinky-sqlite-journal-cutoff',

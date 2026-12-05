@@ -10,6 +10,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       dobrovinky-worker sqlite-snapshot --file FILE --output FILE (requires the packaged maintenance gate)");
   console.log("       dobrovinky-worker backup-cutoff --file FILE --output DIRECTORY (requires the packaged maintenance gate)");
   console.log("       dobrovinky-worker backup-generation --file FILE --output DIRECTORY [--recover]");
+  console.log("       dobrovinky-worker backup-verify --input DIRECTORY --marker-sha256 LOWERCASE_SHA256");
   console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]");
 } else {
   try {
@@ -50,6 +51,16 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
       const { SqliteSnapshotError, runSqliteSnapshotCli } = await import("./operations/sqlite-snapshot.ts");
       try {
         console.log(JSON.stringify(await runSqliteSnapshotCli(process.argv.slice(3))));
+      } catch (error) {
+        if (!(error instanceof SqliteSnapshotError)) throw error;
+        console.error(error.message);
+        process.exitCode = 1;
+      }
+    } else if (process.argv[2] === "backup-verify") {
+      const { SqliteSnapshotError } = await import("./operations/sqlite-snapshot.ts");
+      try {
+        const { runBackupVerifyCli } = await import("./operations/backup-generation.ts");
+        console.log(JSON.stringify(runBackupVerifyCli(process.argv.slice(3))));
       } catch (error) {
         if (!(error instanceof SqliteSnapshotError)) throw error;
         console.error(error.message);

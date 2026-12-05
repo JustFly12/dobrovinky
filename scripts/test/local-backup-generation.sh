@@ -421,6 +421,106 @@ mv "$signals/saved-marker" "$output/after-marker/component.json"
 generate verified
 assert_run verified finished
 [ "$previous" = "$(find "$output/reconciles" -type f -exec sha256sum {} + | sort)" ]
+
+check_detached_verification() {
+  mkdir -m 0700 "$signals/transferred"
+  detached="$signals/transferred/component"
+  # Take the witness from the source generation before copying to a new path.
+  witness=$(sha256sum "$output/verified/component.json" | cut -d ' ' -f 1)
+  reconcile_witness=$(sha256sum "$output/reconciles/component.json" | cut -d ' ' -f 1)
+  cp -Rp "$output/verified" "$detached"
+  cp -Rp "$output/reconciles" "$signals/transferred/reconcile"
+
+  cat >"$signals/verify-read-only.cjs" <<'JS'
+const fs = require('node:fs');
+const sqlite = require('node:sqlite');
+fs.fsyncSync = () => { throw new Error('Detached verification attempted to sync a file'); };
+sqlite.DatabaseSync = class {
+  constructor() { throw new Error('Detached verification attempted to open SQLite'); }
+};
+require('node:module').syncBuiltinESMExports();
+JS
+  detached_cli() {
+    expected=$1
+    shift
+    expect_status "$expected" env DOBROVINKY_MAINTENANCE_DB="$detached/cutoff/snapshot.sqlite" \
+      DOBROVINKY_MAINTENANCE_LOCK="$signals/missing-lock" \
+      DOBROVINKY_JOURNAL_PATH="$signals/missing-journal" \
+      DOBROVINKY_MEDIA_DIRECTORY="$signals/missing-media" \
+      NODE_OPTIONS="${NODE_OPTIONS:+$NODE_OPTIONS }--require=$signals/verify-read-only.cjs" \
+      "$worker" backup-verify "$@"
+  }
+  verify() {
+    detached_cli "$1" --input "$2" --marker-sha256 "$3"
+  }
+  assert_detached_result() {
+    node - "$signals/stdout" "$1" "$2" <<'JS'
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const [file, status, markerSha256] = process.argv.slice(2);
+const result = JSON.parse(fs.readFileSync(file, 'utf8'));
+assert.equal(result.kind, 'dobrovinky-detached-backup-verification');
+assert.equal(result.status, status);
+assert.equal(result.markerSha256, markerSha256);
+assert.match(result.generationId, /^local-backup-[a-f0-9]{64}$/);
+JS
+  }
+
+  verify 0 "$detached" "$witness"
+  assert_detached_result verified-local "$witness"
+  verify 0 "$signals/transferred/reconcile" "$reconcile_witness"
+  assert_detached_result needs-reconciliation "$reconcile_witness"
+  verify 1 "$detached" "$reconcile_witness"
+  verify 1 "$detached" "$(printf '%s' "$witness" | tr 'a-f' 'A-F')"
+  detached_cli 1 --input "$detached"
+  detached_cli 1 --input "$detached" --marker-sha256 "$witness" --file "$db"
+
+  printf '\n' >>"$detached/component.json"
+  verify 1 "$detached" "$witness"
+  cp -p "$output/verified/component.json" "$detached/component.json"
+  for leaf in component.json media-manifest.json cutoff/receipt.json cutoff/snapshot.sqlite \
+      "media/$(cat "$signals/grant-only")"; do
+    artifact="$detached/$leaf"
+    mv "$artifact" "$signals/saved-artifact"
+    verify 1 "$detached" "$witness"
+    ln -s "$signals/saved-artifact" "$artifact"
+    verify 1 "$detached" "$witness"
+    rm "$artifact"
+    cp -p "$signals/saved-artifact" "$artifact"
+    printf 'X' | dd of="$artifact" bs=1 count=1 conv=notrunc status=none
+    verify 1 "$detached" "$witness"
+    mv "$signals/saved-artifact" "$artifact"
+  done
+  reconcile_tree="$signals/transferred/reconcile"
+  journal="$reconcile_tree/cutoff/attempts.jsonl"
+  mv "$journal" "$signals/saved-journal"
+  verify 1 "$reconcile_tree" "$reconcile_witness"
+  cp -p "$signals/saved-journal" "$journal"
+  printf 'X' | dd of="$journal" bs=1 count=1 conv=notrunc status=none
+  verify 1 "$reconcile_tree" "$reconcile_witness"
+  mv "$signals/saved-journal" "$journal"
+  for directory in "$detached" "$detached/cutoff" "$detached/media" "$detached/media/offline"; do
+    touch "$directory/unlisted"
+    verify 1 "$detached" "$witness"
+    rm "$directory/unlisted"
+  done
+  chmod 0644 "$detached/component.json"
+  verify 1 "$detached" "$witness"
+  chmod 0600 "$detached/component.json"
+  ln "$detached/component.json" "$signals/linked-marker"
+  verify 1 "$detached" "$witness"
+  rm "$signals/linked-marker"
+  ln -s "$detached" "$signals/directory-link"
+  verify 1 "$signals/directory-link" "$witness"
+  chmod 0755 "$detached/media/offline"
+  verify 1 "$detached" "$witness"
+  chmod 0700 "$detached/media/offline"
+  verify 0 "$detached" "$witness"
+  assert_detached_result verified-local "$witness"
+  assert_run verified finished
+  assert_run reconciles reconciles
+}
+
 "$gate" shared "$db" -- node --import tsx - "$db" "$(cat "$signals/grant-only")" <<'JS'
 const assert = require('node:assert/strict');
 const { reserveObject } = require('./lib/db/accounting.ts');
@@ -552,4 +652,5 @@ check_exact_membership() {
 check_reservation_binding
 check_descendant_captures
 check_exact_membership
+check_detached_verification
 printf '%s\n' 'Packaged local backup generation and retention pin checks passed'

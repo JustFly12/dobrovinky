@@ -128,6 +128,36 @@ Physically retiring a verified generation,
 disposition of abandoned output, independent archive retention and a
 disposable full restore remain separate operational work.
 
+## Verify a transferred generation
+
+Record the full lowercase SHA-256 of the source generation's
+`component.json` through a trusted channel independent of the transferred
+directory. On the restore host, run the packaged worker as the identity that
+owns the extracted files. Use a canonical absolute path with protected
+ancestors. All directories must have mode 0700 and all files must be regular,
+singly linked and mode 0600. A read-only filesystem can retain these modes.
+
+```sh
+dobrovinky-worker backup-verify --input /private-restore/received-generation \
+  --marker-sha256 "$EXPECTED_MARKER_SHA256"
+```
+
+Verification authenticates the marker before parsing it and follows its
+hashes to the media manifest and cutoff receipt. It checks exact directory
+membership, snapshot and journal byte lengths and digests, journal frame
+boundaries, and every listed media file. It reads the SQLite snapshot as
+bytes and runs without source paths, database connections, maintenance
+admission or filesystem writes.
+
+On success the JSON result contains the generation ID, marker digest and
+capture status. `verified-local` records a verified transfer candidate with no
+media or journal reconciliation identified by capture.
+`needs-reconciliation` also exits zero when every available component
+verifies and its outstanding evidence is intact. Reconcile that evidence
+before relying on the generation. Source receipt finalization, restore and
+off-host retention each require their own checks. A validation or argument
+error exits 1.
+
 ## Offline verification
 
 Build from the tracked worker Dockerfile inputs and the explicit new
@@ -160,6 +190,19 @@ ordinary sibling capture succeeds without changing the prior files or directory
 membership. The fixture covers an unrelated `component.json` and a damaged
 generation marker, and exercises the existing GC admission check with the
 grant-only key.
+
+The detached checks take marker digests from the original fixtures before
+copying both capture statuses into a different directory. They reject wrong
+or malformed digests, altered or missing files, unlisted entries, symlinks,
+hard links and loose permissions. The successful cases trap any attempted
+SQLite connection or filesystem sync.
+
+On 2026-12-05, the detached and existing recovery checks passed in the
+network-disabled Linux amd64 worker image
+`sha256:1cdd8ab270689c70eb2af6145b16ca929568da9d7e446d6c9302dd5a4b771440`.
+A separate container with a read-only root and transfer mount verified both
+statuses with only the transferred directories and their original marker
+digests. The emulated runs used fixture-only `NODE_OPTIONS=--jitless`.
 
 On 2026-12-05, the generation fixture passed with standard Node flags in
 the network-disabled Linux amd64 worker image

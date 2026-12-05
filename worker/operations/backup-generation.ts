@@ -10,7 +10,7 @@ import { nonempty } from '../../lib/db/store';
 import { renditionByteCaps } from '../../lib/db/types';
 import { imageDigest, mediaPhysicalKey } from '../../lib/images/storage';
 import { createLocalMediaStore } from '../images/local-store';
-import { describeFsyncedFile, withBackupCutoff, writePrivateFile } from './backup-cutoff';
+import { describePrivateFile, withBackupCutoff, writePrivateFile } from './backup-cutoff';
 import {
   assertExclusiveAdmission, assertOutsideBackupGeneration, assertProtectedDirectories, availableDestination,
   backupGenerationKind, backupGenerationMarker, contains, sourceFile, SqliteSnapshotError, syncPath,
@@ -19,6 +19,10 @@ import {
 const readFlags = constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK;
 const privateStat = { throwIfNoEntry: false } as const;
 const objectKinds = new Set(['put', 'copy', 'delete', 'get', 'head', 'list']);
+const journalKinds = ['attempts', 'withdrawals'] as const;
+const maxMediaBytes = 8_000_000_000;
+const sha256 = /^[0-9a-f]{64}$/;
+const generationIdPattern = /^local-backup-[0-9a-f]{64}$/;
 
 function requireBackup(condition: unknown, message: string): asserts condition {
   if (!condition) throw new SqliteSnapshotError(message);
@@ -50,19 +54,22 @@ type CutoffReceipt = {
   database: FileDigest & { file: string; state: { revision: number } };
   attempts: JournalReceipt; withdrawals: JournalReceipt;
 };
+type JournalKind = typeof journalKinds[number];
 
-function withPrivateFile<T>(path: string, read: (fd: number, meta: FileDigest) => T) {
+function withPrivateFile<T>(path: string, sync: boolean, read: (fd: number, meta: FileDigest) => T, maxBytes?: number) {
+  requireBackup(lstatSync(path, privateStat)?.isFile(), 'Backup generation requires a regular file');
   const fd = openSync(path, readFlags);
-  try { return read(fd, describeFsyncedFile(fd)); } finally { closeSync(fd); }
+  try { return read(fd, describePrivateFile(fd, sync, maxBytes)); } finally { closeSync(fd); }
 }
 
-function readSmallJson(path: string) {
-  return withPrivateFile(path, (fd, meta) => {
-    requireBackup(meta.bytes <= 8192, 'Backup generation receipt exceeds its size bound');
+function readJson(path: string, sync: boolean, expectedHash?: string, maxBytes = 8192) {
+  return withPrivateFile(path, sync, (fd, meta) => {
+    requireBackup(expectedHash === undefined || meta.sha256 === expectedHash,
+      'Backup generation JSON differs from the expected SHA-256');
     const data = readFileSync(fd);
-    requireBackup(meta.sha256 === imageDigest(data), 'Backup generation receipt changed while reading');
-    return { data, hash: meta.sha256, parsed: JSON.parse(data.toString('utf8')) };
-  });
+    requireFile(meta, { bytes: data.length, sha256: imageDigest(data) });
+    return { data, parsed: JSON.parse(data.toString('utf8')) };
+  }, maxBytes);
 }
 
 function requireFile(recorded: FileDigest, actual: FileDigest) {
@@ -101,25 +108,23 @@ function mediaInventory(db: DatabaseSync, bucket: string) {
     'Required ready media has inconsistent key, digest or size metadata');
     if (!objects.has(key)) {
       total += bytes;
-      requireBackup(total <= 8_000_000_000, 'Required media exceeds the physical storage budget');
+      requireBackup(total <= maxMediaBytes, 'Required media exceeds the physical storage budget');
       objects.set(key, { key, digest, bytes });
     }
   }
   return { objects: [...objects.values()], unresolvedReferences };
 }
 
-function inspectCutoff(output: string, cutoffReceiptSha256: string, generationId: string, bucket: string) {
-  mediaPhysicalKey(bucket, '0'.repeat(64));
+function verifyCutoffFiles(output: string, cutoffReceiptSha256: string, sync: boolean) {
   const directory = join(output, 'cutoff');
   requirePrivateDirectory(directory);
-  const { parsed, hash } = readSmallJson(join(directory, 'receipt.json'));
+  const { parsed } = readJson(join(directory, 'receipt.json'), sync, cutoffReceiptSha256);
   const receipt = parsed as CutoffReceipt;
-  requireBackup(hash === cutoffReceiptSha256 && receipt.kind === 'dobrovinky-sqlite-journal-cutoff' &&
+  requireBackup(receipt.kind === 'dobrovinky-sqlite-journal-cutoff' &&
     receipt.version === 1 && receipt.database.file === 'snapshot.sqlite' &&
     Number.isSafeInteger(receipt.database.state.revision), 'Backup generation cutoff receipt differs');
-  const journals = ['attempts', 'withdrawals'] as const;
   const journalFiles = [];
-  for (const kind of journals) {
+  for (const kind of journalKinds) {
     const expected = receipt[kind];
     if (expected.status === 'absent') continue;
     requireBackup(expected.status === 'present' && expected.file === kind + '.jsonl',
@@ -129,8 +134,31 @@ function inspectCutoff(output: string, cutoffReceiptSha256: string, generationId
   requireEntries(directory, ['receipt.json', receipt.database.file, ...journalFiles]);
 
   const snapshot = join(directory, 'snapshot.sqlite');
-  withPrivateFile(snapshot, (_fd, meta) => requireFile(receipt.database, meta));
+  withPrivateFile(snapshot, sync, (_fd, meta) => requireFile(receipt.database, meta), receipt.database.bytes);
+  return { directory, receipt, snapshot };
+}
 
+function inspectJournals(directory: string, receipt: CutoffReceipt, sync: boolean,
+  onCompleteFrame?: Parameters<typeof readJournalCutoff>[2]) {
+  const journalTails: JournalKind[] = [];
+  for (const kind of journalKinds) {
+    const expected = receipt[kind];
+    if (expected.status === 'absent') continue;
+    withPrivateFile(join(directory, expected.file), sync, (fd, meta) => {
+      requireFile(expected, meta);
+      const verified = readJournalCutoff(fd, kind, onCompleteFrame);
+      requireFile(meta, { bytes: verified.data.length, sha256: imageDigest(verified.data) });
+      requireBackup(verified.completeFrames === expected.completeFrames && isDeepStrictEqual(verified.tail, expected.tail),
+        'Backup generation journal bytes or boundaries differ');
+      if (verified.tail) journalTails.push(kind);
+    }, expected.bytes);
+  }
+  return journalTails;
+}
+
+function inspectCutoff(output: string, cutoffReceiptSha256: string, generationId: string, bucket: string) {
+  mediaPhysicalKey(bucket, '0'.repeat(64));
+  const { directory, receipt, snapshot } = verifyCutoffFiles(output, cutoffReceiptSha256, true);
   const db = new DatabaseSync(snapshot, { readOnly: true, timeout: 0 });
   try {
     db.exec('PRAGMA query_only=ON; PRAGMA trusted_schema=OFF');
@@ -147,45 +175,33 @@ function inspectCutoff(output: string, cutoffReceiptSha256: string, generationId
     const recorded = db.prepare(`SELECT period,kind,class,key,digest,bytes,recovery,payload_digest,created_at
       FROM object_operation WHERE id=?`);
     const unmatchedJournalObjects = new Map<string, object>();
-    const journalTails: ('attempts' | 'withdrawals')[] = [];
-    for (const kind of journals) {
-      const expected = receipt[kind];
-      if (expected.status === 'absent') continue;
-      withPrivateFile(join(directory, expected.file), (fd, meta) => {
-        requireFile(expected, meta);
-        const verified = readJournalCutoff(fd, kind, entry => {
-          if (entry.kind !== 'object') return;
-          const operation = entry.attempt;
-          const { kind, period } = operation;
-          requireBackup(objectKinds.has(kind) && typeof operation.key === 'string' &&
-            (entry.recovery === undefined || typeof entry.recovery === 'boolean'), 'Invalid object journal operation');
-          nonempty(period, 'quota period');
-          if (kind === 'put' || kind === 'copy') {
-            requireBackup(typeof operation.digest === 'string' &&
-              (operation.prospectiveLive === undefined || Array.isArray(operation.prospectiveLive)),
-            'Invalid object journal write');
-          } else {
-            requireBackup(!('digest' in operation || 'bytes' in operation || 'prospectiveLive' in operation),
-              'Invalid object journal operation fields');
-          }
-          const recovery = entry.recovery ?? false;
-          const { id, key, cls, fingerprint, bytes, hash } = objectReservationBinding(operation, recovery);
-          const intent = { period, kind, key, digest: fingerprint, bytes };
-          const binding = {
-            ...intent, class: cls, recovery: Number(recovery), payload_digest: hash, created_at: entry.at,
-          };
-          const row = recorded.get(id);
-          if (!row || !isDeepStrictEqual({ ...row }, binding)) {
-            const evidence = { id, ...intent, at: entry.at, reason: row ? 'conflicting-row' : 'missing-row' };
-            unmatchedJournalObjects.set(JSON.stringify(evidence), evidence);
-          }
-        });
-        requireBackup(verified.data.length === meta.bytes && imageDigest(verified.data) === meta.sha256 &&
-          verified.completeFrames === expected.completeFrames && isDeepStrictEqual(verified.tail, expected.tail),
-        'Backup generation journal bytes or boundaries differ');
-        if (verified.tail) journalTails.push(kind);
-      });
-    }
+    const journalTails = inspectJournals(directory, receipt, true, entry => {
+      if (entry.kind !== 'object') return;
+      const operation = entry.attempt;
+      const { kind, period } = operation;
+      requireBackup(objectKinds.has(kind) && typeof operation.key === 'string' &&
+        (entry.recovery === undefined || typeof entry.recovery === 'boolean'), 'Invalid object journal operation');
+      nonempty(period, 'quota period');
+      if (kind === 'put' || kind === 'copy') {
+        requireBackup(typeof operation.digest === 'string' &&
+          (operation.prospectiveLive === undefined || Array.isArray(operation.prospectiveLive)),
+        'Invalid object journal write');
+      } else {
+        requireBackup(!('digest' in operation || 'bytes' in operation || 'prospectiveLive' in operation),
+          'Invalid object journal operation fields');
+      }
+      const recovery = entry.recovery ?? false;
+      const { id, key, cls, fingerprint, bytes, hash } = objectReservationBinding(operation, recovery);
+      const intent = { period, kind, key, digest: fingerprint, bytes };
+      const binding = {
+        ...intent, class: cls, recovery: Number(recovery), payload_digest: hash, created_at: entry.at,
+      };
+      const row = recorded.get(id);
+      if (!row || !isDeepStrictEqual({ ...row }, binding)) {
+        const evidence = { id, ...intent, at: entry.at, reason: row ? 'conflicting-row' : 'missing-row' };
+        unmatchedJournalObjects.set(JSON.stringify(evidence), evidence);
+      }
+    });
     const inventory = mediaInventory(db, bucket);
     return {
       version: 1, generationId, revision, bucket, cutoffReceiptSha256,
@@ -206,6 +222,14 @@ function requireMediaEntries(output: string, manifest: Manifest) {
   requireEntries(bucket, manifest.objects.map(item => basename(item.key)));
 }
 
+function verifyMediaFiles(output: string, manifest: Manifest, sync: boolean) {
+  requireMediaEntries(output, manifest);
+  for (const item of manifest.objects) {
+    withPrivateFile(join(output, 'media', item.key), sync, (_fd, meta) =>
+      requireFile({ bytes: item.bytes, sha256: item.digest }, meta), item.bytes);
+  }
+}
+
 function markerFor(manifest: Manifest) {
   const needsReconciliation = manifest.unresolvedReferences.length || manifest.pendingOperations.length ||
     manifest.unmatchedJournalObjects.length || manifest.journalTails.length;
@@ -215,6 +239,17 @@ function markerFor(manifest: Manifest) {
     generationId: manifest.generationId, bucket: manifest.bucket,
     cutoffReceiptSha256: manifest.cutoffReceiptSha256, manifestSha256: imageDigest(json(manifest)),
   };
+}
+
+function readPublishedMarker(output: string, sync: boolean, expectedHash?: string) {
+  requireEntries(output, ['cutoff', 'media', 'media-manifest.json', backupGenerationMarker]);
+  return readJson(join(output, backupGenerationMarker), sync, expectedHash);
+}
+
+function requireMarkerMatchesManifest(data: Buffer, manifest: Manifest) {
+  const marker = markerFor(manifest);
+  requireBackup(data.equals(json(marker)), 'Backup generation marker differs from its evidence');
+  return marker;
 }
 
 function mediaSource(output: string) {
@@ -358,24 +393,75 @@ function recover(filename: string, output: string, generationId: string) {
     });
     return { generationId, status: 'abandoned' as const };
   }
-  requireEntries(output, ['cutoff', 'media', 'media-manifest.json', backupGenerationMarker]);
-  const { parsed, data } = readSmallJson(published);
+  const { parsed, data } = readPublishedMarker(output, true);
   requireBackup(parsed.generationId === generationId && typeof parsed.bucket === 'string' &&
     typeof parsed.cutoffReceiptSha256 === 'string', 'Backup generation marker identity differs');
   const manifest = inspectCutoff(output, parsed.cutoffReceiptSha256, generationId, parsed.bucket);
-  const marker = markerFor(manifest);
-  requireBackup(data.equals(json(marker)), 'Backup generation marker differs from its evidence');
-  withPrivateFile(join(output, 'media-manifest.json'), (_fd, meta) => {
+  const marker = requireMarkerMatchesManifest(data, manifest);
+  withPrivateFile(join(output, 'media-manifest.json'), true, (_fd, meta) => {
     requireBackup(meta.sha256 === marker.manifestSha256, 'Backup generation manifest differs');
   });
-  const media = join(output, 'media');
-  requireMediaEntries(output, manifest);
-  for (const item of manifest.objects) {
-    withPrivateFile(join(media, item.key), (_fd, meta) => requireFile({ bytes: item.bytes, sha256: item.digest }, meta));
-  }
+  verifyMediaFiles(output, manifest, true);
   syncPath(output);
   finishReceipt(filename, manifest, marker);
   return marker;
+}
+
+function verifyDetached(input: string, markerSha256: string) {
+  requirePrivateDirectory(input);
+  assertProtectedDirectories(dirname(input), process.geteuid!(), true);
+  const { parsed, data } = readPublishedMarker(input, false, markerSha256);
+  requireBackup(parsed?.kind === backupGenerationKind && parsed.version === 1 &&
+    typeof parsed.generationId === 'string' && generationIdPattern.test(parsed.generationId) &&
+    typeof parsed.bucket === 'string' && typeof parsed.cutoffReceiptSha256 === 'string' &&
+    sha256.test(parsed.cutoffReceiptSha256) && typeof parsed.manifestSha256 === 'string' &&
+    sha256.test(parsed.manifestSha256), 'Invalid detached backup component marker');
+  mediaPhysicalKey(parsed.bucket, '0'.repeat(64));
+  const { parsed: evidence } = readJson(join(input, 'media-manifest.json'), false,
+    parsed.manifestSha256, Number.MAX_SAFE_INTEGER);
+  const manifest: Manifest = evidence;
+  requireBackup(manifest?.version === 1 && manifest.generationId === parsed.generationId &&
+    manifest.bucket === parsed.bucket && manifest.cutoffReceiptSha256 === parsed.cutoffReceiptSha256 &&
+    Array.isArray(manifest.objects) && Array.isArray(manifest.unresolvedReferences) &&
+    Array.isArray(manifest.pendingOperations) && Array.isArray(manifest.unmatchedJournalObjects) &&
+    Array.isArray(manifest.journalTails), 'Invalid detached backup media manifest');
+  const marker = requireMarkerMatchesManifest(data, manifest);
+
+  // The trusted marker binds the capture-time inventory. Verify the copied
+  // snapshot as bytes so SQLite cannot create sidecars or open a database.
+  const { directory, receipt } = verifyCutoffFiles(input, marker.cutoffReceiptSha256, false);
+  requireBackup(receipt.database.state.revision === manifest.revision &&
+    receipt.database.sha256 === manifest.databaseSha256 &&
+    isDeepStrictEqual(inspectJournals(directory, receipt, false), manifest.journalTails),
+  'Detached backup cutoff differs from the media manifest');
+
+  let total = 0;
+  let previousKey = '';
+  const maxObjectBytes = Math.max(...Object.values(renditionByteCaps));
+  for (const item of manifest.objects) {
+    requireBackup(item && item.key === mediaPhysicalKey(manifest.bucket, item.digest) &&
+      item.key > previousKey && Number.isSafeInteger(item.bytes) &&
+      item.bytes >= 1 && item.bytes <= maxObjectBytes, 'Invalid detached backup media entry');
+    previousKey = item.key;
+    total += item.bytes;
+    requireBackup(total <= maxMediaBytes, 'Required media exceeds the physical storage budget');
+  }
+  verifyMediaFiles(input, manifest, false);
+  return { kind: 'dobrovinky-detached-backup-verification', markerSha256, generationId: marker.generationId,
+    status: marker.status };
+}
+
+export function runBackupVerifyCli(args: string[]) {
+  const [inputFlag, input, hashFlag, markerSha256] = args;
+  requireBackup(args.length === 4 && inputFlag === '--input' && input && isAbsolute(input) &&
+    hashFlag === '--marker-sha256' && sha256.test(markerSha256),
+  'backup-verify requires --input DIRECTORY --marker-sha256 LOWERCASE_SHA256');
+  try {
+    return verifyDetached(input, markerSha256);
+  } catch (error) {
+    if (error instanceof SqliteSnapshotError) throw error;
+    throw new SqliteSnapshotError('Detached backup verification failed. Check the private generation directory and its bound files.');
+  }
 }
 
 export async function runBackupGenerationCli(args: string[]) {

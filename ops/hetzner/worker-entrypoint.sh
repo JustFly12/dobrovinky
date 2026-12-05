@@ -6,6 +6,10 @@ command=${1:-}
 shift
 admission=unfenced
 case "$command" in
+  backup-verify)
+    export TSX_DISABLE_CACHE=1
+    exec node --import tsx worker/index.mjs backup-verify "$@"
+    ;;
   sqlite-snapshot|backup-cutoff|backup-generation)
     admission=exclusive
     ;;
