@@ -68,4 +68,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-047 | 2026-12-05 | Allow editorially independent grant-funded reporting through the sponsorship check when the grant is disclosed and the publisher states that the funder has no editorial control. Keep advertising, paid placement and funder-controlled coverage excluded. All other editorial checks apply. The original River Tone verdict remains historical evidence. | [Screening requirement](SPEC.md) · [River Tone evidence](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#river-tone-live-screening--2026-12-05-utc) |
 
+| D-048 | 2026-12-05 | Activate the reviewed D-046 intake receiver on the existing Hetzner HTTPS host with its private D-025 queue and exact upload route. Verify authentication, the scoped service permissions, test submission and rollback. This authorization covers link intake only. D-045 still governs daily editorial processing and publication. | [Intake activation and rollback](ops/ingestion/README.md#authenticated-chrome-upload) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
