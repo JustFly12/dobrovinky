@@ -40,6 +40,18 @@ The test ran as the image’s non-root user with the Chrome sandbox enabled. The
 
 ## Extract publisher links from a saved page
 
+### Save the open feed with the Chrome extension
+
+1. In `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select [`extensions/dobrovinky-reddit`](../../extensions/dobrovinky-reddit/).
+2. Open `https://www.reddit.com/r/UpliftingNews/new/` in your usual Chrome window. Scroll if you want to include more cards. The extension saves the cards currently loaded on the page.
+3. Click **Dobrovinky Reddit Capture** in Chrome's Extensions menu or toolbar. Chrome downloads `upliftingnews-<timestamp>.html`. Hover over the icon for details if it shows `!`.
+
+The extension reads the current tab on click in your existing Chrome session. The local HTML file contains the feed cards' destination URLs and works with the same parser and outbox commands below.
+
+Verified on 2026-12-05 in an isolated Chromium profile. The toolbar action downloaded a snapshot from a test feed, and the saved-page parser reproduced the expected publisher links in order. A feed with no cards and a different subreddit's page produced no download.
+
+### Capture from the command line
+
 On a Mac with Google Chrome installed, capture the latest listing and extract its publisher links in one command.
 
 ```sh

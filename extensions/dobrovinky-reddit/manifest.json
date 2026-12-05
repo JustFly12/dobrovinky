@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Dobrovinky Reddit Capture",
+  "description": "Save the links from an open r/UpliftingNews feed as local HTML.",
+  "version": "1.0.0",
+  "permissions": ["activeTab", "scripting", "downloads"],
+  "action": {
+    "default_title": "Dobrovinky · Save r/UpliftingNews"
+  },
+  "background": {
+    "service_worker": "capture.js"
+  }
+}
