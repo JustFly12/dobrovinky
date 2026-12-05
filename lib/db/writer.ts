@@ -38,7 +38,8 @@ async function assertEditorialSubject(tx: Session, item?: SourceItemState) {
 
 export function createWriter(target: DatabaseTarget, options: { clock?: () => number; mediaDeliveryOrigin?: string } = {}) {
   const mediaDeliveryOrigin = options.mediaDeliveryOrigin === undefined
-    ? undefined : publication.validateMediaDeliveryOrigin(options.mediaDeliveryOrigin);
+    ? undefined : (target.kind === "local" ? publication.validateMediaDeliveryBase(options.mediaDeliveryOrigin)
+      : publication.validateMediaDeliveryOrigin(options.mediaDeliveryOrigin));
   const db = connect(target, "writer");
   const clock = () => integer((options.clock ?? Date.now)(), "current time");
   const fenced = <T>(fence: Fence, operation: (tx: Session, now: number) => Promise<T>) =>

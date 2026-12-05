@@ -2,7 +2,7 @@ import { readFileSync, statSync } from "node:fs";
 import { isAbsolute } from "node:path";
 import { parseArgs } from "node:util";
 import { createWriter } from "../../lib/db/writer";
-import { validateMediaDeliveryOrigin } from "../../lib/db/publication";
+import { validateMediaDeliveryBase, validateMediaDeliveryOrigin } from "../../lib/db/publication";
 import { decodeRefreshSecret, validateRefreshEndpoint } from "../../lib/feed/refresh";
 import { validRedditCredentials } from "../../lib/ingestion/reddit-policy";
 import { createLocalMediaStore } from "../images/local-store";
@@ -37,7 +37,7 @@ export async function runNewsCli(args: string[]) {
     throw new Error("Choose a hosted or local database for news-tick");
   }
   const bucket = env("MEDIA_BUCKET");
-  const deliveryOrigin = validateMediaDeliveryOrigin(env("MEDIA_ORIGIN"));
+  const deliveryOrigin = (values.hosted ? validateMediaDeliveryOrigin : validateMediaDeliveryBase)(env("MEDIA_ORIGIN"));
   const rates = readModelRates(env("MODEL_RATES_FILE"));
   const ownerEvidence = readTaste(process.env.DOBROVINKY_TASTE_PROFILE);
   const apiKey = env("OPENAI_API_KEY"), projectId = env("OPENAI_PROJECT_ID"), journalPath = env("JOURNAL_PATH");

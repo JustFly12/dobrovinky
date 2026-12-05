@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { appendAttemptJournal } from "../db/attempt-journal";
 import type { Fence, ObjectOperation, RenditionInput } from "../db/types";
-import { validateMediaDeliveryOrigin } from "../db/publication";
+import { validateMediaDeliveryBase } from "../db/publication";
 import type { PublicationWriter } from "../db/writer";
 import { recipeVersion } from "./recipes";
 import type { PreparedRaster } from "./recipes";
@@ -58,7 +58,7 @@ export async function storeRenditions(
   prepared: Extract<PreparedRaster, { status: "ok" }>,
   authorize: () => Promise<void>,
 ): Promise<RenditionInput[]> {
-  const origin = validateMediaDeliveryOrigin(config.deliveryOrigin);
+  const origin = validateMediaDeliveryBase(config.deliveryOrigin);
   const manifest = prepared.renditions.map(r => ({
     role: r.role, objectKey: mediaPhysicalKey(config.bucket, r.sha256),
     url: origin + "/" + r.sha256 + "/" + r.role + ".webp",

@@ -80,8 +80,20 @@ export function validateMediaDeliveryOrigin(origin: string) {
   return origin;
 }
 
-function assertDeliveryUrl(origin: string, url: string, digest: string, role: string) {
-  if (url !== `${validateMediaDeliveryOrigin(origin)}/${checkDigest(digest)}/${role}.webp`) {
+export function validateMediaDeliveryBase(base: string) {
+  const url = new URL(https(base, "media delivery base"));
+  const path = base.slice(url.origin.length);
+  // Restrict path segments to literal unreserved characters; URLs must serialize exactly.
+  if (url.origin + (url.pathname === "/" ? "" : url.pathname) !== base ||
+      (path !== "" && (!/^\/(?:[A-Za-z0-9_~-]+(?:\.[A-Za-z0-9_~-]+)*)(?:\/[A-Za-z0-9_~-]+(?:\.[A-Za-z0-9_~-]+)*)*$/.test(path)))) {
+    throw new DbError("Invalid media delivery base", 400);
+  }
+  return base;
+}
+
+export function assertDeliveryUrl(origin: string, url: string, digest: string, role: string) {
+  if (!renditionRoles.includes(role as typeof renditionRoles[number]) ||
+      url !== `${validateMediaDeliveryBase(origin)}/${checkDigest(digest)}/${role}.webp`) {
     throw new DbError("Invalid rendition delivery URL", 400);
   }
 }
