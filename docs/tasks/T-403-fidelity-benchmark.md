@@ -64,3 +64,16 @@ Keep these two claims together as development evidence. The archived publisher H
 | --- | --- | --- |
 | 9 | The source compares bit-writing energy with traditional semiconductor cells. The revision omits the comparison. | Flagged the material omission. |
 | 16 | System-level energy savings remain unquantified. The revision preserves this caveat in paragraph 5. | The objection acknowledged that the caveat was present. |
+
+## Optional Sound intuition development audit · 2026-12-05
+
+Use these observations as development evidence. In the normal MIT extraction, source paragraphs 16–17 describe worse performance with altered sound distributions and attribute to a researcher the inference that people learn the regularities of everyday sounds. The revised draft's paragraph 5 preserves that qualified inference about a possible mechanism. Source paragraph 3 says listeners do not rely solely on matching one sound cue to one physical property. Revised paragraph 1 overstates this as if they do not make that connection at all. The second check identified that overstatement. The second check also identified incorrect Czech grammar in revised paragraph 3, making the description of who struck an object unclear. The first check identified similar ambiguity in the first draft's paragraph 2. [MIT News source](https://news.mit.edu/2026/sound-intuition-how-we-infer-objects-create-sounds-1130) · [Study record](https://pubmed.ncbi.nlm.nih.gov/42993574/)
+
+The archived `.local/t506-opening-candidate-audit/budget-candidates/gentle-next/mit.html` has SHA-256 `f5537c26f112d9762199f8782b312501e90e73d47fc7d1f01a6052ed1ab387ba`. Paragraph numbers above are one-based from `extractArticle` with the `mit-news` pilot. In the read-only `trial/live-once/news.sqlite` under the same archive, the following `editorial_model_result` usage IDs identify the four rows; hashes are SHA-256 of the UTF-8 encoding of stored `response_json`.
+
+| Stage | Usage ID | Response hash |
+| --- | --- | --- |
+| First draft | `editorial-371ff72f12b3fe50cfc5c2e848eea56ebeb323b1d86cb25f37d9091df2586f96` | `c79ea10144be0a2addcb37c949dd09b3adf42cf96425a96aa122614af700c3ef` |
+| First check | `editorial-4fd2f2e4974f58c9453551394c7308e47f849d79a22e944d023b1c0c1a51288e` | `9ede3128b0a0278d8d926f04f9ec572627552a013478512fe0c4d340a389ffc0` |
+| Revision | `editorial-5e9ba9a3f1d4543731a8296961c3b23b50a83af263f2addce586de7a902b8f25` | `d9133f348f6395b21dd1450dc56c3f41254588af9d2d576a65f478e614d3ef41` |
+| Second check | `editorial-07d6a3c52397b20f31c742337b2726261cfb8aed234609a1ffefb1ba3df64362` | `2c784bf65ed67c58ca1e9599b3b20548788a3821d602618ec5f58f0e32b0a3d5` |
