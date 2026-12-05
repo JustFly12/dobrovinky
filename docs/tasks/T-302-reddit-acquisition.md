@@ -40,6 +40,18 @@ The test ran as the image’s non-root user with the Chrome sandbox enabled. The
 
 ## Extract publisher links from a saved page
 
+On a Mac with Google Chrome installed, capture the latest listing and extract its publisher links in one command.
+
+```sh
+mkdir -p .local
+snapshot=".local/upliftingnews-$(date -u +%Y%m%dT%H%M%SZ).html"
+node --import tsx scripts/editorial/reddit-links.ts --download "$snapshot" > "${snapshot%.html}.json"
+```
+
+The command opens `/r/UpliftingNews/new/` in a fresh Chrome session, waits for feed cards, saves the rendered HTML, and prints the links as JSON. It captures the cards loaded by the initial navigation. If Chrome displays “Prove your humanity”, complete the check in the browser within two minutes. An HTTP error or a timeout leaves the HTML file unwritten. Choose a new filename for each capture. You can combine `--download` with `--outbox .local/reddit-link-intake` to stage new links directly.
+
+On 2026-12-05, Reddit returned HTTP 200 with a human-verification screen and no feed cards in a fresh Chrome session on the Mac. Local browser fixtures verified capture after manual confirmation, parsing, and failure handling. Capture past the live verification screen was not verified.
+
 Run the local parser against a saved r/UpliftingNews listing to write a JSON array in feed order:
 
 ```sh
