@@ -33,11 +33,12 @@ Once a component marker exists, `backup-generation`, `backup-cutoff` and
 generation layout also protects the tree if the marker is damaged or missing.
 Use a sibling directory for another capture. Make room for one full SQLite
 copy, both journal cutoffs and one independent copy of the listed
-media. Keep the preceding good generation. This staging format takes full
-copies per generation. The [capacity plan](../architecture/capacity.md)
-assumes deduplicated media across retained daily and weekly backups, so
-measure headroom before planning storage for all eleven generations. The
-worker processes one media object at a time with the existing rendition
+media. D-043 plans one temporary capture at a time on Hetzner and the
+two latest verified full generations off-host. Keep the preceding verified
+backup until its replacement passes the transfer checks. Include archive
+scratch space when checking free disk. [Capacity plan](../architecture/capacity.md#workload-envelope)
+
+The worker processes one media object at a time with the existing rendition
 size bounds and the 8 GB physical media budget. Gate contention exits 75,
 and missing or invalid gate configuration exits 78.
 

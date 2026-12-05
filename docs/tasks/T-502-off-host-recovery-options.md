@@ -4,7 +4,7 @@ Research checked 2026-12-05. This is decision preparation, not a destination cho
 
 ## Evidence and requirements
 
-The [single-host checklist](T-503-single-host-boundary.md#t-502-single-host-backup-checklist-offline-preparation-2026-12-05) requires authenticated encrypted generations containing the fenced SQLite snapshot, media manifest and verified objects, and separately retained recovery journals. Keep at least seven daily and four weekly complete generations plus a last-good copy. Restore the off-host ciphertext using separately held owner-controlled recovery material, verify every object and replay subsequent tombstones and uncertain attempts. The objectives are at most 24 hours data loss and two hours recovery; neither is demonstrated. A daily snapshot alone cannot preserve a later journal cutoff. Monitor missed transfers and retain the prior last-good generation; failure must not silently count as success.
+The [single-host checklist](T-503-single-host-boundary.md#t-502-single-host-backup-checklist-offline-preparation-2026-12-05) requires authenticated encrypted generations containing the fenced SQLite snapshot, media manifest and verified objects, and separately retained recovery journals. D-043 keeps the two latest verified full backups off-host. Restore the ciphertext using separately held owner-controlled recovery material, verify every object and replay subsequent tombstones and uncertain attempts. The objectives remain at most 24 hours of data loss and two hours for recovery, pending a timed drill. Keep later journal entries and retain the prior verified backup if a new transfer fails.
 
 The [workspace Hetzner runbook](../../../knowledge-base/infrastructure/hetzner.md) says no backup policy was verified and the manual host-local procedure is not a record of a backup. It also states off-host backups remain unverified. The [project summary](../../../knowledge-base/projects/dobrovinky.md) records a disposable local restore and says independent off-host recovery remains open. These records establish neither an existing independent destination nor access, available space, retention, automation or restore evidence. The owner's Mac exists in the workflow, but its storage capacity, continuous availability and suitability as a recovery destination were not established. Local rehearsal does not prove host-loss recovery.
 
@@ -22,7 +22,7 @@ Prefer an already owner-managed independent destination only if the owner identi
 
 Use authenticated client-side encryption before transfer, with recovery decryption material held by the owner separately from the production host, destination account credentials and repository. Separate the limited routine uploader from recovery/retention administration; test a compromised uploader cannot remove protected generations. Arrange independent access to retrieve and decrypt after total host loss, plus alerts on failed/late backups and a measured isolated restore. Encryption keys, remote credentials, retention and deletion policy must be selected and tested together; immutability can prevent timely deletion until expiry. Verify actual size of complete generations and growth, free quota shared with other workloads, and worst-case restore egress and time before choosing limits. A cap that blocks uploads requires an alert and preserves the last verified copy; a spending cap does not prove that backups are succeeding.
 
-The owner chose to measure backup size before selecting a destination. Once the destination is chosen, verify actual capacity, cost, recovery-key custody and a restore from the retained copy. [D-041](../../DECISIONS.md)
+The owner chose to measure backup size before selecting a destination. D-043 reduces the retention requirement. Once the destination is chosen, verify actual capacity, cost, recovery-key custody and a restore from the retained copy. [Decision record](../../DECISIONS.md)
 
 ## Local encryption rehearsal · 2026-12-05
 
@@ -51,9 +51,13 @@ The latest saved private pilot had an 831,488-byte SQLite file, a 1,394-byte att
 
 For a 180-day planning scenario, the existing capacity plan uses 50 published stories a day, 726 MB of SQLite and up to 400 kB of WebP per story. Applying the measured pilot photo set and the design limit gives two inputs for full-copy planning. GB below are decimal. Each retained copy is counted at the 180-day size as a conservative simplification. The estimate uses uncompressed sizes. [Workload envelope](../architecture/capacity.md#workload-envelope)
 
-| Full-copy planning input | One generation | Seven daily and four weekly | With a distinct last-good copy |
-| --- | ---: | ---: | ---: |
-| 144,728 bytes of media per story | 2.03 GB | 22.31 GB | 24.34 GB |
-| 400,000 bytes of media per story | 4.33 GB | 47.59 GB | 51.91 GB |
+## Retention and capacity · 2026-12-05
 
-Allow separately for recovery journals, packaging, retained held and retired media, and staging. One photo is a sizing scenario, and 50 releases a day is a workload assumption. Measure real generation size and growth after an authorized start. The accepted staging tool copies media in full. A deduplicated destination would separately sum each database and journal and count the union of retained media objects once. Its implementation and retention behavior still need verification.
+Keep the two most recent verified encrypted generations off-host, including the database, journals and stored images. Keep one temporary staging generation on Hetzner. Keep both verified copies until the replacement upload has passed its integrity checks. With one upload in progress, the destination may temporarily hold three copies. A nightly schedule, destination and recovery-key custody remain pending.
+
+| Full-copy planning input | One generation | Two retained off-host | During replacement upload |
+| --- | ---: | ---: | ---: |
+| 144,728 bytes of media per story | 2.03 GB | 4.06 GB | 6.09 GB |
+| 400,000 bytes of media per story | 4.33 GB | 8.65 GB | 12.98 GB |
+
+Allow separately for recovery journals, packaging and retained held and retired media. On Hetzner also budget the live data, temporary archive space and other services. One photo is a sizing scenario, and 50 releases a day is a workload assumption. Measure actual free disk, generation size and growth before committing to a storage allowance. The older eleven-copy estimate of 22–48 GB remains historical sizing evidence.
