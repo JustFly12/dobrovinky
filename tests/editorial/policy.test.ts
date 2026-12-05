@@ -7,6 +7,7 @@ const story: ScreeningInput = {
   perex: "The school opened a garden.", paragraphs: ["Children planted oak trees."], captions: [],
 };
 const meta = { id: "review", model: "recorded", attempt: 0 as const };
+const riverTone = "https://reasonstobecheerful.world/people-became-wildlife-river-tone/";
 function response(input: ScreeningInput = story) {
   return {
     snapshot: JSON.parse(screeningRequest(input).input).snapshot, stress: 1, core_subject_traumatic: false,
@@ -15,6 +16,48 @@ function response(input: ScreeningInput = story) {
   };
 }
 describe("editorial rubric", () => {
+  it("uses the reviewed editorial policy only for the exact HTTPS publisher origin", () => {
+    const origin = "https://reasonstobecheerful.world";
+    const policy = { sourceUrl: origin + "/editorial-and-ethics-policy/",
+      publisherStatement: expect.stringMatching(/no role in assigning, reviewing or editing/) };
+    const request = screeningRequest({ ...story, sourceUrl: riverTone });
+    expect(JSON.parse(request.input).publisherEditorialPolicy).toEqual(policy);
+    for (const otherUrl of ["http://reasonstobecheerful.world/garden/", origin + ":444/garden/",
+      origin + ".example.org/garden/", "https://www.reasonstobecheerful.world/garden/",
+      origin + "@example.org/garden/", "https://other.example.org/garden/"]) {
+      expect(JSON.parse(screeningRequest({ ...story, sourceUrl: otherUrl, publisher: "Reasons to be Cheerful" }).input))
+        .not.toHaveProperty("publisherEditorialPolicy");
+    }
+  });
+  it.each([
+    ["disclosed series grant", riverTone, "The series was sponsored by a foundation grant.", [], "publish", "pass"],
+    ["paid placement", riverTone, "The foundation paid the publisher to place the article.", ["sponsored"], "publish", "reject"],
+    ["funder-controlled grant", riverTone, "A grant funded the reporting. The foundation approved the text.", ["sponsored"], "publish", "reject"],
+    ["article disclosure of independent funding", story.sourceUrl, "A foundation grant funded the reporting. The funder had no editorial role.", [], "publish", "pass"],
+  ] as const)("uses the same thresholds for a %s assessment", (_case, sourceUrl, disclosure, flags, decision, expected) => {
+    const input = { ...story, sourceUrl, paragraphs: [...story.paragraphs!, disclosure] };
+    const request = screeningRequest(input);
+    expect(request.instructions).toMatch(/disclosed grant[\s\S]*no editorial control/);
+    expect(request.instructions).toMatch(/paid placement[\s\S]*funder-controlled/);
+    expect(request.instructions).toMatch(/article-specific evidence[\s\S]*takes precedence/i);
+    const payload = JSON.parse(request.input);
+    if (sourceUrl === riverTone) expect(payload).toHaveProperty("publisherEditorialPolicy");
+    else expect(payload).not.toHaveProperty("publisherEditorialPolicy");
+    const { review } = assessScreening(input, { ...response(input), flags, decision }, meta);
+    expect(review).toMatchObject({ rubricVersion: "dobrovinky-editorial-v3", promptVersion: "editorial_full_v3",
+      stress: 1, decision: expected });
+  });
+  it("uses the established uncertainty gates when the disclosed funding arrangement is unclear", () => {
+    const full = { ...story, perex: "The school opened a garden with support from a foundation." };
+    const summary: ScreeningInput = { ...full, stage: "summary", paragraphs: undefined, captions: undefined };
+    expect(screeningRequest(full).instructions).toMatch(/uncertain with needs_context for a summary.*ordinary uncertainty for a complete review/);
+    expect(assessScreening(summary, { ...response(summary), decision: "uncertain", flags: ["needs_context"] }, meta))
+      .toMatchObject({ needsFullText: true, canEscalate: false, review: { decision: "hold" } });
+    const fullResponse = { ...response(full), decision: "uncertain" };
+    expect(assessScreening(full, fullResponse, meta))
+      .toMatchObject({ needsFullText: false, canEscalate: true, review: { decision: "hold" } });
+    expect(assessScreening(full, fullResponse, { ...meta, attempt: 1 }).review.decision).toBe("reject");
+  });
   it("accepts the exact lower thresholds, recording versions and the original verdict", () => {
     expect(assessScreening(story, response(), meta)).toMatchObject({
       category: "zahrady", canEscalate: false,

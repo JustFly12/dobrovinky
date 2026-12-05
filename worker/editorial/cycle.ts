@@ -13,6 +13,8 @@ import { assessScreening, rubricVersion, screeningRequest, type ScreeningInput }
 import { writeCzechEdition } from "./edition";
 
 type Queued = Awaited<ReturnType<PublicationWriter["listStageItems"]>>[number];
+// The edition prompts have their own lifecycle. Keep the existing request IDs for retries.
+const editionRequestNamespace = "dobrovinky-editorial-v2";
 
 export function createNewsWorker(options: {
   writer: PublicationWriter; model: EditorialModel; storage: ImageStorageConfig;
@@ -41,9 +43,10 @@ export function createNewsWorker(options: {
       ownerEvidence: options.ownerEvidence };
     const prompt = screeningRequest(input);
     let current: SourceItemState = item;
-    const previous = context.reviews.find(r => r.stage === stage && r.rubricVersion === rubricVersion);
+    const previous = context.reviews.find(r => r.stage === stage);
     const snapshotFlag = "screen-snapshot=" + hash(prompt.input);
-    if (previous && (previous.attempt !== 0 || previous.decision !== "hold" || !model.strongerModel ||
+    if (previous && (previous.rubricVersion !== rubricVersion || previous.attempt !== 0 ||
+        previous.decision !== "hold" || !model.strongerModel ||
         !previous.flags.includes(snapshotFlag))) {
       return change(fence, current, { kind: "hold", reason: "editorial-review-context-changed" });
     }
@@ -84,7 +87,8 @@ export function createNewsWorker(options: {
       extractionDigest: original.extractedDigest, fullReviewId: full.id, id: "cs-edition-v2-" + id },
     { strongerModel: model.strongerModel, request: async (purpose, prompt, attempt) => {
       await writer.heartbeat(fence, lease);
-      return model.request(fence, { purpose, prompt, attempt, item, subject: rubricVersion + "/" + item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
+      return model.request(fence, { purpose, prompt, attempt, item,
+        subject: editionRequestNamespace + "/" + item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
     } });
     await writer.prepareAndSchedule(fence, { id, slug: id, item, categoryId, summaryReviewId: summary.id,
       fullReviewId: full.id, imageId: image.imageId, imageReviewId: image.imageReviewId, tags: full.tags,

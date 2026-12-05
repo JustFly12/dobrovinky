@@ -5,7 +5,7 @@ import {
 } from "../feed/release-clock";
 import { recentDisplayCount, sameImage, stockCooldownMs } from "../images/reuse";
 import { httpsUrl } from "../ingestion/network-policy";
-import { CzechEditionNotice, editorialRubricVersion, needsFullArticle } from "./editorial-evidence";
+import { CzechEditionNotice, needsFullArticle, requiresCzechEdition } from "./editorial-evidence";
 import type { Row, Session } from "./connection";
 import { liveObjectBytes, verifyProjectedRenditionCapacity, verifyReleaseMediaCapacity } from "./accounting";
 import { assertCurrentItem, computeExtractionDigest, itemRow, recordReview } from "./discovery";
@@ -328,7 +328,7 @@ export async function prepareArticle(tx: Session, input: ArticlePreparation) {
   const image = await imageRow(tx, input.imageId);
   const { manifest, fullRubricVersion } = await assertReviews(tx, sourceItem, image,
     { summary: input.summaryReviewId, full: input.fullReviewId, image: input.imageReviewId });
-  if (fullRubricVersion === editorialRubricVersion && !edition) throw new DbError("Current editorial review requires a Czech edition");
+  if (requiresCzechEdition(fullRubricVersion) && !edition) throw new DbError("This editorial review requires a Czech edition");
   await assertManifestDelivery(tx, input.imageId, manifest);
   if (!await first(tx, "SELECT 1 FROM category WHERE id=? AND active=1", [input.categoryId])) throw new DbError("Article category is inactive");
   await tx.run(`INSERT INTO article (id,slug,cluster_id,item_id,extraction_id,category_id,image_id,publisher_id,summary_review_id,
@@ -431,8 +431,8 @@ async function loadArticleEvidence(tx: Session, article: Row, mode: "admission" 
       fidelityUsageId: str(storedEdition, "fidelity_usage_id"),
     }, extracted, extraction, str(article, "full_review_id"));
     edition = { text: payload, scope };
-  } else if (fullRubricVersion === editorialRubricVersion) {
-    throw new DbError("Current editorial review requires a Czech edition");
+  } else if (requiresCzechEdition(fullRubricVersion)) {
+    throw new DbError("This editorial review requires a Czech edition");
   } else if (isCzech(extracted.language)) {
     if (versions.length !== 1) throw new DbError("Native Czech article must contain one original");
   } else {

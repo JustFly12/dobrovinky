@@ -117,6 +117,10 @@ it.each([
         let output: Record<string, unknown> = { snapshot };
         if (purpose === "summary" || purpose === "full") {
           expect(input.sourceUrl).toBe(url);
+          expect(input.publisherEditorialPolicy).toMatchObject({
+            sourceUrl: "https://reasonstobecheerful.world/editorial-and-ethics-policy/",
+            publisherStatement: expect.stringMatching(/no role in assigning, reviewing or editing/),
+          });
           expect(input.subjectId).toBe(item.id);
           expect(input.paragraphs).toEqual(purpose === "full" ? paragraphs : undefined);
           expect(input.ownerEvidence.map((signal: string) => JSON.parse(signal))).toEqual([
@@ -176,6 +180,12 @@ it.each([
     expect(sent).toEqual([]);
     const result = await reviewOne(args);
     expect(result).toMatchObject({ schemaVersion: 2, status, sourceUrl: url, itemId: item.id });
+    const oldSubject = "private-one-story-v2/" + binding.id + "/" + binding.inputDigest + "/" + binding.captureSha256;
+    for (const { purpose, attempt, usageId } of result.receipts) {
+      if (purpose === "summary" || purpose === "full") {
+        expect(usageId).not.toBe("editorial-" + hash(JSON.stringify([oldSubject, purpose, attempt])));
+      }
+    }
     if (summary === "unavailable") expect(result.reason).toBe("summary-unavailable");
     expect(result.original.paragraphs).toEqual(paragraphs);
     expect(result.czech?.paragraphs).toEqual(status === "pass" ? [translated.p0, translated.p1] : undefined);

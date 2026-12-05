@@ -136,7 +136,7 @@ export async function reviewOne(options: {
       await writer.heartbeat(fence, lease);
       const response = await model.request(fence, {
         purpose, prompt, attempt, item: input.item,
-        subject: purpose === "translation" || purpose === "fidelity" ? subject + "/" + hash(prompt.input) : subject,
+        subject: subject + "/" + (purpose === "translation" || purpose === "fidelity" ? hash(prompt.input) : rubricVersion),
       });
       artifact.receipts.push({ purpose, attempt, usageId: response.usageId });
       return response;

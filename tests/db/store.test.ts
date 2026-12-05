@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createPublicationWorker } from "../../worker/publication/cycle";
+import { createNewsWorker } from "../../worker/editorial/cycle";
 import { connect } from "../../lib/db/connection";
 import { createMigrator } from "../../lib/db/migrator";
 import { renditionRoles } from "../../lib/db/types";
@@ -71,6 +72,7 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
   sourceId?: string; publisherId?: string; language?: string; omitTranslation?: boolean; tags?: string[]; fullReviewTags?: string[]; interest?: number;
   renditionUrl?: string; categoryId?: string; imageWidth?: number; renditions?: RenditionInput[];
   amendTranslation?: (value: NonNullable<ArticlePreparation["translation"]>) => void | Promise<void>;
+  summaryReview?: Partial<ReviewInput>; fullRubricVersion?: string;
 } = {}) {
   const { writer, fence } = f;
   const language = options.language ?? "cs";
@@ -83,7 +85,7 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
   const original = { language, headline: "Complete original", perex: "Complete preview",
     paragraphs: ["First paragraph", "Second paragraph"], captions: ["First caption"] };
   await commit({ kind: "prefilter", decision: "pass" });
-  await commit({ kind: "summary", review: review(`summary-${id}`) });
+  await commit({ kind: "summary", review: { ...review(`summary-${id}`), ...options.summaryReview } });
   const fetch = await f.writer.reserveArticleFetch(f.fence, state);
   expect(fetch.created).toBe(true);
   await f.writer.finishArticleFetch(f.fence, fetch.id, { kind: "received", bodyDigest: sha(id) });
@@ -91,7 +93,8 @@ async function prepare(f: Awaited<ReturnType<typeof fixture>>, id: string, optio
     original.paragraphs, original.captions, null, null, input.canonicalUrl, null]));
   await commit({ kind: "extraction", extraction: { ...original, id: `extract-${id}`, fetchAttemptId: fetch.id, adapterVersion: "v1",
     bodyDigest: sha(id), extractedDigest, outcome: "clean", sourceUrl: input.canonicalUrl } });
-  await commit({ kind: "full", review: { ...review(`full-${id}`), interest: options.interest ?? 9, tags: options.fullReviewTags ?? [] } });
+  await commit({ kind: "full", review: { ...review(`full-${id}`), interest: options.interest ?? 9, tags: options.fullReviewTags ?? [],
+    ...(options.fullRubricVersion ? { rubricVersion: options.fullRubricVersion } : {}) } });
   expect(await f.writer.getCurrentExtraction(id, state.inputDigest)).toMatchObject({ id: `extract-${id}`, paragraphs: original.paragraphs });
   const renditions = options.renditions ?? renditionRoles.map(role => ({ role, objectKey: "bucket/shared.webp",
     url: options.renditionUrl ?? `${mediaOrigin}/${sha("shared")}/${role}.webp`, digest: sha("shared"), bytes: 20, width: 380, height: 220, recipeVersion: "v1" }));
@@ -133,6 +136,65 @@ async function schedule(f: Awaited<ReturnType<typeof fixture>>, id: string, revi
 async function publish(f: Awaited<ReturnType<typeof fixture>>, id: string, revision: number) {
   return f.writer.publishReady(f.fence, { articleId: id, expectedRevision: revision, policyVersion: "v1" });
 }
+
+it.each(["dobrovinky-editorial-v2", "dobrovinky-editorial-v3"])("qualifies a %s context hold for acquisition, preparation and historical replay", async rubricVersion => {
+  const f = await fixture();
+  await sources(f);
+  const ready = await prepare(f, "context-story", {
+    summaryReview: { rubricVersion, stress: 2, flags: ["needs_context"], rawDecision: "hold", decision: "hold" },
+  });
+  const scheduled = await schedule(f, ready.id, ready.revision);
+  await publish(f, ready.id, scheduled.revision);
+  await f.writer.beginRestoredIncarnation(f.fence);
+  expect((await f.reader.scanCards({ limit: 10 })).cards).toHaveLength(1);
+});
+
+it("keeps historical v2 screening receipts without redispatching the same input", async () => {
+  const f = await fixture();
+  await sources(f);
+  const discovered = await f.writer.upsertItem(f.fence, "link-one", item("older-review"));
+  const prefiltered = await f.writer.commitStage(f.fence, { itemId: discovered.id, expectedStage: discovered.stage,
+    expectedRevision: discovered.revision, inputDigest: discovered.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+  await f.writer.commitStage(f.fence, { itemId: prefiltered.id, expectedStage: prefiltered.stage,
+    expectedRevision: prefiltered.revision, inputDigest: prefiltered.inputDigest,
+    result: { kind: "summary", review: { ...review("old-summary", "hold"), rubricVersion: "dobrovinky-editorial-v2",
+      stress: 2, flags: ["screen-snapshot=historical"] } } });
+  const before = (await f.writer.editorialContext(discovered.id)).reviews;
+  const dispatches: string[] = [];
+  const worker = createNewsWorker({ writer: f.writer, clock: { now: f.clock, sleep: async () => {} },
+    model: { strongerModel: "recorded-stronger", async request(_fence, call) {
+      dispatches.push(call.subject);
+      throw new Error("Unexpected model dispatch");
+    } },
+    storage: { bucket: "fixture", deliveryOrigin: mediaOrigin, period: "fixture", journalPath: f.filename + ".ndjson",
+      store: { async create() { throw new Error("Unexpected image creation"); }, async read() { return null; } } },
+    ingestion: { async tick() { return { status: "coalesced" }; } },
+  });
+  await worker.tick();
+  expect(dispatches).toEqual([]);
+  expect((await f.writer.editorialContext(discovered.id)).reviews).toEqual(before);
+  expect(await f.writer.getItemState(discovered.id)).toMatchObject({ stage: "held" });
+});
+
+it.each(["dobrovinky-editorial-v2", "dobrovinky-editorial-v3"])("requires an edition for a %s full pass in preparation, publication and replay", async rubricVersion => {
+  const f = await fixture();
+  await sources(f);
+  await expect(prepare(f, "without-edition", { fullRubricVersion: rubricVersion })).rejects.toThrow("requires a Czech edition");
+  const setRubric = (value: string) => {
+    const writable = new DatabaseSync(f.filename);
+    try { writable.prepare("UPDATE review SET rubric_version=? WHERE id='full-admission-story'").run(value); }
+    finally { writable.close(); }
+  };
+  // An isolated backwards-compatibility control simulates an invalid held or restored article.
+  const ready = await prepare(f, "admission-story");
+  const scheduled = await schedule(f, ready.id, ready.revision);
+  setRubric(rubricVersion);
+  await expect(publish(f, ready.id, scheduled.revision)).rejects.toThrow("requires a Czech edition");
+  setRubric("v1");
+  await publish(f, ready.id, scheduled.revision);
+  setRubric(rubricVersion);
+  await expect(f.writer.beginRestoredIncarnation(f.fence)).rejects.toThrow("requires a Czech edition");
+});
 
 function observation(now: number, bytes = 8_000_000_000) {
   return { period: "nov", startsAt: day - 300_000, endsAt: day + 86_400_000,
