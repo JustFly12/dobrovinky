@@ -52,4 +52,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-039 | 2026-12-05 | Use a supervised, data-owned read-only SQLite connection to keep WAL available between scheduled writer runs. Keep the broker's filesystem access read-only and the web identity outside the private data directory. Verify the broker against the intended database at startup and after restore. The decision covers offline implementation. Actual host activation retains its existing approvals. | [Broker ADR](docs/adr/0005-local-publication-read-broker.md#keeping-sqlite-readable-between-worker-runs) |
 
+| D-040 | 2026-12-05 | Record each authorized local media rendition when its article publishes. The broker serves only matching verified bytes from private storage over the local socket. Use a canonical HTTPS media prefix and preserve the existing immutable-media behavior after article withdrawal. This decision covers offline work. | [Media ADR](docs/adr/0006-local-publication-media.md) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
