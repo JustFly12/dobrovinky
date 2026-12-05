@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { afterEach, expect, it } from "vitest";
 import { createPublicationWorker } from "../../worker/publication/cycle";
 import { createNewsWorker } from "../../worker/editorial/cycle";
+import { createEditorialModel } from "../../worker/editorial/model";
 import { connect } from "../../lib/db/connection";
 import { createMigrator } from "../../lib/db/migrator";
 import { renditionRoles } from "../../lib/db/types";
@@ -174,6 +175,81 @@ it("keeps historical v2 screening receipts without redispatching the same input"
   expect(dispatches).toEqual([]);
   expect((await f.writer.editorialContext(discovered.id)).reviews).toEqual(before);
   expect(await f.writer.getItemState(discovered.id)).toMatchObject({ stage: "held" });
+});
+
+it.each([
+  { case: "confirmed primary", purpose: "summary", attempt: 0, status: "confirmed", held: true },
+  { case: "reserved escalation", purpose: "summary", attempt: 1, status: "reserved", held: true },
+  { case: "unknown escalation", purpose: "summary", attempt: 1, status: "unknown", held: true },
+  { case: "changed input", purpose: "summary", attempt: 0, status: "confirmed", held: false },
+  { case: "another phase", purpose: "full", attempt: 0, status: "confirmed", held: false },
+] as const)("checks orphaned v2 usage before v3 screening: $case", async scenario => {
+  const f = await fixture();
+  await sources(f);
+  const original = item("interrupted-review");
+  const prefilter = async (input: SourceItemInput) => {
+    const discovered = await f.writer.upsertItem(f.fence, "link-one", input);
+    return f.writer.commitStage(f.fence, { itemId: discovered.id, expectedStage: discovered.stage,
+      expectedRevision: discovered.revision, inputDigest: discovered.inputDigest, result: { kind: "prefilter", decision: "pass" } });
+  };
+  const previous = await prefilter(original);
+  const subject = "dobrovinky-editorial-v2/" + previous.id + "/" + previous.inputDigest;
+  const logicalWorkId = sha(JSON.stringify([subject, scenario.purpose, scenario.attempt]));
+  const usageId = "editorial-" + logicalWorkId;
+  const rate = { model: "fixture-primary", priceVersion: "fixture", expiresAt: day + 300_000, contextTokens: 10_000,
+    maxOutputTokens: 100, inputMicroUsdPerMillion: 100, outputMicroUsdPerMillion: 100 };
+  const outbound: string[] = [];
+  const model = createEditorialModel({ writer: f.writer, now: f.clock, apiKey: "fixture", projectId: "proj_fixture",
+    journalPath: f.filename + ".ndjson", primary: rate, stronger: { ...rate, model: "fixture-stronger" },
+    transport: async (_url, init) => {
+      const request = JSON.parse(String(init?.body));
+      const { snapshot } = JSON.parse(request.input[0].content[0].text);
+      outbound.push(snapshot);
+      if (snapshot === "historical-v2" && scenario.status === "unknown") throw new Error("Lost response");
+      const output = { snapshot, stress: 1, core_subject_traumatic: false, flags: [], topic_tags: ["gardens"],
+        interest: 3, credibility: 3, novelty: 2, category: "zahrady", image_ok: null, decision: "publish",
+        confidence: 0.9, reason: "Fixture assessment." };
+      return Response.json({ id: "fixture-result", model: request.model, status: "completed", usage: { input_tokens: 100, output_tokens: 50 },
+        output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }] });
+    } });
+  if (scenario.status === "reserved") {
+    await f.writer.reserveEditorialUsage(f.fence, { requestId: usageId, logicalWorkId, purpose: scenario.purpose,
+      model: "fixture-stronger", priceVersion: rate.priceVersion, maxInputTokens: 100, maxOutputTokens: 100,
+      otherBillableUnits: 0, boundMicroUsd: 1, possibleChargedDays: ["2026-11-29"] }, previous);
+  } else {
+    const pending = model.request(f.fence, { subject, purpose: scenario.purpose, attempt: scenario.attempt, item: previous,
+      prompt: { schemaName: "editorial_" + scenario.purpose + "_v2", instructions: "Archived protocol fixture",
+        input: JSON.stringify({ snapshot: "historical-v2" }), schema: {} } });
+    if (scenario.status === "unknown") await expect(pending).rejects.toThrow("Lost response");
+    else expect((await pending).usageId).toBe(usageId);
+  }
+  const current = scenario.case === "changed input"
+    ? await prefilter({ ...original, observedAt: day + 1, contentDigest: sha("updated-source-input") }) : previous;
+  expect((await f.writer.editorialContext(current.id)).reviews).toEqual([]);
+  const db = new DatabaseSync(f.filename, { readOnly: true });
+  try {
+    const usage = db.prepare("SELECT * FROM llm_usage WHERE request_id=?");
+    const storedResult = db.prepare("SELECT * FROM editorial_model_result WHERE usage_id=?");
+    const before = usage.get(usageId);
+    const beforeResult = storedResult.get(usageId);
+    expect(before).toMatchObject({ status: scenario.status });
+    if (scenario.status === "confirmed") expect(beforeResult).toBeDefined();
+    const countBefore = outbound.length;
+    await createNewsWorker({ writer: f.writer, model, clock: { now: f.clock, sleep: async () => {} },
+      storage: { bucket: "fixture", deliveryOrigin: mediaOrigin, period: "fixture", journalPath: f.filename + ".ndjson",
+        store: { async create() { throw new Error("Unexpected image creation"); }, async read() { return null; } } },
+      ingestion: { async tick() { return { status: "coalesced" }; } },
+    }).tick();
+    expect(outbound).toHaveLength(countBefore + (scenario.held ? 0 : 1));
+    expect(await f.writer.getItemState(current.id)).toMatchObject({ stage: scenario.held ? "held" : "summary-passed" });
+    expect((await f.writer.editorialContext(current.id)).reviews).toHaveLength(scenario.held ? 0 : 1);
+    if (scenario.held) {
+      expect(db.prepare("SELECT reason FROM source_item WHERE id=?").get(current.id))
+        .toEqual({ reason: "editorial-legacy-screening-usage" });
+    }
+    expect(usage.get(usageId)).toEqual(before);
+    expect(storedResult.get(usageId)).toEqual(beforeResult);
+  } finally { db.close(); }
 });
 
 it.each(["dobrovinky-editorial-v2", "dobrovinky-editorial-v3"])("requires an edition for a %s full pass in preparation, publication and replay", async rubricVersion => {

@@ -211,6 +211,8 @@ export function createWriter(target: DatabaseTarget, options: { clock?: () => nu
     listApprovedJokes: (limit = 500) => db.read(tx => jokes.listApprovedJokes(tx, limit)),
     createJokePool: (fence: Fence, input: JokePoolInput) => fenced(fence, (tx, now) => jokes.createJokePool(tx, now, input)),
     getCostBalance: (period: string) => db.read(tx => accounting.getCostBalance(tx, period)),
+    hasEditorialUsage: (requestIds: readonly [string, string]) => db.read(async tx =>
+      !!await first(tx, "SELECT 1 FROM llm_usage WHERE request_id IN (?,?) LIMIT 1", [...requestIds])),
     editorialResult: (usageId: string, fingerprint: string) => db.read(async tx => {
       const row = await first(tx, `SELECT m.response_json FROM editorial_model_result m JOIN llm_usage u
         ON u.request_id=m.usage_id WHERE m.usage_id=? AND m.request_digest=? AND u.status='confirmed'`, [usageId, fingerprint]);

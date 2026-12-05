@@ -31,14 +31,15 @@ describe("editorial rubric", () => {
   });
   it.each([
     ["disclosed series grant", riverTone, "The series was sponsored by a foundation grant.", [], "publish", "pass"],
+    ["advertising", riverTone, "This article is advertising for the foundation's garden services.", ["sponsored"], "publish", "reject"],
     ["paid placement", riverTone, "The foundation paid the publisher to place the article.", ["sponsored"], "publish", "reject"],
     ["funder-controlled grant", riverTone, "A grant funded the reporting. The foundation approved the text.", ["sponsored"], "publish", "reject"],
     ["article disclosure of independent funding", story.sourceUrl, "A foundation grant funded the reporting. The funder had no editorial role.", [], "publish", "pass"],
-  ] as const)("uses the same thresholds for a %s assessment", (_case, sourceUrl, disclosure, flags, decision, expected) => {
+  ] as const)("uses the same thresholds for %s", (_case, sourceUrl, disclosure, flags, decision, expected) => {
     const input = { ...story, sourceUrl, paragraphs: [...story.paragraphs!, disclosure] };
     const request = screeningRequest(input);
     expect(request.instructions).toMatch(/disclosed grant[\s\S]*no editorial control/);
-    expect(request.instructions).toMatch(/paid placement[\s\S]*funder-controlled/);
+    expect(request.instructions).toMatch(/Flag advertising, paid placement and funder-controlled coverage as sponsored/);
     expect(request.instructions).toMatch(/article-specific evidence[\s\S]*takes precedence/i);
     const payload = JSON.parse(request.input);
     if (sourceUrl === riverTone) expect(payload).toHaveProperty("publisherEditorialPolicy");

@@ -34,6 +34,11 @@ export interface EditorialModel {
 }
 export const hash = (value: string) => createHash("sha256").update(value).digest("hex");
 
+export function editorialRequestIdentity(subject: string, purpose: ModelPurpose, attempt: ModelCall["attempt"]) {
+  const logicalWorkId = hash(JSON.stringify([subject, purpose, attempt]));
+  return { logicalWorkId, requestId: "editorial-" + logicalWorkId };
+}
+
 function validRate(value: unknown): ModelRate {
   if (!value || typeof value !== "object") throw new Error("Missing model price card");
   const rate = value as ModelRate;
@@ -112,8 +117,7 @@ export function createEditorialModel(options: {
     const fingerprint = hash(payload);
     const evidenceDigest = call.purpose === "fidelity" ? JSON.parse(input).evidenceDigest : fingerprint;
     if (typeof evidenceDigest !== "string" || !/^[a-f0-9]{64}$/.test(evidenceDigest)) throw new Error("Missing model evidence");
-    const logicalWorkId = hash(JSON.stringify([call.subject, call.purpose, call.attempt]));
-    const requestId = "editorial-" + logicalWorkId;
+    const { logicalWorkId, requestId } = editorialRequestIdentity(call.subject, call.purpose, call.attempt);
     const reservation = { requestId, logicalWorkId, purpose: call.purpose, model: rate.model,
       priceVersion: rate.priceVersion, maxInputTokens: maxInput, maxOutputTokens: rate.maxOutputTokens,
       otherBillableUnits: 0, evidenceDigest, boundMicroUsd: cost(maxInput, rate.maxOutputTokens, rate), possibleChargedDays: [day] };

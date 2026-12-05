@@ -8,13 +8,12 @@ import { createImageWorker, ImageReviewPaused } from "../images/prepare";
 import { createIngestion } from "../ingestion/cycle";
 import { createPublicationWorker } from "../publication/cycle";
 import { imageVerifier } from "./image";
-import { EditorialBudgetPause, hash, type EditorialModel } from "./model";
+import { EditorialBudgetPause, editorialRequestIdentity, hash, type EditorialModel } from "./model";
 import { assessScreening, rubricVersion, screeningRequest, type ScreeningInput } from "./policy";
 import { writeCzechEdition } from "./edition";
 
 type Queued = Awaited<ReturnType<PublicationWriter["listStageItems"]>>[number];
-// The edition prompts have their own lifecycle. Keep the existing request IDs for retries.
-const editionRequestNamespace = "dobrovinky-editorial-v2";
+const v2RequestNamespace = "dobrovinky-editorial-v2";
 
 export function createNewsWorker(options: {
   writer: PublicationWriter; model: EditorialModel; storage: ImageStorageConfig;
@@ -49,6 +48,16 @@ export function createNewsWorker(options: {
         previous.decision !== "hold" || !model.strongerModel ||
         !previous.flags.includes(snapshotFlag))) {
       return change(fence, current, { kind: "hold", reason: "editorial-review-context-changed" });
+    }
+    if (!previous) {
+      // The v2 accounting row can commit before the corresponding review row.
+      const legacySubject = v2RequestNamespace + "/" + item.id + "/" + item.inputDigest;
+      if (await writer.hasEditorialUsage([
+        editorialRequestIdentity(legacySubject, stage, 0).requestId,
+        editorialRequestIdentity(legacySubject, stage, 1).requestId,
+      ])) {
+        return change(fence, current, { kind: "hold", reason: "editorial-legacy-screening-usage" });
+      }
     }
     const attempts: Array<0 | 1> = previous ? [1] : [0, 1];
     for (const attempt of attempts) {
@@ -87,8 +96,9 @@ export function createNewsWorker(options: {
       extractionDigest: original.extractedDigest, fullReviewId: full.id, id: "cs-edition-v2-" + id },
     { strongerModel: model.strongerModel, request: async (purpose, prompt, attempt) => {
       await writer.heartbeat(fence, lease);
+      // Edition prompts keep their existing request IDs for retries.
       return model.request(fence, { purpose, prompt, attempt, item,
-        subject: editionRequestNamespace + "/" + item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
+        subject: v2RequestNamespace + "/" + item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
     } });
     await writer.prepareAndSchedule(fence, { id, slug: id, item, categoryId, summaryReviewId: summary.id,
       fullReviewId: full.id, imageId: image.imageId, imageReviewId: image.imageReviewId, tags: full.tags,
