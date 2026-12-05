@@ -55,3 +55,12 @@ The report groups cases by source story, candidate and observed or synthetic ori
 ## Preserved decisions and ratings
 
 The snow-leopard automatic candidate remains `hold` / `fidelity-unavailable` in `.local/direct-news-launch/ready-czech-edition.json`; the separate private reading copy and its owner 4/5 rating do not override it. The English original's separate 4/5 rating is likewise version-bound. Pontevedra's earlier D-031 factual hold and the D-033 revised-draft hold both remain in force. The revised owner verdict authorizes private verification only. The manual objection audit is not a comprehensive factual pass. No rated desk records were changed, and no model call or publication occurred for this selection.
+
+## MIT News development cases · 2026-12-05
+
+Keep these two claims together as development evidence. The archived publisher HTML SHA-256 is `13313fd31bb3210599533e1e3db476da2af4ce2e38a02f3a59c531040ed8b5ae`. The revision and second factual result are in `editorial_model_result` in `.local/t506-next-candidate/live-once/news.sqlite`. The SHA-256 digests of their stored `response_json` are `4ec99d47206ac02c1bf3073cca6130dbd2e0d86513526748f837fc60ac69a433` and `2e4434926cb78a6c9b51cdaa4ad64c709da2b6bc26345851082399a980672a5e` respectively. The live article remains held. [Publisher original](https://news.mit.edu/2026/tiny-superconducting-sandwich-could-help-computers-use-less-energy-1120) · [Trial evidence](../superpowers/plans/2026-12-05-t506-real-story-launch.md#mit-news-live-edition--2026-12-05-utc)
+
+| Source paragraph | Expected claim-level finding | Observed factual check |
+| --- | --- | --- |
+| 9 | The source compares bit-writing energy with traditional semiconductor cells. The revision omits the comparison. | Flagged the material omission. |
+| 16 | System-level energy savings remain unquantified. The revision preserves this caveat in paragraph 5. | The objection acknowledged that the caveat was present. |
