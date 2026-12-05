@@ -158,6 +158,16 @@ before relying on the generation. Source receipt finalization, restore and
 off-host retention each require their own checks. A validation or argument
 error exits 1.
 
+On December 5, independent review accepted `476375a` after matching the
+packaged runtime to its Git source. The complete Linux amd64 package matrix
+passed. The hub independently ran both result statuses and a crossed-witness
+rejection on a read-only runtime and read-only transfer volume, with no source
+paths or network. An initial hub matrix run exited 139 under amd64 emulation,
+also observed on the older baseline. The full hub matrix passed on a native
+Linux ARM diagnostic build with the same worker source. All 458 archive-enabled
+tests, lint, typecheck and security checks passed. The detached fixtures
+exercised a present attempts journal and an absent withdrawal journal.
+
 ## Offline verification
 
 Build from the tracked worker Dockerfile inputs and the explicit new
