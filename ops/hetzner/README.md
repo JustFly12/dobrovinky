@@ -18,7 +18,11 @@ Inspect the resulting image and its filesystem for unexpected private artifacts 
 
 ## Local isolated fixture and run
 
-Create a new private directory outside the image and repository archive. Populate it with *only* disposable generated content; never point this preview at a real database or media directory. `makeMobileFixture` supports `bulk` and generates 500 synthetic Czech rows and owned media. A separate synthetic bilingual case is required for language-switch acceptance. Before mounting, close the writer and checkpoint SQLite; verify no uncheckpointed WAL remains. The reader UID/GID is 10001:10001, so arrange read and directory traversal permissions for that identity without granting write access. Keep the fixture directory private from other host users.
+Create a fixture within a private parent directory outside the image and repository archive. The generator creates 500 synthetic projections, including a bilingual story, and generated WebPs. It clears the joke projections. It checkpoints SQLite and explicitly sets `journal_mode=DELETE` before closing. A WAL-mode file without its sidecars can fail to open from a read-only mount even after checkpointing. The fixture directory and its media subdirectory grant the container's UID 10001 read and traversal permission, while the parent remains private.
+
+```sh
+node --import tsx ops/hetzner/make-preview-fixture.ts /absolute/private-parent/fixture
+```
 
 The runtime mounts the fixture read-only and uses a separate bounded temporary cache. Generate an independent disposable cursor secret in the operator's private environment, encoded as at least 32 random bytes in base64url, and remove it after the test. Do not provide refresh, model, provider or worker credentials. The example assumes `fixture` contains `news.sqlite` and a `media` directory, with media manifest origin `https://offline-media.example.org` (confirm the fixture's actual origin before starting). Replace the placeholder path with the private absolute path; don't use a relative bind mount.
 
@@ -32,6 +36,7 @@ docker run -d --name dobrovinky-preview --platform linux/amd64 \
   --mount type=bind,src=/absolute/private/fixture,dst=/fixture,readonly \
   -e DOBROVINKY_CURSOR_SECRET -e DOBROVINKY_LOCAL_DB=/fixture/news.sqlite \
   -e DOBROVINKY_LOCAL_MEDIA_DIR=/fixture/media \
+  -e DOBROVINKY_LOCAL_FIXTURE_TIME=1795953600000 \
   -e DOBROVINKY_LOCAL_MEDIA_MANIFEST_ORIGIN=https://offline-media.example.org \
   dobrovinky-preview:local
 unset DOBROVINKY_CURSOR_SECRET
