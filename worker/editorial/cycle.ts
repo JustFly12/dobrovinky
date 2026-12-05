@@ -19,6 +19,8 @@ export function createNewsWorker(options: {
   writer: PublicationWriter; model: EditorialModel; storage: ImageStorageConfig;
   clock?: FetchClock; network?: { dispatch: Dispatch; resolve: (host: string) => Promise<string[]> };
   ingestion?: ReturnType<typeof createIngestion>; ownerEvidence?: string[];
+  // Private replay callers can supply an operator-vetted fallback index.
+  imageIndex?: Parameters<typeof createImageWorker>[0]["index"];
   deliverRefresh?: Parameters<typeof createPublicationWorker>[0]["deliverRefresh"];
 }) {
   const { writer, model, clock, network } = options;
@@ -86,7 +88,7 @@ export function createNewsWorker(options: {
     const id = "story-" + hash(item.id).slice(0, 32);
     let image = await writer.editorialImage(fence, item, categoryId);
     if (!image) {
-      const imageWorker = createImageWorker({ writer, storage: options.storage, clock, network,
+      const imageWorker = createImageWorker({ writer, storage: options.storage, clock, network, index: options.imageIndex,
         commitImage: writer.commitEditorialImage, verify: imageVerifier(model, fence, item) });
       const result = await imageWorker.prepareImages(fence, item, categoryId);
       if (result.status !== "verified") return false;

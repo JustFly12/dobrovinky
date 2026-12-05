@@ -9,6 +9,7 @@ import { expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
 import { createReader } from "../../lib/db/reader";
 import { createWriter } from "../../lib/db/writer";
+import { createImageIndex } from "../../lib/images/candidates";
 import { imageDigest } from "../../lib/images/storage";
 import type { Dispatch } from "../../lib/ingestion/fetch";
 import { pilots } from "../../lib/ingestion/sources";
@@ -17,7 +18,13 @@ import { createNewsWorker } from "../../worker/editorial/cycle";
 import { createEditorialModel } from "../../worker/editorial/model";
 import { copyForMobileTest, nextProcess, processExit, startMobileTestServer } from "../../scripts/test/mobile-server";
 
-it.each([false, true])("runs Reddit to public reader with translation budget pause: %s", { timeout: 180_000 }, async pauseTranslation => {
+it.each([
+  { name: "publishes a story with its publisher lead" },
+  { name: "reuses the publisher lead after a translation budget pause", pauseTranslation: true },
+  { name: "holds a story with an undersized publisher lead and no index", undersizedLead: true },
+  { name: "publishes with a credited indexed fallback after the publisher lead fails", undersizedLead: true, useIndex: true },
+  { name: "prefers a suitable publisher lead over indexed media", useIndex: true },
+])("news worker $name", { timeout: 180_000 }, async ({ pauseTranslation = false, undersizedLead, useIndex }) => {
   const dir = mkdtempSync(join(tmpdir(), "dobrovinky-news-e2e-"));
   const initial = Date.parse("2026-11-29T09:00:00Z");
   const publisherDate = "2026-11-17T15:00:00.000Z";
@@ -43,6 +50,14 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     await writer.putPublisher({ ...mit.publisher, revision: 2, enabled: true });
     const listing = "https://oauth.reddit.com/r/UpliftingNews/new?limit=100&raw_json=1";
     await writer.putSource({ id: "reddit-r-upliftingnews-oauth", adapterKey: "reddit-oauth", adapterVersion: "reddit-oauth/1", kind: "link", url: listing, language: "en", attribution: "r/UpliftingNews", revision: 2, enabled: true, categories: ["UpliftingNews"], hostPaths: ["https://oauth.reddit.com/r/UpliftingNews/new", "https://news.mit.edu/"] });
+    const commons = "https://media.example.org";
+    const fallback = { origin: "commons" as const, sourceId: "fixture-commons", assetUrl: commons + "/assets/telescope.png",
+      sourcePageUrl: commons + "/records/telescope", creator: "Fixture Archivist", credit: "Fixture Observatory Archive",
+      license: "CC0 1.0", licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/", tags: ["telescope"] };
+    if (undersizedLead || useIndex) {
+      await writer.putSource({ id: fallback.sourceId, kind: "image", adapterKey: "commons", adapterVersion: "fixture",
+        url: commons, language: "en", attribution: "Fixture Commons", enabled: true, hostPaths: [commons + "/assets/"], revision: 1 });
+    }
     const fence = (await writer.claim({ job: "setup", owner: "fixture", dueAt: now, ttlMs: 180_000 }))!;
     await writer.putCategory(fence, { id: "veda", slug: "veda", label: "Věda", active: true });
     await writer.observeQuota(fence, { period: "fixture-month", startsAt: initial, endsAt: initial + 31 * 86400_000, measuredAt: initial, validUntil: initial + 7200_000, allocatedBytes: 2_000_000, measuredPhysicalBytes: 0, historicalPeakBytes: 0, classALimit: 100, classBLimit: 100, usedAUpperBound: 0, usedBUpperBound: 0, recoveryA: 2, recoveryB: 2 });
@@ -58,6 +73,8 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
       : `<article><h1>Library builds a community telescope</h1><div itemprop="articleBody"><p>${paragraphs[0]}</p><figure><img src="${imageUrl}"><figcaption>Photo: Fixture Photographer</figcaption></figure><p>${paragraphs[1]}</p></div></article>`;
     const html = `<html lang="en"><head><link rel="canonical" href="${url}"><meta property="article:published_time" content="${publisherDate}"><meta name="author" content="Fixture Author"></head><body>${body}</body></html>`;
     const png = await sharp({ create: { width: 1000, height: 700, channels: 3, background: "#2a8245" } }).png().toBuffer();
+    const leadPng = undersizedLead
+      ? await sharp({ create: { width: 899, height: 450, channels: 3, background: "#123456" } }).png().toBuffer() : png;
     const requests: string[] = [];
     const dispatch: Dispatch = async ({ url: request }) => {
       requests.push(request.href);
@@ -70,8 +87,9 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
         if (pauseTranslation && requests.filter(value => value === imageUrl).length > 1) {
           return { status: 503, headers: { "content-type": "text/plain" }, body: (async function* () { yield Buffer.from("unavailable"); })() };
         }
-        type = "image/png"; body = png;
+        type = "image/png"; body = leadPng;
       }
+      else if (request.href === fallback.assetUrl) { type = "image/png"; body = png; }
       else throw new Error("Unexpected offline request: " + request.href);
       return { status: 200, headers: { "content-type": type }, body: (async function* () { yield body; })() };
     };
@@ -89,7 +107,9 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
         if (schema.startsWith("editorial_summary") || schema.startsWith("editorial_full")) output = input.headline === "A community celebration"
           ? { snapshot: input.snapshot, stress: 4, core_subject_traumatic: true, flags: [], topic_tags: ["incident"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null, decision: "reject", confidence: 1, reason: "Traumatic central subject" }
           : { snapshot: input.snapshot, stress: 0, core_subject_traumatic: false, flags: schema === "editorial_summary_v2" ? ["needs_context"] : [], topic_tags: ["astronomy"], interest: 4, credibility: 4, novelty: 4, category: "veda", image_ok: null, decision: schema === "editorial_summary_v2" ? "uncertain" : "publish", confidence: 1, reason: "Community science" };
-        else if (schema === "editorial_image") output = { binding: input.binding, safe: true, relevant: true, credited: true, depicts: "actual-subject", alt: "Komunitní dalekohled", crops: Object.fromEntries(input.cropOrder.map((role: string) => [role, true])) };
+        else if (schema === "editorial_image") output = { binding: input.binding, safe: true, relevant: true, credited: true,
+          depicts: input.provenance.origin === "commons" ? "contextual-illustration" : "actual-subject",
+          alt: "Komunitní dalekohled", crops: Object.fromEntries(input.cropOrder.map((role: string) => [role, true])) };
         else if (schema === "article_edition_v2") {
           expect(payload.text.format.schema.properties.scope.enum).toEqual(["full", "shortened"]);
           const text: Record<string, string> = { headline: "Knihovna sestavila komunitní dalekohled", perex: "Dobrovolníci knihovny zaznamenali, jak sestavili nový pozorovací přístroj.", p0: translated[0], p1: translated[1], c0: "Foto: Fixture Photographer" };
@@ -104,7 +124,8 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
       read: async ({ key }: { key: string }) => memory.get(key) ?? null,
     } };
     const ingestion = createIngestion({ writer, clock, ...network, redditOAuth: { clientId: "fixture-id", clientSecret: "fixture-proof", username: "fixture-user" } });
-    const worker = createNewsWorker({ writer, model, storage, clock, network, ingestion });
+    const worker = createNewsWorker({ writer, model, storage, clock, network, ingestion,
+      ...(useIndex ? { imageIndex: createImageIndex([fallback]) } : {}) });
     let observedPause = false;
     for (let slot = 0; slot < 6; slot++) {
       const result = await worker.tick();
@@ -126,21 +147,40 @@ it.each([false, true])("runs Reddit to public reader with translation budget pau
     }
     expect(observedPause).toBe(pauseTranslation);
     const cards = await reader.scanCards({ limit: 10 });
+    const usedFallback = undersizedLead && useIndex;
+    expect(requests.filter(value => value === imageUrl || value === fallback.assetUrl))
+      .toEqual(usedFallback ? [imageUrl, fallback.assetUrl] : [imageUrl]);
+    if (undersizedLead && !useIndex) {
+      expect(cards.cards).toHaveLength(0);
+      expect(schemas).not.toContain("editorial_image");
+      const db = new DatabaseSync(target.filename, { readOnly: true });
+      try {
+        expect(db.prepare("SELECT stage,reason FROM source_item WHERE external_id='t3_fixture1'").get())
+          .toEqual({ stage: "held", reason: "no-suitable-image" });
+      } finally { db.close(); }
+      return;
+    }
     expect(cards.cards).toHaveLength(1);
     const article = await reader.getArticle(cards.cards[0].slug);
-    expect(article).toMatchObject({ original: { paragraphs }, czech: { paragraphs: condensed }, editionScope: "shortened", image: { normalizedUrl: imageUrl, credit: "Fixture Photographer" } });
+    expect(article).toMatchObject({ original: { paragraphs }, czech: { paragraphs: condensed }, editionScope: "shortened",
+      image: usedFallback
+        ? { normalizedUrl: fallback.assetUrl, sourcePageUrl: fallback.sourcePageUrl, creator: fallback.creator,
+          credit: fallback.credit, license: fallback.license, licenseUrl: fallback.licenseUrl,
+          illustration: true, illustrationCaption: "Ilustrační foto" }
+        : { normalizedUrl: imageUrl, credit: "Fixture Photographer", illustration: false } });
+    expect(article?.image.renditions.map(rendition => rendition.role).sort())
+      .toEqual(["article-lead", "card-wide", "portrait", "small-wide", "thumb"]);
     expect(article?.publisher.publishedAt).toBe(Date.parse(publisherDate));
     expect(article?.releasedAt).toBeGreaterThanOrEqual(initial);
     expect(fullLanguages).toEqual(["en"]);
     expect(JSON.stringify(article)).toContain(url);
-    expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
     expect(requests).not.toContain("https://news.mit.edu/2026/community-celebration-1102");
     expect(JSON.stringify(cards.cards)).not.toContain("community celebration");
     expect(schemas).toEqual(expect.arrayContaining(["editorial_summary_v2", "editorial_full_v2", "editorial_image", "article_edition_v2", "article_editioncheck_v2"]));
     expect(await worker.tick()).toMatchObject({ status: "ran" });
     expect(await worker.tick()).toMatchObject({ status: "coalesced" });
     expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(1);
-    if (!pauseTranslation && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
+    if (!pauseTranslation && !undersizedLead && !useIndex && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
       const workspace = await copyForMobileTest();
       try {
         expect(await processExit(nextProcess(workspace.app, ["build", "--webpack"]))).toBe(0);
