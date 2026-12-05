@@ -7,6 +7,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       npm run worker -- release-tick --policy-version VERSION [--file FILE]");
   console.log("       npm run worker -- read-broker --file FILE (requires DOBROVINKY_READ_BROKER_SOCKET and DOBROVINKY_CURSOR_SECRET)");
   console.log("       npm run worker -- sqlite-wal-anchor --file FILE");
+  console.log("       dobrovinky-worker sqlite-snapshot --file FILE --output FILE (requires the packaged maintenance gate)");
   console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]");
 } else {
   try {
@@ -40,6 +41,15 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
         await runSqliteWalAnchorCli(process.argv.slice(3));
       } catch (error) {
         if (!(error instanceof SqliteWalAnchorError)) throw error;
+        console.error(error.message);
+        process.exitCode = 1;
+      }
+    } else if (process.argv[2] === "sqlite-snapshot") {
+      const { SqliteSnapshotError, runSqliteSnapshotCli } = await import("./operations/sqlite-snapshot.ts");
+      try {
+        console.log(JSON.stringify(await runSqliteSnapshotCli(process.argv.slice(3))));
+      } catch (error) {
+        if (!(error instanceof SqliteSnapshotError)) throw error;
         console.error(error.message);
         process.exitCode = 1;
       }

@@ -6,6 +6,9 @@ command=${1:-}
 shift
 admission=unfenced
 case "$command" in
+  sqlite-snapshot)
+    admission=exclusive
+    ;;
   ingestion-status|ingestion-activity|read-broker|sqlite-wal-anchor)
     ;;
   *)
@@ -37,7 +40,7 @@ configured_file() {
   done
 }
 
-if [ "$admission" = shared ]; then
+if [ "$admission" != unfenced ]; then
   configured_file "$@"
 fi
 
@@ -60,7 +63,7 @@ else
   set -- node --import tsx worker/index.mjs "$command" "$@"
 fi
 
-if [ "$admission" = shared ]; then
-  exec /usr/local/bin/dobrovinky-maintenance shared "$database" -- "$@"
+if [ "$admission" != unfenced ]; then
+  exec /usr/local/bin/dobrovinky-maintenance "$admission" "$database" -- "$@"
 fi
 exec "$@"
