@@ -860,3 +860,5 @@ D-040 confines production local image delivery to exact renditions recorded at p
 D-041 defers the off-host destination until backup size is measured. T-502 uses the exact encrypted synthetic generation, a read-only pilot inventory and the retention projection to inform that choice. Verify destination headroom and an authorized recovery before production operation. [Backup sizing](docs/tasks/T-502-off-host-recovery-options.md#backup-size-measurement--2026-12-05)
 
 D-043 replaces the earlier retention target with two verified full encrypted backups off-host, including stored images. Stage one backup at a time on Hetzner. Plan for a replacement upload to overlap the two retained copies until verified. [Retention and sizing](docs/tasks/T-502-off-host-recovery-options.md#retention-and-capacity--2026-12-05)
+
+D-044 approves the independently checked Tatras discovery story as the real lead on the disposable T-504 demo, with the other samples clearly labelled as fiction. Use the existing D-037 route, reader and fixture rollback. Production activation has its own approval. [Demo preflight](docs/tasks/T-504-hetzner-readiness.md)
