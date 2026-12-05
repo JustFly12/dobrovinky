@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { createServer } from "node:net";
 import { randomBytes } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
+import { chromium, expect as browserExpect } from "@playwright/test";
 import sharp from "sharp";
 import { expect, it } from "vitest";
 import { createMigrator } from "../../lib/db/migrator";
@@ -180,7 +181,7 @@ it.each([
     expect(await worker.tick()).toMatchObject({ status: "ran" });
     expect(await worker.tick()).toMatchObject({ status: "coalesced" });
     expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(1);
-    if (!pauseTranslation && !undersizedLead && !useIndex && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
+    if ((usedFallback || (!pauseTranslation && !undersizedLead && !useIndex)) && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
       const workspace = await copyForMobileTest();
       try {
         expect(await processExit(nextProcess(workspace.app, ["build", "--webpack"]))).toBe(0);
@@ -198,10 +199,39 @@ it.each([
           const homeHtml = await home.text();
           expect(homeHtml).toContain("Knihovna sestavila komunitní dalekohled");
           expect(homeHtml).not.toContain("A community celebration");
-          const detail = await fetch(server.url + "/clanek/" + cards.cards[0].slug);
+          const articleUrl = server.url + "/clanek/" + cards.cards[0].slug;
+          const detail = await fetch(articleUrl);
           expect(detail.status).toBe(200);
           const detailHtml = await detail.text();
           for (const text of [...paragraphs, ...condensed, "Zkrácená česká verze článku.", url, publisherDate]) expect(detailHtml).toContain(text);
+          if (usedFallback) {
+            const browser = await chromium.launch();
+            try {
+              const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+              await page.route("**/*", route => new URL(route.request().url()).origin === server.url ? route.continue() : route.abort());
+              expect((await page.goto(articleUrl))?.status()).toBe(200);
+              const figure = page.locator("article figure");
+              const credit = figure.locator("figcaption");
+              const sourceCaptions = page.locator("article [data-caption]");
+              const checkCaptions = async (text: string, language: string) => {
+                await browserExpect(credit).not.toContainText("Fixture Photographer");
+                await browserExpect(credit.getByRole("link", { name: "Fixture Observatory Archive" })).toHaveAttribute("href", fallback.sourcePageUrl);
+                await browserExpect(credit.getByRole("link", { name: "CC0 1.0" })).toHaveAttribute("href", fallback.licenseUrl);
+                await browserExpect(figure.getByRole("img")).toHaveAccessibleDescription("Ilustrační foto");
+                await browserExpect(figure.locator("[data-caption]")).toHaveCount(0);
+                await browserExpect(page.getByText("Popisky fotografií ze zdrojového článku:", { exact: true })).toBeVisible();
+                await browserExpect(sourceCaptions).toHaveText(text);
+                await browserExpect(sourceCaptions).toHaveAttribute("lang", language);
+                await browserExpect(page).toHaveURL(articleUrl);
+                expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+              };
+              await checkCaptions("Foto: Fixture Photographer", "cs");
+              await page.getByRole("button", { name: "Originál (angličtina)" }).click();
+              await checkCaptions("Photo: Fixture Photographer", "en");
+              await page.getByRole("button", { name: "Čeština" }).click();
+              await checkCaptions("Foto: Fixture Photographer", "cs");
+            } finally { await browser.close(); }
+          }
         } finally { await server.stop(); }
       } finally { await workspace.cleanup(); }
     }

@@ -15,6 +15,8 @@ export default function Article({ photo, publisher, czech, translated, notice, f
 }) {
   const [original, setOriginal] = useState(false);
   const version = original && translated ? translated.original : czech;
+  const captions = version.captions.join(' · ');
+  const separateSourceCaptions = Boolean(photo.illustrationCaption) && !fixture;
   return <main className={styles.main}>
     <article>
       <div className={styles.intro}>
@@ -38,7 +40,7 @@ export default function Article({ photo, publisher, czech, translated, notice, f
           {photo.illustrationCaption && <span id="article-photo-type" className={styles.illustration}>{photo.illustrationCaption}</span>}
         </div>
         <figcaption>
-          {version.captions.length > 0 && <><span data-caption lang={version.language}>{version.captions.join(' · ')}</span>{' '}</>}
+          {captions && !separateSourceCaptions && <><span data-caption lang={version.language}>{captions}</span>{' '}</>}
           <span>Foto: <a href={photo.sourceUrl}>{photo.credit}</a></span>
           {!fixture && photo.creator && !photo.credit.includes(photo.creator) && <>{' · '}{photo.creator}</>}
           {!fixture && photo.license && <>{' · '}{photo.licenseUrl ? <a href={photo.licenseUrl}>{photo.license}</a> : photo.license}</>}
@@ -48,6 +50,10 @@ export default function Article({ photo, publisher, czech, translated, notice, f
         <p className={styles.perex} data-perex>{version.perex}</p>
         <div className={styles.body} data-body>{version.paragraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)}</div>
       </div>
+      {captions && separateSourceCaptions && <p className={styles.sourceCaptions}>
+        <strong>Popisky fotografií ze zdrojového článku:</strong>{' '}
+        <span data-caption lang={version.language}>{captions}</span>
+      </p>}
     </article>
   </main>;
 }

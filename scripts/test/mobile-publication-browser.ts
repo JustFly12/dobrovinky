@@ -55,8 +55,12 @@ export async function checkPublicationImages(url: string, projection: 'current' 
         await expect(page.getByRole('img', { name: illustrativeAlt })).toBeVisible();
         await expect(page.locator('figure').getByText(photoType, { exact: true })).toBeVisible();
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+        const sourceCaptions = page.locator('article [data-caption]');
+        await expect(page.locator('figure [data-caption]')).toHaveCount(0);
+        await expect(sourceCaptions).toHaveText('Popisek ilustračního obrázku. · Druhý popisek fotografie.');
         await page.getByRole('button', { name: 'Originál (angličtina)' }).click();
-        await expect(page.locator('figcaption [data-caption]')).toHaveText('Synthetic illustration. · Second photo caption.');
+        await expect(sourceCaptions).toHaveText('Synthetic illustration. · Second photo caption.');
+        await expect(page.locator('figure [data-caption]')).toHaveCount(0);
         await expect(page.locator('figure').getByText(photoType, { exact: true })).toBeVisible();
 
         await page.goto(url + '/clanek/restore-survivor');
