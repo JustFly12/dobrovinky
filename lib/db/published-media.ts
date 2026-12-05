@@ -1,5 +1,5 @@
 import type { Row, Session } from "./connection";
-import { digest, first, num, str } from "./store";
+import { digest, first, num, optionalStr, str } from "./store";
 import { renditionRoles, type RenditionInput } from "./types";
 
 // Keep this fingerprint stable for migration 0012 and previously committed image reviews.
@@ -12,6 +12,15 @@ export async function insertPublishedMediaGrant(tx: Session, rendition: Row) {
   await tx.run(`INSERT INTO public_media_grant (digest,role,object_key,bytes) VALUES (?,?,?,?)
     ON CONFLICT(digest,role,object_key) DO NOTHING`,
     [str(rendition, "digest"), str(rendition, "role"), str(rendition, "object_key"), num(rendition, "bytes")]);
+}
+
+function hasHistoricalDeliveryBinding(rendition: Row) {
+  const origin = optionalStr(rendition, "delivery_origin");
+  if (!origin) return false;
+  const parsed = URL.parse(origin);
+  // Migration 0012 recognizes the schema-11 origin-only delivery contract.
+  return parsed?.protocol === "https:" && parsed.origin === origin &&
+    rendition.url === `${origin}/${str(rendition, "digest")}/${str(rendition, "role")}.webp`;
 }
 
 // Called only by migration 0012. Projection rebuilds and release retries must never rerun it.
@@ -28,7 +37,7 @@ export async function backfillPublishedMediaGrants(tx: Session) {
   for (const release of releases) {
     const imageId = str(release, "image_id");
     // Include unavailable roles when verifying the old manifest, but grant only retained verified objects.
-    const rows = await tx.query(`SELECT r.role,r.object_key,r.url,r.digest,r.bytes,r.width,r.height,r.recipe_version,
+    const rows = await tx.query(`SELECT r.role,r.object_key,r.url,r.digest,r.bytes,r.width,r.height,r.recipe_version,r.delivery_origin,
         (r.verified=1 AND o.state='ready' AND o.digest=r.digest AND o.bytes=r.bytes
           AND o.verified_at IS NOT NULL AND o.created_at<=?) AS retained
       FROM rendition r JOIN stored_object o ON o.key=r.object_key WHERE r.image_id=? ORDER BY r.role`,
@@ -37,7 +46,7 @@ export async function backfillPublishedMediaGrants(tx: Session) {
       str(release, "extraction_digest"), imageId, str(release, "image_digest"), rows,
     )) continue;
     for (const rendition of rows) {
-      if (rendition.retained === 1) await insertPublishedMediaGrant(tx, rendition);
+      if (rendition.retained === 1 && hasHistoricalDeliveryBinding(rendition)) await insertPublishedMediaGrant(tx, rendition);
     }
   }
 }

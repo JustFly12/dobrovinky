@@ -149,11 +149,21 @@ function mediaRenditions(set: string, bucket = "bucket"): RenditionInput[] {
   });
 }
 
-async function granted(f: Awaited<ReturnType<typeof fixture>>, rendition: Pick<RenditionInput, "digest" | "role" | "objectKey">) {
+async function granted(f: Pick<Awaited<ReturnType<typeof fixture>>, "target">, rendition: Pick<RenditionInput, "digest" | "role" | "objectKey">) {
   const { lookupPublishedMediaGrant } = await import("../../lib/db/published-media");
   const db = connect(f.target, "reader");
   try { return await db.read(tx => lookupPublishedMediaGrant(tx, rendition)); }
   finally { db.close(); }
+}
+
+function bindHistoricalImageReview(db: DatabaseSync, id: string) {
+  const imageId = "img-" + id;
+  const { extractionDigest } = db.prepare("SELECT digest AS extractionDigest FROM extraction WHERE id=?").get("extract-" + id)!;
+  const manifest = db.prepare(`SELECT role,object_key,url,digest,bytes,width,height,recipe_version
+    FROM rendition WHERE image_id=? ORDER BY role`).all(imageId).map(row => Object.values(row));
+  // Schema 2 reviewed the manifest URL verbatim alongside the verified object metadata.
+  db.prepare("UPDATE review SET digest=? WHERE id=?")
+    .run(sha(JSON.stringify([extractionDigest, imageId, sha(id), manifest])), "img-review-" + id);
 }
 
 it("deduplicates discovery aliases and atomically advances only a successful poll watermark", async () => {
@@ -275,12 +285,14 @@ it("grants exactly the five ready roles only when a scheduled article actually r
   } finally { db.close(); }
 });
 
-it("migrates only exact schema-11 release evidence, including already withdrawn articles, once", async () => {
-  const f = await fixture();
+it("migrates only exact verified schema-11 release evidence, including already withdrawn articles, once", async () => {
+  const f = await fixture(2 * 3_600_000);
   await sources(f);
-  const [historical, changed, held, scheduledOnly, mismatched] = ["historical", "historical-edited", "held", "scheduled", "wrong-use"]
+  const [historical, changed, held, scheduledOnly, mismatched, invalidDelivery] = [
+    "historical", "historical-edited", "held", "scheduled", "wrong-use", "invalid-delivery",
+  ]
     .map(id => ({ id, media: mediaRenditions(id) }));
-  for (const entry of [historical, changed, mismatched]) {
+  for (const entry of [historical, changed, mismatched, invalidDelivery]) {
     const article = await prepare(f, entry.id, { renditions: entry.media });
     const scheduled = await schedule(f, article.id, article.revision);
     await publish(f, article.id, scheduled.revision);
@@ -303,6 +315,18 @@ it("migrates only exact schema-11 release evidence, including already withdrawn 
     const replacement = held.media[0];
     db.prepare("UPDATE rendition SET digest=?,object_key=?,url=? WHERE image_id=? AND role='thumb'")
       .run(replacement.digest, replacement.objectKey, replacement.url, "img-" + changed.id);
+    // Match the reviewed manifest while breaking individual stored delivery bindings.
+    const invalidImage = "img-" + invalidDelivery.id;
+    db.prepare("UPDATE rendition SET delivery_origin=? WHERE image_id=? AND role='thumb'")
+      .run("https://unrelated.example.org", invalidImage);
+    db.prepare("UPDATE rendition SET url=? WHERE image_id=? AND role='portrait'")
+      .run(invalidDelivery.media[1].url.replace("/portrait.webp", "/thumb.webp"), invalidImage);
+    const pathOrigin = mediaOrigin + "/nested";
+    db.prepare("UPDATE rendition SET delivery_origin=?,url=? WHERE image_id=? AND role='small-wide'")
+      .run(pathOrigin, invalidDelivery.media[2].url.replace(mediaOrigin, pathOrigin), invalidImage);
+    db.prepare("UPDATE rendition SET url=? WHERE image_id=? AND role='card-wide'")
+      .run(invalidDelivery.media[3].url.replace(invalidDelivery.media[3].digest, invalidDelivery.media[0].digest), invalidImage);
+    bindHistoricalImageReview(db, invalidDelivery.id);
     db.prepare(`INSERT INTO public_article (id,slug,category_id,release_seq,released_at,headline,perex,
       image,publisher,czech,original,translation_notice,delivery_verified)
       SELECT ?,?,category_id,100,released_at,headline,perex,?,publisher,czech,original,translation_notice,1
@@ -315,6 +339,8 @@ it("migrates only exact schema-11 release evidence, including already withdrawn 
     expect(await granted(f, historical.media[2])).toBeNull();
     for (const entry of [changed, held, scheduledOnly, mismatched]) expect(await granted(f, entry.media[0])).toBeNull();
     expect(await granted(f, changed.media[1])).toBeNull();
+    for (const rendition of invalidDelivery.media.slice(0, 4)) expect(await granted(f, rendition)).toBeNull();
+    expect(await granted(f, invalidDelivery.media[4])).toBe(invalidDelivery.media[4].bytes);
 
     db.prepare("UPDATE stored_object SET bytes=bytes-1 WHERE key=?").run(historical.media[1].objectKey);
     expect(await migrator.migrate()).toEqual({ from: 12, to: 12, applied: [] });
@@ -651,10 +677,12 @@ it("authorizes compatible in-flight PUT/COPY attempts but rejects different byte
 it("restores surviving publication across an adapter revision while replaying a separate withdrawal", async () => {
   const f = await fixture();
   await sources(f);
-  const older = await prepare(f, "older-adapter", { language: "en" });
+  const survivingMedia = mediaRenditions("older-adapter");
+  const withdrawnMedia = mediaRenditions("withdraw-on-restore");
+  const older = await prepare(f, "older-adapter", { language: "en", renditions: survivingMedia });
   await publish(f, older.id, (await schedule(f, older.id, older.revision)).revision);
   f.advance(900_000);
-  const withdrawn = await prepare(f, "withdraw-on-restore", { sourceId: "link-two", publisherId: "q" });
+  const withdrawn = await prepare(f, "withdraw-on-restore", { sourceId: "link-two", publisherId: "q", renditions: withdrawnMedia });
   await publish(f, withdrawn.id, (await schedule(f, withdrawn.id, withdrawn.revision)).revision);
   const held = await prepare(f, "held-on-restore");
   await f.writer.putSource({ id: "link-one", kind: "link", adapterKey: "link-one", adapterVersion: "v2",
@@ -669,6 +697,7 @@ it("restores surviving publication across an adapter revision while replaying a 
   expect(await f.reader.getArticle(older.id)).toEqual(oldArticle);
   expect(await f.reader.getArticle(withdrawn.id)).toBeNull();
   expect(await f.reader.getArticle(held.id)).toBeNull();
+  for (const rendition of [...survivingMedia, ...withdrawnMedia]) expect(await granted(f, rendition)).toBe(rendition.bytes);
 });
 
 it("rejects a translation crossed with another extraction, review or evaluated payload", async () => {
@@ -763,18 +792,20 @@ it("rechecks frozen translation evidence after scheduling", async () => {
   expect(await f.reader.getArticle(a.id)).toBeNull();
 });
 
-it("restores a real v2 database without re-exposing its unbound foreign publication", async () => {
+it("restores a real v2 database without backfilling grants from its unverified delivery URLs", async () => {
   const f = await fixture(2 * 3_600_000);
   await sources(f);
   const { createWriter, computeTranslationEvidenceDigest } = await import("../../lib/db/writer");
   const { createReader } = await import("../../lib/db/reader");
-  const foreign = await prepare(f, "legacy-foreign", { language: "en", amendTranslation(translation) {
+  const foreignMedia = mediaRenditions("legacy-foreign");
+  const nativeMedia = mediaRenditions("legacy-native");
+  const foreign = await prepare(f, "legacy-foreign", { language: "en", renditions: foreignMedia, amendTranslation(translation) {
     translation.paragraphs[0] = "Údaj z jiného příběhu.";
     translation.fidelityDigest = computeTranslationEvidenceDigest(translation);
   } });
   await publish(f, foreign.id, (await schedule(f, foreign.id, foreign.revision)).revision);
   f.advance(900_000);
-  const native = await prepare(f, "legacy-native");
+  const native = await prepare(f, "legacy-native", { renditions: nativeMedia });
   await publish(f, native.id, (await schedule(f, native.id, native.revision)).revision);
   f.advance(2_700_000);
   await f.writer.featureHour(f.fence, f.clock(), [native.id, foreign.id]);
@@ -795,6 +826,13 @@ it("restores a real v2 database without re-exposing its unbound foreign publicat
       const columns = legacy.prepare(`PRAGMA main.table_info(${name})`).all().map(column => String(column.name)).join(",");
       legacy.exec(`DELETE FROM main.${name}; INSERT INTO main.${name} (${columns}) SELECT ${columns} FROM fixture.${name}`);
     }
+    // Schema 2 admitted this mutable external URL even though the object had unrelated local bytes.
+    const mutableUrl = "https://legacy.example.org/latest.webp?v=fixture";
+    legacy.prepare("UPDATE rendition SET url=? WHERE image_id=? AND role='thumb'").run(mutableUrl, "img-" + foreign.id);
+    bindHistoricalImageReview(legacy, foreign.id);
+    legacy.prepare(`UPDATE public_article SET image=json_set(image,(
+        SELECT e.fullkey || '.url' FROM json_each(image,'$.renditions') e WHERE json_extract(e.value,'$.role')='thumb'
+      ),?) WHERE id=?`).run(mutableUrl, foreign.id);
     legacy.exec("COMMIT");
     expect(legacy.prepare("SELECT json_extract(czech,'$.paragraphs[0]') AS paragraph FROM public_article WHERE id=?")
       .get(foreign.id)?.paragraph).toBe("Údaj z jiného příběhu.");
@@ -805,6 +843,14 @@ it("restores a real v2 database without re-exposing its unbound foreign publicat
   const reader = createReader(target);
   closes.push(() => reader.close(), () => writer.close());
   expect(await reader.getArticle(foreign.id)).toBeNull();
+  const quarantined = new DatabaseSync(target.filename, { readOnly: true });
+  try {
+    expect(quarantined.prepare("SELECT delivery_verified FROM public_article WHERE id=?").get(foreign.id))
+      .toMatchObject({ delivery_verified: 0 });
+    expect(quarantined.prepare("SELECT delivery_origin FROM rendition WHERE image_id=? AND role='thumb'").get("img-" + native.id))
+      .toMatchObject({ delivery_origin: null });
+  } finally { quarantined.close(); }
+  for (const rendition of [...foreignMedia, ...nativeMedia]) expect(await granted({ target }, rendition)).toBeNull();
   const fence = (await writer.claim({ job: "restore", owner: "operator", dueAt: f.clock(), ttlMs: 3_600_000 }))!;
   const wrong = createWriter(target, { clock: f.clock, mediaDeliveryOrigin: "https://wrong.example.org" });
   closes.push(() => wrong.close());
