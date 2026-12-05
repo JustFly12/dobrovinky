@@ -92,7 +92,7 @@ function openJournal(path: string, kind: 'attempts' | 'withdrawals') {
   }
 }
 
-function describeFsyncedFile(fd: number) {
+export function describeFsyncedFile(fd: number) {
   const reference = fstatSync(fd, { bigint: true });
   if (!reference.isFile() || reference.nlink !== 1n || reference.uid !== BigInt(process.geteuid!()) ||
       (reference.mode & 0o7777n) !== 0o600n || reference.size > BigInt(Number.MAX_SAFE_INTEGER)) {
@@ -115,7 +115,7 @@ function describeFsyncedFile(fd: number) {
   return { bytes, sha256: hash.digest('hex') };
 }
 
-function writePrivateFile(path: string, data: Buffer) {
+export function writePrivateFile(path: string, data: Buffer) {
   const fd = openSync(path, 'wx+', 0o600);
   try {
     writeFileSync(fd, data);
@@ -127,7 +127,12 @@ function writePrivateFile(path: string, data: Buffer) {
   } finally { closeSync(fd); }
 }
 
-async function capture(filename: string, output: string, attemptsPath: string, withdrawalPath: string) {
+type CapturedCutoff = { receiptSha256: string; verifySources: () => void };
+
+async function capture<T>(
+  filename: string, output: string, attemptsPath: string, withdrawalPath: string,
+  after: (cutoff: CapturedCutoff) => T | Promise<T>,
+) {
   const original = sourceFile(filename);
   availableDestination(filename, output);
   return withSqliteSnapshot(filename, original, async copy => {
@@ -157,23 +162,28 @@ async function capture(filename: string, output: string, attemptsPath: string, w
             withdrawals: withdrawals.copy(output),
           };
 
-          const staging = mkdtempSync(join(parent, '.backup-cutoff-'));
-          try {
-            const stagedReceipt = join(staging, 'receipt.tmp');
-            const receiptData = Buffer.from(JSON.stringify(receipt) + '\n');
-            const { sha256 } = writePrivateFile(stagedReceipt, receiptData);
-            syncPath(output);
-            syncPath(parent);
+          function verifySources() {
             verifySource();
             attempts.verify();
             withdrawals.verify();
             assertExclusiveAdmission(filename);
+          }
+
+          const staging = mkdtempSync(join(parent, '.backup-cutoff-'));
+          let receiptSha256: string;
+          try {
+            const stagedReceipt = join(staging, 'receipt.tmp');
+            const receiptData = Buffer.from(JSON.stringify(receipt) + '\n');
+            ({ sha256: receiptSha256 } = writePrivateFile(stagedReceipt, receiptData));
+            syncPath(output);
+            syncPath(parent);
+            verifySources();
             linkSync(stagedReceipt, join(output, 'receipt.json'));
             unlinkSync(stagedReceipt);
             syncPath(output);
             published = true;
-            return { receiptSha256: sha256 };
           } finally { rmSync(staging, { recursive: true, force: true }); }
+          return await after({ receiptSha256, verifySources });
         } finally {
           if (!published) rmSync(output, { recursive: true, force: true });
         }
@@ -182,11 +192,7 @@ async function capture(filename: string, output: string, attemptsPath: string, w
   });
 }
 
-export async function runBackupCutoffCli(args: string[]) {
-  const [fileFlag, filename, outputFlag, output] = args;
-  if (args.length !== 4 || fileFlag !== '--file' || !filename || outputFlag !== '--output' || !output) {
-    throw new SqliteSnapshotError('backup-cutoff requires --file FILE --output DIRECTORY');
-  }
+export async function withBackupCutoff<T>(filename: string, output: string, after: (cutoff: CapturedCutoff) => T | Promise<T>) {
   assertExclusiveAdmission(filename);
 
   const attemptsPath = process.env.DOBROVINKY_JOURNAL_PATH;
@@ -198,9 +204,17 @@ export async function runBackupCutoffCli(args: string[]) {
     throw new SqliteSnapshotError('Backup cutoff requires the distinct configured model/object journal and a separate output tree');
   }
   try {
-    return await capture(filename, output, attemptsPath, withdrawalPath);
+    return await capture(filename, output, attemptsPath, withdrawalPath, after);
   } catch (error) {
     if (error instanceof SqliteSnapshotError) throw error;
     throw new SqliteSnapshotError('Backup cutoff failed. Verify the private journal paths, frames and output.');
   }
+}
+
+export async function runBackupCutoffCli(args: string[]) {
+  const [fileFlag, filename, outputFlag, output] = args;
+  if (args.length !== 4 || fileFlag !== '--file' || !filename || outputFlag !== '--output' || !output) {
+    throw new SqliteSnapshotError('backup-cutoff requires --file FILE --output DIRECTORY');
+  }
+  return withBackupCutoff(filename, output, ({ receiptSha256 }) => ({ receiptSha256 }));
 }

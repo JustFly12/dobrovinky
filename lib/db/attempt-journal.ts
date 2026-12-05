@@ -110,7 +110,9 @@ function asWithdrawal(entry: AttemptJournalEntry): WithdrawalEntry {
   return entry;
 }
 
-export function readJournalCutoff(fd: number, journal: "attempts" | "withdrawals") {
+export function readJournalCutoff(
+  fd: number, journal: "attempts" | "withdrawals", onCompleteFrame?: (entry: AttemptJournalEntry) => void,
+) {
   const size = checkFile(fd);
   if (size > maxJournalBytes) throw new Error("Attempt journal exceeds bound");
   const data = Buffer.alloc(size);
@@ -126,12 +128,14 @@ export function readJournalCutoff(fd: number, journal: "attempts" | "withdrawals
     if ((journal === "withdrawals") !== (entry.kind === "withdrawal")) {
       throw new Error("Unexpected entry kind for journal cutoff");
     }
+    return entry;
   }
 
   let start = 0;
   let completeFrames = 0;
   for (let end = data.indexOf(10); end !== -1; end = data.indexOf(10, start)) {
-    verifyFrame(data.subarray(start, end));
+    const entry = verifyFrame(data.subarray(start, end));
+    onCompleteFrame?.(entry);
     start = end + 1;
     completeFrames++;
   }

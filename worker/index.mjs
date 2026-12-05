@@ -9,6 +9,7 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
   console.log("       npm run worker -- sqlite-wal-anchor --file FILE");
   console.log("       dobrovinky-worker sqlite-snapshot --file FILE --output FILE (requires the packaged maintenance gate)");
   console.log("       dobrovinky-worker backup-cutoff --file FILE --output DIRECTORY (requires the packaged maintenance gate)");
+  console.log("       dobrovinky-worker backup-generation --file FILE --output DIRECTORY [--recover]");
   console.log("       npm run worker -- withdraw --file FILE --article ID --reason TEXT --request-id UUID [--recover-tail]");
 } else {
   try {
@@ -54,11 +55,13 @@ if (process.argv.length === 2 || process.argv[2] === "--help") {
         console.error(error.message);
         process.exitCode = 1;
       }
-    } else if (process.argv[2] === "backup-cutoff") {
-      const { runBackupCutoffCli } = await import("./operations/backup-cutoff.ts");
+    } else if (["backup-cutoff", "backup-generation"].includes(process.argv[2])) {
       const { SqliteSnapshotError } = await import("./operations/sqlite-snapshot.ts");
       try {
-        console.log(JSON.stringify(await runBackupCutoffCli(process.argv.slice(3))));
+        const run = process.argv[2] === "backup-cutoff" ?
+          (await import("./operations/backup-cutoff.ts")).runBackupCutoffCli :
+          (await import("./operations/backup-generation.ts")).runBackupGenerationCli;
+        console.log(JSON.stringify(await run(process.argv.slice(3))));
       } catch (error) {
         if (!(error instanceof SqliteSnapshotError)) throw error;
         console.error(error.message);
