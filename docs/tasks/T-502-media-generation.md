@@ -135,6 +135,17 @@ Run `scripts/test/local-backup-generation.sh` through the same
 network-disabled Linux amd64 fixture runner, along with
 `local-backup-cutoff.sh` and `local-sqlite-snapshot.sh`.
 
+On 2026-12-05 the corrected `104a064` package passed the generation fault
+matrix in an isolated Linux amd64 image with Node 22.23.5 and fixture-only
+`NODE_OPTIONS=--jitless` under emulation. The hub built and verified image
+`sha256:df8956d4e6eaf684c6bfba48f635e6d3f4a6491229ede36a61180a2b8714577f`.
+Independent review passed 40 database and journal tests and exercised the
+damaged-ancestor rejection through all three packaged capture commands. The
+first `c07c067` revision accepted a conflicting object journal frame and
+permitted nested writes to a finalized generation. Its artifacts were
+disposable fixtures. The corrected image passed all 458 archive-enabled
+tests against its source. Native execution and full restore remain open.
+
 The generation fixture checks shared held renditions, grant-only media,
 old pins, invalid ready files, unresolved operations and gate contention.
 It kills the worker during cutoff receipt publication, during media copy,
