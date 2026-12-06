@@ -4561,6 +4561,93 @@ type WburPhotoEssayState = {
   nprTranscriptID: unknown;
 };
 
+const chicagoAltgeldUrl =
+  "https://chicago.suntimes.com/news/2026/12/05/the-city-is-for-everyone-volunteers-help-light-up-altgeld-gardens-for-the-holidays";
+
+function chicagoAltgeldCaption(figure: Element, raw: string, visible: Element[]) {
+  const [anchor, picture, content, other] = figure.children.filter(isElement);
+  const [caption, divider, credit, extra] = content ? content.children.filter(isElement) : [];
+  const source = firstText(credit);
+  const label = firstText(caption);
+  if (figure.name !== "figure" || !hasClass(figure, "Figure") ||
+      anchor?.name !== "a" || !hasClass(anchor, "AnchorLink") || firstText(anchor) || picture?.name !== "picture" ||
+      !content || !hasClass(content, "Figure-content") || other ||
+      caption?.name !== "figcaption" || !hasClass(caption, "Figure-caption") || !label ||
+      divider?.name !== "span" || !hasClass(divider, "line") || divider.children.length ||
+      !credit || !hasClass(credit, "Figure-credit") || source !== "Pat Nabong/Sun-Times" || extra ||
+      ![figure, content, caption, credit].every(node => visible.includes(node) && closed(node, raw)) ||
+      plainText(figure, node => excluded(node) || node === caption || node === credit)) return undefined;
+  // The first inline caption repeats the credit already supplied in the adjacent credit field.
+  const creditSuffix = ` | ${source}`;
+  return `${label.endsWith(creditSuffix) ? label.slice(0, -creditSuffix.length) : label} (Photo: ${source})`;
+}
+
+function chicagoAltgeldArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, chicagoAltgeldUrl,
+    "7f94df891b2f722baa34f94272fa5dbdca95ed26c38ef036aaf897dc0e52417d");
+  const [schema, otherSchema] = schemas;
+  const published = "2026-12-06T03:10:00Z";
+  const updated = "2026-12-06T03:10:46.380Z";
+  const authorUrl = "https://chicago.suntimes.com/kyra-senese-for-the-sun-times";
+  const byline = "Kyra Senese";
+  if (!meta || meta("og:site_name") !== "Chicago Sun-Times" || meta("article:section") !== "News" ||
+      meta("article:author") !== authorUrl || meta("article:published_time") !== published ||
+      meta("article:modified_time") !== updated || schema?.["@type"] !== "Article" || otherSchema ||
+      schema.url !== chicagoAltgeldUrl || pageIdentity(schema.mainEntityOfPage) !== chicagoAltgeldUrl ||
+      schema.datePublished !== published || schema.dateModified !== updated || authorList(schema.author) !== byline) return undefined;
+
+  const unique = (name: string) => {
+    const [match, other] = visible.filter(node => hasClass(node, name));
+    return match && !other && closed(match, raw) ? match : undefined;
+  };
+  const main = unique("Page-main");
+  const articleBody = unique("Page-articleBody");
+  const root = unique("RichTextArticleBody");
+  const lead = unique("Page-lead");
+  const title = unique("Page-headline");
+  const deck = unique("Page-subHeadline");
+  const author = unique("AuthorByline-InPage");
+  const date = unique("Page-datePublished");
+  const [timestamp, otherTimestamp] = date ? elements(date, node => node.name === "bsp-timestamp") : [];
+  const [authorLink, otherAuthorLink] = author ? author.children.filter(isElement) : [];
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const publishedAt = Date.parse(published);
+  if (main?.name !== "main" || !articleBody || articleBody.parent !== main || !root || root.parent !== articleBody ||
+      !hasClass(root, "RichTextBody") || hasDirectText(root) || !lead || !within(lead, node => node === main) ||
+      title?.name !== "h1" || !headline || headline !== meta("og:title") || headline !== schema.headline ||
+      deck?.name !== "h2" || deck.parent !== title.parent || !perex || perex !== meta("og:description") || perex !== schema.description ||
+      !author || firstText(author) !== byline || authorLink?.name !== "a" || authorLink.attribs.href !== authorUrl || otherAuthorLink ||
+      !timestamp || timestamp.attribs["data-timestamp"] !== String(publishedAt) || otherTimestamp) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const ads = [3, 4, 9, 15, 16, 21, 26, 27, 33].map(index => blocks[index]);
+  const inlineMedia = [blocks[12], blocks[28]];
+  const reporting = blocks.filter(node => !ads.includes(node) && !inlineMedia.includes(node));
+  if (blocks.length !== 37 || !blocks.every(node => visible.includes(node) && closed(node, raw)) ||
+      !reporting.every(node => node.name === "p" && !!firstText(node))) return undefined;
+  for (const slot of ads) {
+    const [container, other] = slot.children.filter(isElement);
+    if (slot.name !== "div" || !hasClass(slot, "RTEAdModule") || container?.name !== "div" || !hasClass(container, "HTLAds") ||
+        other || container.children.length || hasDirectText(slot) || !closed(container, raw)) return undefined;
+  }
+  const [hero, otherHero] = lead.children.filter(isElement);
+  if (!hero || otherHero) return undefined;
+  const figures = [hero];
+  for (const media of inlineMedia) {
+    const [item, extra] = media.children.filter(isElement);
+    const [figure, otherFigure] = item ? item.children.filter(isElement) : [];
+    if (!hasClass(media, "Enhancement") || !item || !hasClass(item, "Enhancement-item") || extra ||
+        !figure || otherFigure || !closed(item, raw) || hasDirectText(media) || hasDirectText(item)) return undefined;
+    figures.push(figure);
+  }
+  const captions = figures.map(figure => chicagoAltgeldCaption(figure, raw, visible));
+  const body = contentOf(reporting);
+  if (body.paragraphs.length !== 26 || !captions.every((caption): caption is string => !!caption)) return undefined;
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body: { ...body, captions } };
+}
+
 const stvLochNessBeaversUrl =
   "https://news.stv.tv/highlands-islands/beavers-return-to-waters-around-loch-ness-after-500-years-in-major-milestone";
 
@@ -5031,6 +5118,9 @@ export function extractArticle(
   const irozhlasArchive = discovered ? irozhlasNewsArchives.get(url.href) : undefined;
   const irozhlas = irozhlasArchive ? irozhlasNewsArchive(bytes, irozhlasArchive, raw, url, html, nodes, visible, schemas) : undefined;
   if (irozhlasArchive && !irozhlas) return hold("partial-extraction");
+  const chicagoAltgeldTemplate = discovered && url.href === chicagoAltgeldUrl;
+  const chicagoAltgeld = chicagoAltgeldTemplate ? chicagoAltgeldArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (chicagoAltgeldTemplate && !chicagoAltgeld) return hold("partial-extraction");
   const stvBeaversTemplate = discovered && url.href === stvLochNessBeaversUrl;
   const stvBeavers = stvBeaversTemplate ? stvLochNessBeaversArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (stvBeaversTemplate && !stvBeavers) return hold("partial-extraction");
@@ -5070,7 +5160,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman ?? wlrnThreatt ?? stvBeavers;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman ?? wlrnThreatt ?? stvBeavers ?? chicagoAltgeld;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -5141,7 +5231,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = stvBeavers?.body ?? wlrnThreatt?.body ?? peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = chicagoAltgeld?.body ?? stvBeavers?.body ?? wlrnThreatt?.body ?? peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -5197,7 +5287,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman || wlrnThreatt || stvBeavers ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman || wlrnThreatt || stvBeavers || chicagoAltgeld ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
