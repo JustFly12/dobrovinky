@@ -100,7 +100,7 @@ function insideEcologyArticle(url: URL, raw: string, visible: Element[]) {
   const [image, extraImage] = visibleChildren(media);
   const featured = image?.name === "img" && hasClass(image, "wp-post-image") && !extraImage ? image : undefined;
   const omit = new Set(root.children.filter(isElement).slice(blocks.length));
-  return { post, root, omit, caption, credit, featured };
+  return { post, header, root, omit, caption, credit, featured };
 }
 
 function ktarFurniture(element: Element, url: URL) {
@@ -834,6 +834,61 @@ function insideEcologyAuthors(post: Element, nodes: Element[], visible: Element[
   return [...new Set(names.map(name => name ? safeText(name) : undefined).filter(Boolean))];
 }
 
+const insideEcologyCalendar = new Intl.DateTimeFormat("en-GB", {
+  timeZone: "Europe/London", year: "numeric", month: "2-digit", day: "2-digit",
+});
+
+function insideEcologyDisplayDate(node: Element) {
+  const text = firstText(node);
+  const english = text?.match(/^(\d{1,2})(?:st|nd|rd|th)? ([A-Za-z]+) (\d{4})$/);
+  if (!english) return text;
+  const at = englishDateOnly(english[3], english[2], english[1]);
+  return at === undefined ? undefined : new Date(at).toISOString().slice(0, 10);
+}
+
+function insideEcologyDate(article: NonNullable<ReturnType<typeof insideEcologyArticle>>,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  const { header, post } = article;
+  const publicationKeys = ["article:published_time", "datePublished"];
+  const dates: unknown[] = nodes.filter(node => node.name === "meta" &&
+    (within(node, parent => parent.name === "head") || node.parent === post || within(node, parent => parent === header)) &&
+    [node.attribs.property, node.attribs.name, node.attribs.itemprop].some(key => publicationKeys.includes(key)))
+    .map(node => node.attribs.content);
+  for (const schema of schemas) if ("datePublished" in schema) dates.push(schema.datePublished);
+  for (const node of visible) {
+    if (!within(node, parent => parent === header) || node.attribs.itemprop === "dateModified" || hasClass(node, "modified")) continue;
+    const dateSlot = node.parent;
+    const isPublisherLabel = (node.name === "span" || node.name === "time") &&
+      (hasClass(node, "updated") || hasClass(node, "published")) && dateSlot && isElement(dateSlot) &&
+      hasClass(dateSlot, "meta-item") && hasClass(dateSlot, "date") &&
+      within(dateSlot, parent => hasClass(parent, "entry-meta"));
+    const isPublishedTime = node.name === "time" &&
+      (node.attribs.itemprop === "datePublished" || hasClass(node, "published"));
+    if (isPublisherLabel) dates.push(insideEcologyDisplayDate(node));
+    if (isPublishedTime || (isPublisherLabel && "datetime" in node.attribs)) dates.push(node.attribs.datetime);
+  }
+
+  const instants = new Set<number>();
+  const calendarDays = new Set<number>();
+  for (const value of dates) {
+    const text = typeof value === "string" ? value.trim() : "";
+    const iso = text.match(/^(\d{4}-\d{2}-\d{2})(T(?:[01]\d|2[0-3]):[0-5]\d(?::[0-5]\d(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2}))?$/i);
+    if (!iso) return undefined;
+    const day = feedDate(iso[1]);
+    const at = feedDate(text);
+    if (day === undefined || at === undefined || new Date(day).toISOString().slice(0, 10) !== iso[1]) return undefined;
+    if (iso[2]) instants.add(at);
+    else calendarDays.add(day);
+  }
+  const [instant] = instants;
+  const [day] = calendarDays;
+  if (instants.size > 1 || calendarDays.size > 1) return undefined;
+  // The publisher's calendar label can agree without supplying another exact time.
+  if (instant === undefined || day === undefined) return instant ?? day;
+  const [year, month, date] = new Date(day).toISOString().slice(0, 10).split("-");
+  return insideEcologyCalendar.format(instant) === `${date}/${month}/${year}` ? instant : undefined;
+}
+
 function creditLabel(text?: string) {
   return clean(text?.replace(/^(?:photo credits?|credits?|image|foto|zdroj)\s*:\s*/i, "").replace(/^image:\s*/i, ""));
 }
@@ -1086,7 +1141,9 @@ export function extractArticle(
     (discovered ? articleSchemas.map(schema => authorList(schema.author)).find(Boolean) : undefined);
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
-  const publishedAt = release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
+  const publishedAt = insideEcology ? insideEcologyDate(insideEcology, nodes, visible, articleSchemas)
+    : release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
+  if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {

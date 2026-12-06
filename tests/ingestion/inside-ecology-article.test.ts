@@ -7,6 +7,7 @@ const first = "The volunteers who tend the library garden counted each new seedl
 const last = "When students returned the following month, they used the notebook to plan the autumn harvest. Every visitor could take home a basket and learn how the different varieties had grown.";
 const caption = "Photo: The library garden by Robin Field";
 const date = "2026-11-12T11:59:38Z";
+const dateLabel = '<div class="entry-meta"><div class="meta-item date"><span class="updated">12th November 2026</span></div></div>';
 
 function page(address = url) {
   return `<html lang="en-GB"><head><link rel="canonical" href="${address.href}">
@@ -68,6 +69,47 @@ describe("Inside Ecology WordPress articles", () => {
       '<script type="application/ld+json">{"@type":"Article","headline":"Library garden","author":{"name":"Inside Ecology"}}</script></head>')
       .replace("Unrelated material.", 'Unrelated material. <a rel="author" href="/author/someone/">Unrelated Writer</a>');
     expect(run(html)).toMatchObject({ kind: "whole", original: { byline: "Inside Ecology" } });
+  });
+
+  it.each([
+    ["an earlier Open Graph date", page().replace("<head>", '<head><meta property="article:published_time" content="2022-11-12T11:59:38Z">')],
+    ["a matching article schema date", page().replace("</head>",
+      '<script type="application/ld+json">{"@type":"Article","headline":"Library garden","datePublished":"2026-11-12T12:59:38Z"}</script></head>')],
+    ["a date outside the calendar", page().replace(date, "2026-02-31T11:59:38Z")],
+    ["an invalid matching article schema date", page().replace("</head>",
+      '<script type="application/ld+json">{"@type":"Article","headline":"Library garden","datePublished":123}</script></head>')],
+    ["a contradictory date label", page().replace("</header>", dateLabel.replace("12th", "13th") + "</header>")],
+    ["an invalid date label", page().replace("</header>", dateLabel.replace("12th", "99th") + "</header>")],
+    ["a conflicting publication time in the article header", page().replace("</header>",
+      '<time itemprop="datePublished" datetime="2026-11-12T10:59:38Z">12 November 2026</time></header>')],
+  ])("holds on %s", (_, html) => {
+    expect(run(html)).toEqual({ kind: "hold", reason: "article-metadata" });
+  });
+
+  it("uses the precise instant when equivalent publication timestamps and the calendar display agree", () => {
+    const html = page().replace("</head>", `
+      <meta name="datePublished" content="2026-11-12">
+      <meta property="article:modified_time" content="2026-11-30T06:00:00Z">
+      <script type="application/ld+json">{"@type":"Article","headline":"Library garden","datePublished":"2026-11-12T12:59:38+01:00","dateModified":"2026-11-30T06:00:00Z"}</script>
+      <script type="application/ld+json">{"@type":"Article","headline":"Another article","datePublished":"2001-01-01"}</script></head>`)
+      .replace("</header>", dateLabel + '<time itemprop="dateModified" datetime="2026-11-30">Modified</time></header>')
+      .replace("Unrelated material.", '<time itemprop="datePublished" datetime="2021-11-12">A recommendation</time>')
+      .replace("</footer>", '<time datetime="2026-11-21">A comment</time></footer>');
+    expect(run(html)).toMatchObject({ kind: "whole", original: { publishedAt: Date.parse(date) } });
+  });
+
+  it("preserves a verified date-only publication when the publisher gives no time", () => {
+    const html = page().replace(`<meta property="article:published_time" content="${date}">`, "")
+      .replace("</header>", dateLabel + "</header>");
+    expect(run(html)).toMatchObject({ kind: "whole", original: { publishedAt: Date.parse("2026-11-12") } });
+  });
+
+  it("compares the displayed calendar day in the publisher's time zone", () => {
+    const summerUrl = new URL("/2026/07/13/library-garden/", url.origin);
+    const summerDate = "2026-07-12T23:30:00Z";
+    const html = page(summerUrl).replace(date, summerDate)
+      .replace("</header>", dateLabel.replace("12th November", "13th July") + "</header>");
+    expect(run(html, summerUrl)).toMatchObject({ kind: "whole", original: { publishedAt: Date.parse(summerDate) } });
   });
 
   it("keeps this layout off another origin and does not infer a credit for a different social image", () => {
