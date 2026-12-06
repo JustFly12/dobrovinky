@@ -1792,16 +1792,41 @@ function govUkCrayfishArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
 }
 
-const bbcBotanistUrl = "https://www.bbc.co.uk/news/articles/c6vg2vw4mee9o";
-const bbcBotanistBlocks = ["headline", "image", "byline", "metadata", "text", "image", "text", "image",
-  "text", "image", "text", "uploaderEmbed", "topicList", "promoList", "promoList"];
+type BbcArchive = {
+  id: string; digest: string; blocks: string[]; dateLabel: string; paragraphs: number;
+  imageSource: string; promotion: string;
+};
+
+const bbcArchives = new Map<string, BbcArchive>([
+  ["https://www.bbc.co.uk/news/articles/c6vg2vw4mee9o", {
+    id: "c6vg2vw4mee9o",
+    digest: "0234044039dffc7dbc57f1845a7928bf9cefeb082a5f9b66ca4752ad3ff7f3c9",
+    blocks: ["headline", "image", "byline", "metadata", "text", "image", "text", "image",
+      "text", "image", "text", "uploaderEmbed", "topicList", "promoList", "promoList"],
+    dateLabel: "30 November 2026",
+    paragraphs: 17,
+    imageSource: "North Pennines National Landscape",
+    promotion: "Follow BBC Tees on X, Facebook, Nextdoor and Instagram and listen to Radio Tees on BBC Sounds.",
+  }],
+  ["https://www.bbc.co.uk/news/articles/cxq6e769dngdo", {
+    id: "cxq6e769dngdo",
+    digest: "61b275040a41ecb4da7f4d60a2ae11174c420a9b645b8287c9d7f3c8a78791d0",
+    blocks: ["headline", "image", "byline", "metadata", "text", "links", "text", "topicList", "promoList", "promoList"],
+    dateLabel: "23 November 2026",
+    paragraphs: 12,
+    imageSource: "Durrell Wildlife Conservation Trust",
+    promotion: "Follow BBC Jersey on X, Facebook and Instagram. Send your story ideas to channel.islands@bbc.co.uk.",
+  }],
+]);
+
+const bbcJerseyLinks = ["/news/world/europe/jersey", "/sounds/brand/p0915syp"];
 
 type BbcArchiveBlock = { type: string; model: {
   blocks?: BbcArchiveBlock[]; text?: string; caption?: BbcArchiveBlock; image?: { copyright?: string };
-  contributors?: { name?: string; role?: string }[]; firstPublishedDateTime?: string;
+  contributors?: { name?: string }[]; firstPublishedDateTime?: string; headline?: string; url?: string;
 } };
 
-function bbcBotanistState(nodes: Element[], raw: string) {
+function bbcArchiveState(nodes: Element[], raw: string, archive: BbcArchive) {
   const marker = "window.__INITIAL_DATA__=";
   const [script, extraScript] = nodes.filter(node => node.name === "script" && node.children.some(child =>
     child.type === "text" && child.data.trimStart().startsWith(marker)));
@@ -1818,23 +1843,22 @@ function bbcBotanistState(nodes: Element[], raw: string) {
     const metadata = page?.data?.metadata;
     const blocks = page?.data?.content?.model?.blocks;
     // The internal BBC international locator is used only as corroboration of this exact article ID.
-    if (!page || otherPage || page.props?.host !== "www.bbc.co.uk" || page.props.urn !== "urn:bbc:optimo:asset:c6vg2vw4mee9o" ||
-        metadata?.id !== "urn:bbc:ares::article:c6vg2vw4mee9o" ||
-        metadata.locators?.canonicalUrl !== "https://www.bbc.com/news/articles/c6vg2vw4mee9o" ||
-        !Array.isArray(blocks) || blocks.length !== bbcBotanistBlocks.length ||
-        blocks.some((block, index) => block.type !== bbcBotanistBlocks[index] || !block.model)) return undefined;
+    if (!page || otherPage || page.props?.host !== "www.bbc.co.uk" || page.props.urn !== "urn:bbc:optimo:asset:" + archive.id ||
+        metadata?.id !== "urn:bbc:ares::article:" + archive.id ||
+        metadata.locators?.canonicalUrl !== "https://www.bbc.com/news/articles/" + archive.id ||
+        !Array.isArray(blocks) || blocks.length !== archive.blocks.length ||
+        blocks.some((block, index) => block.type !== archive.blocks[index] || !block.model)) return undefined;
     return { blocks, metadata };
   } catch {
     return undefined;
   }
 }
 
-function bbcBotanistArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
-  visible: Element[], schemas: Record<string, unknown>[]) {
-  const meta = exactArchiveMetadata(bytes, html, nodes, bbcBotanistUrl,
-    "0234044039dffc7dbc57f1845a7928bf9cefeb082a5f9b66ca4752ad3ff7f3c9", "en-GB");
+function bbcArchiveRelease(bytes: Buffer, raw: string, url: string, archive: BbcArchive, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, url, archive.digest, "en-GB");
   if (!meta || meta("og:site_name") !== "BBC News") return undefined;
-  const state = bbcBotanistState(nodes, raw);
+  const state = bbcArchiveState(nodes, raw, archive);
   const [post, extraPost] = visible.filter(node => node.name === "article");
   const [root, extraRoot] = post?.children.filter(isElement) ?? [];
   if (!state || !post || extraPost || !root || extraRoot || root.name !== "div" ||
@@ -1842,8 +1866,8 @@ function bbcBotanistArchive(bytes: Buffer, raw: string, html: Element | undefine
       ![post, root].every(node => closed(node, raw) && !hasDirectText(node))) return undefined;
 
   const blocks = root.children.filter(isElement);
-  if (blocks.length !== bbcBotanistBlocks.length || blocks.some((block, index) => block.name !== "div" ||
-      block.attribs["data-block"] !== bbcBotanistBlocks[index] || !visible.includes(block) || !closed(block, raw))) return undefined;
+  if (blocks.length !== archive.blocks.length || blocks.some((block, index) => block.name !== "div" ||
+      block.attribs["data-block"] !== archive.blocks[index] || !visible.includes(block) || !closed(block, raw))) return undefined;
 
   const [title, extraTitle] = visible.filter(node => node.name === "h1" && node.attribs.id === "main-heading");
   const [timestamp, extraTimestamp] = visible.filter(node => node.name === "time" && within(node, parent => parent === blocks[3]));
@@ -1859,16 +1883,17 @@ function bbcBotanistArchive(bytes: Buffer, raw: string, html: Element | undefine
       headline !== state.blocks[0].model.blocks?.[0]?.model.blocks?.[0]?.model.text ||
       !bylineNode || extraByline || !byline || !timestamp || extraTimestamp || !posted ||
       ![title, timestamp, bylineNode].every(node => closed(node, raw)) ||
-      firstText(timestamp) !== "30 November 2026" || publishedAt === undefined || publishedAt !== state.metadata.firstPublished ||
+      firstText(timestamp) !== archive.dateLabel || publishedAt === undefined || publishedAt !== state.metadata.firstPublished ||
       posted !== state.blocks[3].model.firstPublishedDateTime ||
       state.blocks[2].model.contributors?.length !== 1 || byline !== state.blocks[2].model.contributors[0].name ||
-      !schema || extraSchema || schema["@type"] !== "ReportageNewsArticle" || schema.url !== bbcBotanistUrl ||
-      pageIdentity(schema.mainEntityOfPage) !== bbcBotanistUrl || !seoHeadline || seoHeadline !== state.metadata.seoHeadline ||
+      !schema || extraSchema || schema["@type"] !== "ReportageNewsArticle" || schema.url !== url ||
+      pageIdentity(schema.mainEntityOfPage) !== url || !seoHeadline || seoHeadline !== state.metadata.seoHeadline ||
       seoHeadline !== schema.headline || schema.datePublished !== posted || authorList(schema.author) !== byline) return undefined;
 
   const omitFurniture = (node: Element) => excluded(node) || hasClass(node, "visually-hidden");
   const paragraphs: string[] = [];
   const captions: string[] = [];
+  const lastText = archive.blocks.lastIndexOf("text");
   for (const [index, block] of blocks.entries()) {
     const expected = state.blocks[index];
     if (expected.type === "text") {
@@ -1879,8 +1904,8 @@ function bbcBotanistArchive(bytes: Buffer, raw: string, html: Element | undefine
         const text = clean(plainText(paragraph, omitFurniture));
         if (!text || !visible.includes(paragraph) || !closed(paragraph, raw) || witnesses[offset].type !== "paragraph" ||
             text !== clean(witnesses[offset].model.text)) return undefined;
-        if (index === 10 && offset === rendered.length - 1) {
-          if (text !== "Follow BBC Tees on X, Facebook, Nextdoor and Instagram and listen to Radio Tees on BBC Sounds.") return undefined;
+        if (index === lastText && offset === rendered.length - 1) {
+          if (text !== archive.promotion) return undefined;
         } else paragraphs.push(text);
       }
     } else if (expected.type === "image") {
@@ -1891,11 +1916,18 @@ function bbcBotanistArchive(bytes: Buffer, raw: string, html: Element | undefine
       if (!caption || otherCaption || !credit || otherCredit || !text || !source ||
           ![caption, credit].every(node => visible.includes(node) && closed(node, raw)) ||
           text !== clean(expected.model.caption?.model.blocks?.[0]?.model.text) ||
-          source !== "North Pennines National Landscape" || source !== expected.model.image?.copyright) return undefined;
+          source !== archive.imageSource || source !== expected.model.image?.copyright) return undefined;
       captions.push(`${text} (Image source, ${source})`);
+    } else if (expected.type === "links") {
+      const witnesses = expected.model.blocks;
+      const links = elements(block, node => node.name === "a");
+      if (!witnesses || witnesses.length !== bbcJerseyLinks.length || links.length !== bbcJerseyLinks.length ||
+          links.some((link, offset) => !visible.includes(link) || !closed(link, raw) ||
+            link.attribs.href !== bbcJerseyLinks[offset] || witnesses[offset].type !== "link" ||
+            witnesses[offset].model.url !== link.attribs.href || witnesses[offset].model.headline !== firstText(link))) return undefined;
     }
   }
-  if (paragraphs.length !== 17 || captions.length !== 4) return undefined;
+  if (paragraphs.length !== archive.paragraphs || captions.length !== archive.blocks.filter(block => block === "image").length) return undefined;
   const body: Content = { paragraphs, captions, inline: [], incomplete: contentOf([root], omitFurniture).incomplete };
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
 }
@@ -2881,9 +2913,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
-  const bbcBotanistTemplate = discovered && url.href === bbcBotanistUrl;
-  const bbcBotanist = bbcBotanistTemplate ? bbcBotanistArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
-  if (bbcBotanistTemplate && !bbcBotanist) return hold("partial-extraction");
+  const bbcArchive = discovered ? bbcArchives.get(url.href) : undefined;
+  const bbc = bbcArchive ? bbcArchiveRelease(bytes, raw, url.href, bbcArchive, html, nodes, visible, schemas) : undefined;
+  if (bbcArchive && !bbc) return hold("partial-extraction");
   const firstAlertForestTemplate = discovered && url.href === firstAlertForestUrl;
   const firstAlertForest = firstAlertForestTemplate ? firstAlertForestArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (firstAlertForestTemplate && !firstAlertForest) return hold("partial-extraction");
@@ -2956,7 +2988,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbcBotanist;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -3026,7 +3058,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = bbcBotanist?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -3078,7 +3110,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbcBotanist || npsBlueRidgeTemplate ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || npsBlueRidgeTemplate ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
