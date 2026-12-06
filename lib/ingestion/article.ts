@@ -4561,6 +4561,91 @@ type WburPhotoEssayState = {
   nprTranscriptID: unknown;
 };
 
+const ktlaOliveRidleyUrl =
+  "https://ktla.com/news/california/more-than-100-baby-sea-turtles-released-into-southern-california-waters-after-rare-nesting-event/";
+
+function ktlaOliveRidleyArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, ktlaOliveRidleyUrl,
+    "da2667d193eee49d7fc5fb180a990a7f6b2ca55a18b73508d9dfded29059c0cb", { language: "en-US" });
+  const [schema, otherSchema] = schemas;
+  const published = "2026-12-02T20:02:17+00:00";
+  const updated = "2026-12-02T20:46:00+00:00";
+  const byline = "Lily Dallow";
+  if (!meta || meta("og:site_name") !== "KTLA" || meta("article:content_tier") !== "free" ||
+      meta("article:published_time") !== published || meta("article:modified_time") !== updated ||
+      schema?.["@type"] !== "NewsArticle" || otherSchema || schema.url !== ktlaOliveRidleyUrl ||
+      pageIdentity(schema.mainEntityOfPage) !== ktlaOliveRidleyUrl || schema.articleSection !== "California News" ||
+      schema.datePublished !== published || schema.dateModified !== updated || authorList(schema.author) !== byline) return undefined;
+
+  const [title, otherTitle] = visible.filter(node => node.name === "h1" && hasClass(node, "article-title"));
+  const [article, otherArticle] = visible.filter(node => node.name === "article" && hasClass(node, "post-4390509"));
+  const [metadata, share, root] = article ? article.children.filter(isElement) : [];
+  const [author, otherAuthor] = metadata ? elements(metadata, node => node.name === "a" && node.attribs.rel === "author") : [];
+  const [posted, revised, otherDate] = metadata ? elements(metadata, node => node.name === "time") : [];
+  const headline = firstText(title);
+  const publishedAt = Date.parse(published);
+  if (!title || otherTitle || !headline || headline !== meta("og:title") || headline !== schema.headline ||
+      !article || otherArticle || !metadata || !hasClass(metadata, "article-meta") ||
+      !author || otherAuthor || firstText(author) !== byline || author.attribs.href !== "https://ktla.com/author/lily-dallow/" ||
+      !posted || !revised || otherDate || Date.parse(posted.attribs.datetime) !== publishedAt ||
+      Date.parse(revised.attribs.datetime) !== Date.parse(updated) ||
+      firstText(posted) !== "Dec 2, 2026 / 12:02 PM PST" || firstText(revised) !== "Dec 2, 2026 / 12:46 PM PST" ||
+      !share || !hasClass(share, "article-lead-share") || !root ||
+      !["article-content", "article-body", "rich-text"].every(name => hasClass(root, name)) || hasDirectText(root) ||
+      ![title, article, metadata, author, posted, revised, root].every(node => visible.includes(node) && closed(node, raw))) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const players = [blocks[3], blocks[6]];
+  const figures = [blocks[4], blocks[13]];
+  const ads = [blocks[9], blocks[15]];
+  const list = blocks[17];
+  const [preferredSource, correction] = blocks.slice(21);
+  const prose = blocks.slice(0, 21).filter(node => !players.includes(node) && !ads.includes(node) &&
+    !figures.includes(node) && node !== list);
+  if (blocks.length !== 23 || !blocks.every(node => closed(node, raw)) ||
+      prose.length !== 14 || !prose.every(node => node.name === "p" && visible.includes(node) && !!firstText(node)) ||
+      list?.name !== "ul" || !hasClass(list, "wp-block-list") || !visible.includes(list) || hasDirectText(list) ||
+      preferredSource?.name !== "div" || !Object.hasOwn(preferredSource.attribs, "google-add-preferred-source-btn") ||
+      preferredSource.children.length || correction?.name !== "div" || !hasClass(correction, "article-content-cta-group")) return undefined;
+
+  const items = list.children.filter(isElement);
+  const [modal, otherModal] = correction.children.filter(isElement);
+  const [trigger, dialog, extra] = modal ? modal.children.filter(isElement) : [];
+  if (items.length !== 3 || !items.every(node => node.name === "li" && visible.includes(node) &&
+      closed(node, raw) && !!firstText(node)) || !modal || !hasClass(modal, "modal--suggest-correction") || otherModal ||
+      trigger?.name !== "button" || !hasClass(trigger, "suggest-correction-button") ||
+      plainText(trigger, node => node !== trigger && excluded(node)) !== "Suggest a Correction" ||
+      !dialog || !hasClass(dialog, "modal__dialog") || extra || !closed(modal, raw) || !closed(dialog, raw)) return undefined;
+
+  if (!players.every((node, index) => node?.name === "div" && hasClass(node, "nexstar-minutemedia-player-container") &&
+      Object.hasOwn(node.attribs, "hidden") && node.attribs["data-minutemedia-viewport"] === (index === 0 ? "mobile" : "desktop") &&
+      !node.children.length) ||
+      !ads.every((node, index) => node?.name === "aside" && hasClass(node, "ad-unit") &&
+        hasClass(node, index === 0 ? "ad-unit--mr1_ab" : "ad-unit--mr2_ab") && !plainText(node, () => false))) return undefined;
+
+  const captions: string[] = [];
+  for (const figure of figures) {
+    const [image, caption, extra] = figure ? figure.children.filter(isElement) : [];
+    const label = firstText(caption);
+    if (figure?.name !== "figure" || !hasClass(figure, "wp-block-image") || image?.name !== "a" || firstText(image) ||
+        caption?.name !== "figcaption" || !hasClass(caption, "wp-element-caption") ||
+        !label?.endsWith("(Aquarium of the Pacific via U.S. Fish and Wildlife Service)") || extra ||
+        !visible.includes(caption) || !closed(caption, raw)) return undefined;
+    captions.push(label);
+  }
+
+  const reporting = blocks.slice(0, 21).filter(node => prose.includes(node) || node === list);
+  const body = contentOf(reporting);
+  const perex = body.paragraphs[0];
+  const summary = meta("og:description");
+  // KTLA serializes the 14 prose blocks but omits reported list items from its JSON-LD.
+  const structuredBody = prose.map(firstText).join(" ");
+  if (body.paragraphs.length !== 17 || !perex || !summary?.endsWith("…") || !perex.startsWith(summary.slice(0, -1)) ||
+      clean(typeof schema.articleBody === "string" ? schema.articleBody : undefined) !== structuredBody) return undefined;
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), structuredBody, body: { ...body, captions } };
+}
+
 const chicagoAltgeldUrl =
   "https://chicago.suntimes.com/news/2026/12/05/the-city-is-for-everyone-volunteers-help-light-up-altgeld-gardens-for-the-holidays";
 
@@ -5118,6 +5203,9 @@ export function extractArticle(
   const irozhlasArchive = discovered ? irozhlasNewsArchives.get(url.href) : undefined;
   const irozhlas = irozhlasArchive ? irozhlasNewsArchive(bytes, irozhlasArchive, raw, url, html, nodes, visible, schemas) : undefined;
   if (irozhlasArchive && !irozhlas) return hold("partial-extraction");
+  const ktlaOliveRidleyTemplate = discovered && url.href === ktlaOliveRidleyUrl;
+  const ktlaOliveRidley = ktlaOliveRidleyTemplate ? ktlaOliveRidleyArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (ktlaOliveRidleyTemplate && !ktlaOliveRidley) return hold("partial-extraction");
   const chicagoAltgeldTemplate = discovered && url.href === chicagoAltgeldUrl;
   const chicagoAltgeld = chicagoAltgeldTemplate ? chicagoAltgeldArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (chicagoAltgeldTemplate && !chicagoAltgeld) return hold("partial-extraction");
@@ -5160,7 +5248,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman ?? wlrnThreatt ?? stvBeavers ?? chicagoAltgeld;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman ?? wlrnThreatt ?? stvBeavers ?? chicagoAltgeld ?? ktlaOliveRidley;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -5231,7 +5319,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = chicagoAltgeld?.body ?? stvBeavers?.body ?? wlrnThreatt?.body ?? peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = ktlaOliveRidley?.body ?? chicagoAltgeld?.body ?? stvBeavers?.body ?? wlrnThreatt?.body ?? peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -5252,8 +5340,8 @@ export function extractArticle(
     const structured = leicester ? []
       : articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [structuredText(schema.articleBody)] : []);
     // CBS21 prints a dateline in the first paragraph that its structured article body omits.
-    const renderedText = fox5 ? structuredText(paragraphs.join(" "))
-      : cbs21 ? paragraphs.join(" ").slice(cbs21.dateline.length + 1) : paragraphs.join(" ");
+    const renderedText = ktlaOliveRidley?.structuredBody ?? (fox5 ? structuredText(paragraphs.join(" "))
+      : cbs21 ? paragraphs.join(" ").slice(cbs21.dateline.length + 1) : paragraphs.join(" "));
     if (structured.some(text => text !== renderedText)) return hold("partial-extraction");
     const counts = articleSchemas.filter(schema => schema !== manu?.schema && schema !== moravskyKrasWinter?.schema).flatMap(({ wordCount }) => {
       if (typeof wordCount !== "number" && typeof wordCount !== "string") return [];
@@ -5287,7 +5375,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman || wlrnThreatt || stvBeavers || chicagoAltgeld ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman || wlrnThreatt || stvBeavers || chicagoAltgeld || ktlaOliveRidley ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
@@ -5298,7 +5386,7 @@ export function extractArticle(
     }
   }
   // These exact archives repeat the same credit across separate photo positions.
-  const captions = sheffield || peopleGoldman ? body.captions : [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
+  const captions = sheffield || peopleGoldman || ktlaOliveRidley ? body.captions : [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
     ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
