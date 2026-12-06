@@ -210,6 +210,8 @@ The main work is turning saved candidates into verified editions. The reader, qu
 
 - Exact WBUR Santa Camp extraction at `b53546e` passed independent review and 807 enabled tests. It retains the whole saved web essay with source captions, while the separate 447-second interview and source photos remain outside the extracted story. Jon Sullivan's contextual image passed offline cropping. The private screening and Czech checks run separately. [Extractor test](../../../tests/ingestion/wbur-opening-template.test.ts)
 
+- The Reddit-discovered WBUR Santa Camp article passed one targeted Czech recheck and independent source verification. The live Czech edition and exact contextual photograph passed all 24 routes and 120 WebP digests. Six published stories are Reddit discoveries. The D-063 real-clock reader and all four joke projection tables carry forward unchanged. Carlsbad and the audience-pianist story passed screening and image review and remain private for exact Czech corrections. [Twenty-fourth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-four-verified-stories--2026-12-06)
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] After owner approval of the opening edition and activation, verify recurring model access and budget, actual Hetzner worker and reader permissions, delivery of an alert, and recovery from an independently retained encrypted backup. Keep the saved launch snapshot available for rollback.
