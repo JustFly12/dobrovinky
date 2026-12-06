@@ -1995,6 +1995,64 @@ function edinburghArchiveRelease(bytes: Buffer, raw: string, url: URL, archive: 
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const ewColumbusUrl = "https://ew.com/macaulay-culkin-thanks-home-alone-director-for-treating-him-with-respect-as-kid-12327937";
+
+function ewColumbusArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, ewColumbusUrl,
+    "0c53fdb3deecc9715b68242a03e08024ac6baee9a4c7f90d426fed1d916d2b73");
+  if (!meta || meta("og:site_name") !== "EW.com") return undefined;
+  const [post, otherPost] = visible.filter(node => node.name === "article" && node.attribs.id === "ew-article--sc_1-0");
+  const inPost = (node: Element) => within(node, parent => parent === post);
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && node.attribs.id === "mntl-sc-page_1-0" &&
+    hasClass(node, "structured-content"));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  const [deck, otherDeck] = visible.filter(node => node.name === "p" && hasClass(node, "article-subheading"));
+  const [date, otherDate] = visible.filter(node => hasClass(node, "mntl-attribution__item-date") && inPost(node));
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && hasClass(node, "mntl-attribution__item-name") &&
+    within(node, parent => parent.attribs.id === "mntl-bylines__item_1-0") && !within(node, parent => hasClass(parent, "mntl-author-tooltip__name")));
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const byline = firstText(author);
+  if (!post || otherPost || !root || otherRoot || !title || otherTitle || !deck || otherDeck || !date || otherDate ||
+      !author || otherAuthor || !headline || !perex || byline !== "Derek Lawrence" ||
+      author.attribs.href !== "https://ew.com/author/derek-lawrence/" ||
+      ![root, title, deck, date, author].every(node => inPost(node) && closed(node, raw)) ||
+      !closed(post, raw) || hasDirectText(root)) return undefined;
+
+  const [schema, otherSchema] = schemas;
+  const published = "2026-12-03T18:50:38-05:00";
+  if (!schema || otherSchema || pageIdentity(schema.mainEntityOfPage) !== ewColumbusUrl || schema.headline !== headline ||
+      authorList(schema.author) !== byline || schema.datePublished !== published || schema.dateModified !== published ||
+      firstText(date) !== "December 3, 2026 6:50 p.m. ET" || schema.description !== meta("og:description") ||
+      meta("og:title")?.replace("‘Home Alone’", "Home Alone") !== headline) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 24 || blocks.some((node, index) => node.attribs.id !== `mntl-sc-block_${index + 1}-0` || !closed(node, raw))) return undefined;
+  const reporting = [2, 4, 6, 9, 11, 14, 16, 18, 22, 24].map(index => blocks[index - 1]);
+  const illustrations = [blocks[7], blocks[12]];
+  const spotlight = blocks[19];
+  const summary = blocks[0];
+  const ads = blocks.filter(node => ![summary, spotlight, ...reporting, ...illustrations].includes(node));
+  if (!hasClass(summary, "ew-sc-block-callout--summary") || !hasClass(spotlight, "ew-sc-block-spotlight--mid-circ") ||
+      !ads.every(node => node.name === "div" && hasClass(node, "mntl-sc-block-adslot") && !firstText(node)) ||
+      !reporting.every(node => node.name === "p" && hasClass(node, "mntl-sc-block-html") && visible.includes(node)) ||
+      !illustrations.every(node => node.name === "figure" && hasClass(node, "ew-sc-block-image") && visible.includes(node))) return undefined;
+
+  const bullets = elements(summary, node => node.name === "li" && within(node, parent => hasClass(parent, "mntl-sc-block-universal-callout__body")));
+  const paragraphs = [...bullets, ...reporting].map(firstText);
+  const captures = elements(post, node => node.name === "figcaption" && visible.includes(node));
+  const [featured, firstInline, secondInline] = captures;
+  if (!visible.includes(summary) || bullets.length !== 3 || !bullets.every(node => visible.includes(node) && closed(node, raw)) ||
+      !paragraphs.every((text): text is string => !!text) || captures.length !== 3 || !hasClass(featured, "primary-image__figcap") ||
+      !within(firstInline, parent => parent === illustrations[0]) || !within(secondInline, parent => parent === illustrations[1]) ||
+      !captures.every(node => closed(node, raw))) return undefined;
+  const captions = captures.map(firstText);
+  if (!captions.every((text): text is string => !!text)) return undefined;
+  const body: Content = { paragraphs, captions, inline: [], incomplete: contentOf(reporting).incomplete };
+  return { root, headline, perex, byline, publishedAt: Date.parse(published), omit: new Set<Element>(), body };
+}
+
 type BbcArchive = {
   id: string; digest: string; blocks: string[]; dateLabel: string; paragraphs: number;
   imageSource: string; promotion: string;
@@ -2027,7 +2085,109 @@ const bbcJerseyLinks = ["/news/world/europe/jersey", "/sounds/brand/p0915syp"];
 type BbcArchiveBlock = { type: string; model: {
   blocks?: BbcArchiveBlock[]; text?: string; caption?: BbcArchiveBlock; image?: { copyright?: string };
   contributors?: { name?: string }[]; firstPublishedDateTime?: string; headline?: string; url?: string;
+  timestamp?: number; copyrightHolder?: string; provider?: string; locator?: string;
 } };
+
+const bbcYorkUrl = "https://www.bbc.com/news/articles/c6n90vqep2vvo";
+
+function bbcYorkArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !==
+      "50ecd42c5e40ab4fdb6c51ecedb46b7f09f338f4f45baaab8c0ed2ce3707fad4" || html?.attribs.lang !== "en-GB") return undefined;
+  const [head, extraHead] = nodes.filter(node => node.name === "head" && node.parent === html);
+  const canonical = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  // The archived Next render emits the same data-next-head canonical twice.
+  if (!head || extraHead || canonical.length !== 2 || canonical.some(node => node.parent !== head ||
+      node.attribs.href !== bbcYorkUrl || node.attribs["data-next-head"] !== "")) return undefined;
+  const og = (property: string) => {
+    const [tag, extra] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return tag?.parent === head && !extra ? tag?.attribs.content : undefined;
+  };
+  if (og("og:url") !== bbcYorkUrl || og("og:type") !== "article") return undefined;
+
+  const [stateScript, otherScript] = nodes.filter(node => node.attribs.id === "__NEXT_DATA__");
+  if (!stateScript || otherScript || stateScript.name !== "script" || stateScript.attribs.type !== "application/json" || !closed(stateScript, raw)) return undefined;
+  type YorkState = {
+    type: string; subtype: string; pageKey: string;
+    metadata: { firstPublished: number; lastPublished: number; contributor: string; contributors: string; seoHeadline: string; description: string };
+    page: Record<string, { id: string; contents: BbcArchiveBlock[] }>;
+  };
+  let state: YorkState;
+  try { state = JSON.parse(stateScript.children.find(child => child.type === "text")?.data ?? "").props.pageProps; }
+  catch { return undefined; }
+  const pageKey = '@"news","articles","c6n90vqep2vvo",';
+  const page = state?.page?.[pageKey];
+  const metadata = state?.metadata;
+  if (!page || !metadata || state.pageKey !== pageKey || state.type !== "article" || state.subtype !== "news" ||
+      Object.keys(state.page).length !== 1 || page.id !== "urn:bbc:optimo:asset:c6n90vqep2vvo" || !Array.isArray(page.contents)) return undefined;
+
+  const [root, extraRoot] = visible.filter(node => node.name === "article");
+  if (!root || extraRoot || !root.parent || !isElement(root.parent) || root.parent.name !== "main" || root.parent.attribs.id !== "bbc-main" ||
+      !closed(root, raw) || hasDirectText(root)) return undefined;
+  const wrappers = root.children.filter(isElement);
+  const blocks = wrappers.slice(0, -2).map(node => node.children.filter(isElement));
+  const [tags, empty] = wrappers.slice(-2);
+  const witness = page.contents.filter(block => block.type !== "advertisement" && block.type !== "timestamp");
+  if (wrappers.length !== 27 || witness.length !== blocks.length ||
+      tags?.attribs["data-component"] !== "tag-list-block" || !empty || empty.children.filter(isElement).length || firstText(empty) ||
+      wrappers.some(node => node.name !== "div" || !closed(node, raw)) ||
+      blocks.some(([block, extra], index) => !block || extra || !witness[index]?.model ||
+        block.attribs["data-component"] !== `${witness[index].type}-block` || !closed(block, raw))) return undefined;
+
+  const titleBlock = blocks[0][0];
+  const bylineBlock = blocks[1][0];
+  const [title, extraTitle] = elements(titleBlock, node => node.name === "h1");
+  const [date, extraDate] = elements(bylineBlock, node => node.name === "time");
+  const contributorNodes = elements(bylineBlock, node => classes(node).some(value => value.startsWith("Byline-styles__AuthorNameStyled-")));
+  const names = contributorNodes.map(node => firstText(node)?.replace(/,$/, ""));
+  const contributorWitnesses = witness[1].model.blocks?.filter(block => block.type === "contributor");
+  const contributorNames = contributorWitnesses?.map(row => row.model.blocks?.find(block => block.type === "name")?.model.blocks?.[0]?.model.blocks?.[0]?.model.text);
+  const byline = names.join(", ");
+  const headline = firstText(title);
+  const timestamp = date?.attribs.datetime;
+  const publishedAt = feedDate(timestamp ?? "");
+  const [schema, otherSchema] = schemas;
+  if (!title || extraTitle || !date || extraDate || !headline || headline !== witness[0].model.blocks?.[0]?.model.blocks?.[0]?.model.text ||
+      ![title, date, ...contributorNodes].every(node => visible.includes(node) && closed(node, raw)) ||
+      byline !== "Emily Johnson, Joanita Musisi" || contributorNames?.join(", ") !== byline || metadata.contributors !== byline ||
+      firstText(date) !== "21 November 2026" || publishedAt === undefined || publishedAt !== metadata.firstPublished ||
+      publishedAt !== metadata.lastPublished || page.contents[1].type !== "timestamp" || publishedAt !== page.contents[1].model.timestamp ||
+      !schema || otherSchema || schema["@type"] !== "ReportageNewsArticle" || schema.url !== bbcYorkUrl ||
+      pageIdentity(schema.mainEntityOfPage) !== bbcYorkUrl || schema.headline !== metadata.seoHeadline || schema.headline !== og("og:title") ||
+      schema.description !== metadata.description || schema.description !== og("og:description") || schema.datePublished !== timestamp ||
+      schema.dateModified !== timestamp || authorList(schema.author) !== names[0] || metadata.contributor !== names[0]) return undefined;
+
+  const paragraphs: string[] = [];
+  const captions: string[] = [];
+  for (const [index, [block]] of blocks.entries()) {
+    const expected = witness[index];
+    if (expected.type === "text") {
+      const [paragraph, extra] = elements(block, node => node.name === "p");
+      const text = firstText(paragraph);
+      const [copy, otherCopy] = expected.model.blocks ?? [];
+      if (!paragraph || extra || !visible.includes(paragraph) || !closed(paragraph, raw) ||
+          !text || copy?.type !== "paragraph" || otherCopy || text !== clean(copy.model.text)) return undefined;
+      if (index === 22) {
+        if (text !== "Listen to highlights from North Yorkshire on BBC Sounds, catch up with the latest episode of Look North.") return undefined;
+      } else paragraphs.push(text);
+    } else if (expected.type === "image") {
+      const [caption, otherCaption] = elements(block, node => node.name === "figcaption");
+      const [credit, otherCredit] = elements(block, node => classes(node).some(value => value.startsWith("Image-styles__CreditStyled-")));
+      const text = firstText(caption);
+      const source = firstText(credit);
+      const image = expected.model.blocks;
+      if (!caption || otherCaption || !credit || otherCredit || !text || source !== "York St John University" ||
+          ![caption, credit].every(node => visible.includes(node) && closed(node, raw)) ||
+          text !== clean(image?.find(node => node.type === "caption")?.model.blocks?.[0]?.model.blocks?.[0]?.model.text) ||
+          source !== image?.find(node => node.type === "rawImage")?.model.copyrightHolder) return undefined;
+      captions.push(`${text} (Image source, ${source})`);
+    } else if (expected.type === "embed" && (index !== 21 || firstText(block) ||
+        expected.model.provider !== "ugc-uploader" || expected.model.locator !== "urn:bbc:ugc:campaign:u226930901")) return undefined;
+  }
+  if (paragraphs.length !== 16 || captions.length !== 3) return undefined;
+  const body: Content = { paragraphs, captions, inline: [], incomplete: false };
+  return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
+}
 
 function bbcArchiveState(nodes: Element[], raw: string, archive: BbcArchive) {
   const marker = "window.__INITIAL_DATA__=";
@@ -3143,8 +3303,13 @@ export function extractArticle(
   const edinburgh = edinburghArchive ? edinburghArchiveRelease(bytes, raw, url, edinburghArchive, html, nodes, visible, schemas) : undefined;
   if (edinburghArchive && !edinburgh) return hold("article-template");
   const bbcArchive = discovered ? bbcArchives.get(url.href) : undefined;
-  const bbc = bbcArchive ? bbcArchiveRelease(bytes, raw, url.href, bbcArchive, html, nodes, visible, schemas) : undefined;
-  if (bbcArchive && !bbc) return hold("partial-extraction");
+  const bbcYork = discovered && url.href === bbcYorkUrl;
+  const bbc = bbcYork ? bbcYorkArchive(bytes, raw, html, nodes, visible, schemas)
+    : bbcArchive ? bbcArchiveRelease(bytes, raw, url.href, bbcArchive, html, nodes, visible, schemas) : undefined;
+  if ((bbcArchive || bbcYork) && !bbc) return hold("partial-extraction");
+  const ewTemplate = discovered && url.href === ewColumbusUrl;
+  const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (ewTemplate && !ew) return hold("partial-extraction");
   const firstAlertForestTemplate = discovered && url.href === firstAlertForestUrl;
   const firstAlertForest = firstAlertForestTemplate ? firstAlertForestArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (firstAlertForestTemplate && !firstAlertForest) return hold("partial-extraction");
@@ -3217,7 +3382,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -3287,7 +3452,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + 1)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -3339,7 +3504,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
