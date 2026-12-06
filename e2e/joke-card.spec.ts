@@ -31,7 +31,7 @@ for (const width of [360, 375, 390, 412, 430]) {
     expect(await cards.evaluateAll(items => items.map(card => Array.from(document.querySelectorAll('[data-story]')).filter(story => Boolean(story.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING)).length))).toEqual([4, 14]);
     expect(new Set(await cards.locator('[data-joke-text]').allTextContents()).size).toBe(2);
     await expect(page.locator('[data-story]')).toHaveCount(43);
-    await expect(page.locator('[data-perex]')).toHaveCount(43);
+    await expect(page.locator('[data-story] [data-perex]')).toHaveCount(1);
     for (let i = 0; i < 2; i++) {
       await expect(cards.nth(i).locator('[data-joke-text]')).toHaveText(fixtures.fixtures[i].text);
       await expect(cards.nth(i).getByRole('link', { name: 'Zdroj: Alík.cz' })).toHaveAttribute('href', fixtures.fixtures[i].source_page);

@@ -94,4 +94,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-060 | 2026-12-06 | Remove the visible gray `Dobrovinky` label from the mobile homepage and remove the slogan from the mobile header. Keep the existing `Dobrovinky` wordmark with black `in` and red surrounding letters. Supersedes the wordmark and slogan entries in D-005. | [T-208 mobile homepage and header](Dobrovinky_implementation_plan_v2.md#t-208-mobile-homepage-and-header-cleanup) |
 
+| D-061 | 2026-12-06 | Correct the next wordmark to black with red `in`. On the mobile homepage retain the Czech preview on the lead story and show headline and image on later cards, including continuations. This supersedes the D-060 colors and D-003 homepage previews when released. The owner reviewed and approved the 390 px captures and authorized the T-209 rollout on December 6. | [T-209 mobile homepage preview](Dobrovinky_implementation_plan_v2.md#t-209-mobile-homepage-preview) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

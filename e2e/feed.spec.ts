@@ -43,13 +43,13 @@ for (const width of [360, 375, 390, 412, 430]) {
 }
 
 for (const width of [360, 375, 390, 412, 430]) {
-  test(`previews wrap and no placeholder gaps remain at ${width}px`, async ({ page }) => {
+  test(`the lead preview wraps and no placeholder gaps remain at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     await page.goto('/');
     await expect(page.locator('[data-slot]')).toHaveCount(0);
     await expect(page.getByText('Prostor pro příjemné čtení')).toHaveCount(0);
     const stories = page.locator('[data-story]');
-    await expect(stories.locator('[data-perex]')).toHaveCount(43);
+    await expect(stories.locator('[data-perex]')).toHaveCount(1);
     const previews = await stories.locator('[data-perex]').evaluateAll(items => items.map(item => {
       const box = item.getBoundingClientRect(), css = getComputedStyle(item);
       return { text: item.textContent?.trim(), width: box.width, height: box.height, scrollHeight: item.scrollHeight, lineHeight: css.lineHeight, overflow: css.overflow, clamp: css.webkitLineClamp };

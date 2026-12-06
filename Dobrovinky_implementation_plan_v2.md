@@ -791,6 +791,10 @@ These requests do not authorize desktop work. Additional owner UI feedback can b
 
 Under [D-060](DECISIONS.md), remove the gray homepage label and its space. Preserve the accessible heading and the sample-content notice in demo fixtures. Remove the mobile header slogan and render `Dobrovinky` in red with black `in`. Verify the header and homepage at the five supported mobile widths.
 
+### T-209 Mobile homepage preview
+
+Under [D-061](DECISIONS.md), render the existing wordmark in black with red `in`. Display the Czech preview on the lead card and show headline and photo on the remaining homepage cards, including subsequent pages. Category cards and article details keep their previews. Preserve photo credits and accessible descriptions for illustrative images. The owner approved the 390 px mobile captures and authorized production rollout on December 6.
+
 ### G2 owner approval — 2026-11-29
 
 The owner approved the current mobile prototype through the G2 phone-review question. Completion evidence and remaining implementation are tracked in LEDGER.md. The deferred mobile header backlog above remains scheduled for later; desktop still requires separate explicit permission. This approval does not authorize G3 API spending or G4 deployment.

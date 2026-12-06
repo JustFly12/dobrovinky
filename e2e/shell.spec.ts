@@ -14,8 +14,8 @@ for (const width of [360, 375, 390, 412, 430]) {
     const brand = header.getByRole('link', { name: 'Dobrovinky — úvod' });
     expect(await brand.boundingBox()).toMatchObject({ x: 48, y: 16, width: 126, height: 24 });
     await expect(header).toHaveText('Dobrovinky');
-    await expect(brand).toHaveCSS('color', 'rgb(204, 0, 0)');
-    await expect(brand.getByText('in', { exact: true })).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(brand).toHaveCSS('color', 'rgb(0, 0, 0)');
+    await expect(brand.getByText('in', { exact: true })).toHaveCSS('color', 'rgb(204, 0, 0)');
     await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await page.screenshot({ path: testInfo.outputPath('home.png') });
     await menu.click();

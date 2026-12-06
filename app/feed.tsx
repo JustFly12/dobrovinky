@@ -10,7 +10,6 @@ type Kind = 'lead' | 'wide' | 'thumb' | 'portrait';
 type Variant = 'lead' | 'categoryLead' | 'right' | 'left' | 'timelineRow' | 'feature' | 'opinion';
 type Topics = ReadonlyMap<string, PublicCategory>;
 const roles: Record<Kind, RenditionRole> = { lead: 'card-wide', wide: 'small-wide', thumb: 'thumb', portrait: 'portrait' };
-const date = new Intl.DateTimeFormat('cs', { timeZone: 'Europe/Prague', dateStyle: 'medium', timeStyle: 'short' });
 const cards = (page: FeedPage) => [...page.featured, ...page.timeline];
 export const feedIsFixture = (page: FeedPage) => {
   const items = cards(page);
@@ -28,7 +27,7 @@ function Photo({ image, kind, href, descriptionId }: {
   </a>;
 }
 
-function Story({ article, topic, variant = 'right' }: { article: PublicCard; topic?: PublicCategory; variant?: Variant }) {
+function Story({ article, topic, variant = 'right', compact = false }: { article: PublicCard; topic?: PublicCategory; variant?: Variant; compact?: boolean }) {
   const imageFirst = variant === 'categoryLead' || variant === 'left';
   const kind = variant === 'categoryLead' || variant === 'feature' ? 'wide' : variant === 'opinion' ? 'portrait' : variant === 'lead' ? 'lead' : 'thumb';
   const href = readerPath(`/clanek/${article.slug}`);
@@ -36,23 +35,18 @@ function Story({ article, topic, variant = 'right' }: { article: PublicCard; top
   const illustration = image ? illustrationLabel(article.image) : undefined;
   const descriptionId = illustration ? `photo-type-${article.slug}` : undefined;
   const photo = image && <Photo image={image} kind={kind} href={href} descriptionId={descriptionId} />;
-  const fixture = isVisualImage(article.image);
-  const label = topic?.label;
+  const fixture = !compact && isVisualImage(article.image);
+  const label = compact ? undefined : topic?.label;
   const timeline = variant === 'timelineRow';
-  const hasMetadata = timeline || label || fixture;
-  const metadata = (hasMetadata || illustration) && <span className={styles.meta}>
-    {timeline
-      ? fixture ? 'Ukázka' : <time dateTime={new Date(article.releasedAt).toISOString()}>{date.format(article.releasedAt)}</time>
-      : <>{label}{fixture && `${label ? ' · ' : ''}ukázka`}</>}
-    {illustration && <>{hasMetadata && ' · '}<span id={descriptionId} className={styles.illustration}>{illustration}</span></>}
-  </span>;
   return <article className={`${styles.story} ${styles[variant]}`} data-story data-category={topic?.slug ?? article.categoryId} data-variant={timeline ? 'timeline' : variant} data-opinion={variant === 'opinion' ? '' : undefined}>
     {imageFirst && photo}
     <div className={styles.storyText}>
-      {timeline && metadata}
       <h2><a href={href}>{article.headline}</a></h2>
-      <p className={styles.perex} data-perex>{article.perex}</p>
-      {!timeline && metadata}
+      {!compact && <p className={styles.perex} data-perex>{article.perex}</p>}
+      {(label || fixture || illustration) && <span className={compact ? styles.srOnly : styles.meta}>
+        {label}{fixture && `${label ? ' · ' : ''}ukázka`}
+        {illustration && <>{(label || fixture) && ' · '}<span id={descriptionId} className={styles.illustration}>{illustration}</span></>}
+      </span>}
     </div>
     {!imageFirst && photo}
   </article>;
@@ -93,8 +87,9 @@ export function HomeFeed({ page, catalog }: { page: FeedPage; catalog: PublicCat
   const segment = (start: number, end = Infinity) => items.slice(Math.max(0, start - offset), Math.max(0, end - offset));
   function story(article: PublicCard, index: number, variant?: Variant) {
     return <Fragment key={article.id}>
-      <Story article={article} topic={topics.get(article.categoryId)} variant={variant} />
-      {jokes.has(index + 1) && <JokeCard joke={jokes.get(index + 1)} />}
+      <Story article={article} topic={topics.get(article.categoryId)} variant={variant} compact={index !== 0} />
+      {/* The second slot belongs after the entire timeline section. */}
+      {index !== 13 && jokes.has(index + 1) && <JokeCard joke={jokes.get(index + 1)} />}
     </Fragment>;
   }
   const at = (article: PublicCard) => offset + items.indexOf(article);
@@ -104,11 +99,7 @@ export function HomeFeed({ page, catalog }: { page: FeedPage; catalog: PublicCat
     {fixture && <p className={styles.fixtureNotice}>Ukázkový obsah</p>}
     {!items.length && !page.nextCursor && <p className={styles.empty}>Zatím tu nejsou žádné články.</p>}
     {first.map(article => story(article, at(article), at(article) === 0 ? 'lead' : at(article) === 7 ? 'opinion' : 'right'))}
-    {timeline.length > 0 && <section className={styles.timelineGroup} data-timeline><h2>{fixture ? 'Další ukázky' : 'Další zprávy'}</h2>{timeline.map(article => {
-      // The second slot belongs after the entire timeline section.
-      const index = at(article);
-      return index === 13 ? <Story key={article.id} article={article} topic={topics.get(article.categoryId)} variant="timelineRow" /> : story(article, index, 'timelineRow');
-    })}</section>}
+    {timeline.length > 0 && <section className={styles.timelineGroup} data-timeline><h2>{fixture ? 'Další ukázky' : 'Další zprávy'}</h2>{timeline.map(article => story(article, at(article), 'timelineRow'))}</section>}
     {jokes.has(14) && <JokeCard joke={jokes.get(14)} />}
     {['Kultura a města', 'Kultura a řemesla', 'Objevujte', 'Cesty a krajina', 'Další témata'].map((label, index) => {
       const start = 14 + index * 4;

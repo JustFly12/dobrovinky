@@ -225,6 +225,7 @@ async function bulkCase(app: string, directory: string) {
   await withServer(app, db, media, async url => {
     const first = await text(url, '/');
     assert.equal(storyCount(first), 43);
+    assert.equal((first.match(/<p\b[^>]*\bdata-perex=/g) ?? []).length, 1);
     assert.match(first, /data-section-topics="true"><a href="\/kategorie\/zvirata">Zvířata<\/a>/);
     assert.doesNotMatch(first, /Ukázkový obsah|Kultura a města/);
     assert.deepEqual(jokePlaces(first), [4, 15]);
@@ -255,7 +256,7 @@ async function bulkCase(app: string, directory: string) {
     do {
       assert.ok(++pages <= 12, 'continuation loop bound');
       const html = path === '/' ? first : await text(url, path);
-      if (pages > 1) assert.doesNotMatch(html, /data-joke-card/);
+      if (pages > 1) assert.doesNotMatch(html, /data-joke-card|<p\b[^>]*\bdata-perex=/);
       seen.push(...released(html));
       path = next(html) ?? '';
     } while (path);
