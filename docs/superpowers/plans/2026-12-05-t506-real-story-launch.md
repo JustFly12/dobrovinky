@@ -219,6 +219,7 @@ The main work is turning saved candidates into verified editions. The reader, qu
 - The Nickole Toler profile and Redonda conservation retrospective passed exact independent review. The live edition serves 28 verified stories, six from Reddit, and 140 matching image renditions. The lawn-care network remains held after both targeted checks. The archived Wallpaper crossing report is accepted for private processing. [Twenty-eighth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-eight-verified-stories--2026-12-06)
 
 - The New Haven housing edition cleared the second targeted Czech check and independent review. It used the whole Connecticut Public report about the same programme as the Reddit-linked source. The public edition has 29 stories, including seven discovered on Reddit, and 145 matching image renditions. The California crossing remains held after its second targeted check. [Twenty-ninth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-nine-verified-stories--2026-12-06)
+- The Cincinnati community orchards report cleared the second targeted Czech check and independent re-review. The public edition has 30 stories, with seven discovered on Reddit, and 150 matching image renditions. Keep the 50-story opening target and the scheduler off. [Thirtieth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-thirty-verified-stories--2026-12-06)
 
 ## 3. Activate the daily pipeline after approval
 
