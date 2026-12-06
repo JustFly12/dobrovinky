@@ -190,6 +190,12 @@ The El Ateneo bookstore performance passed the normal full-story, image and Czec
 
 The active content digest is `6aef20021ac11076b63bd697d7d56509525f1588e5536c0e90b6c08b76310243`. The immediate content rollback is `/srv/dobrovinky-preview/fixture-twenty-four-with-jokes-before-d057-twenty-five-20261206` with digest `d7391ab06994e347e5fdb7d5875a4286c70c31edc4efcf4920abdcafeb3b080c`. The unchanged D-063 reader passed five local mobile widths, 25 trusted HTTPS article routes, 125 exact WebPs and two live joke slots. All four active joke projection tables carry forward unchanged. [Public article](https://dobrovinky.xyz/clanek/osmilety-chlapec-zazpival-solo-v-knihkupectvi-el-ateneo)
 
+## D-057 twenty-six verified stories · 2026-12-06
+
+The iROZHLAS report on Jan Čejka’s silver medal passed one targeted Czech check and independent source review. Omega’s official result confirms the first two places and times for the 200 m backstroke. The Czech edition links to iROZHLAS and credits Jmex60’s CC BY-SA 3.0 archival photograph of the Beijing venue.
+
+The active content digest is `c9e63cefec49bfdc84761fbe4ea3090341fd8db9c95e60dfb782e0a782fa07d2`. Its immediate content rollback is `/srv/dobrovinky-preview/fixture-twenty-five-with-jokes-before-d057-twenty-six-20261206` with digest `6aef20021ac11076b63bd697d7d56509525f1588e5536c0e90b6c08b76310243`. The same D-063 reader passed five local mobile widths, 26 trusted HTTPS article routes, 130 exact WebPs and two live joke slots. Its public joke projection is unchanged. [Public article](https://dobrovinky.xyz/clanek/jan-cejka-ziskal-stribro-na-mistrovstvi-sveta) · [Official result](https://www.omegatiming.com/File/00011A00080102EE0104FFFFFFFFFF01.pdf#page=1)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.

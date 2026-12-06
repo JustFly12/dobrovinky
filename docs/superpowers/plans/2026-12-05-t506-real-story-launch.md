@@ -214,6 +214,8 @@ The main work is turning saved candidates into verified editions. The reader, qu
 
 - El Ateneo passed the normal full-story, image and Czech pipeline and independent review. The verified direct-feed addition made 25 public stories, including six discovered on Reddit. All public routes and exact media passed. Carlsbad and the audience-pianist story exhausted targeted Czech checks and remain private. [Twenty-fifth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-five-verified-stories--2026-12-06)
 
+- Čejka’s silver-medal report cleared independent Czech factual review after one targeted correction, bringing the edition to 26 stories, six from Reddit. Verified 130 exact image renditions. Votice remains held after the second Czech recheck. [Twenty-sixth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-six-verified-stories--2026-12-06)
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] After owner approval of the opening edition and activation, verify recurring model access and budget, actual Hetzner worker and reader permissions, delivery of an alert, and recovery from an independently retained encrypted backup. Keep the saved launch snapshot available for rollback.
