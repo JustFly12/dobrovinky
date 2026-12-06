@@ -1746,6 +1746,57 @@ function firstAlertForestArchive(bytes: Buffer, raw: string, html: Element | und
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const wjhgVisionUrl = "https://www.wjhg.com/2026/12/03/florida-program-provides-free-eye-exams-glasses-eligible-students/";
+
+function wjhgVisionArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, wjhgVisionUrl,
+    "3ee982d0b3aab885b1fd59a3469fe06372e021fec8012533d1e5897d8b890cc6");
+  if (!meta || meta("og:site_name") !== "https://www.wjhg.com") return undefined;
+  const [post, otherPost] = visible.filter(node => node.name === "article");
+  if (!post || otherPost || !closed(post, raw)) return undefined;
+  const inside = visible.filter(node => within(node, parent => parent === post));
+  const [title, otherTitle] = inside.filter(node => node.name === "h1" && hasClass(node, "headline"));
+  const [author, otherAuthor] = inside.filter(node => hasClass(node, "byline"));
+  const [date, otherDate] = inside.filter(node => hasClass(node, "published-date-time"));
+  const [root, otherRoot] = inside.filter(node => node.name === "section" && hasClass(node, "article-body"));
+  const headline = firstText(title);
+  const perex = meta("og:description");
+  const [schema, otherSchema] = schemas.filter(value => value["@type"] === "NewsArticle");
+  const byline = authorList(schema?.author);
+  const posted = meta("article:published_time");
+  if (!title || otherTitle || !author || otherAuthor || !date || otherDate || !root || otherRoot || hasDirectText(root) ||
+      !root.parent || !isElement(root.parent) || !hasClass(root.parent, "article-body") ||
+      ![title, author, date, root, root.parent].every(node => closed(node, raw)) ||
+      !headline || headline !== meta("og:title") || !perex || !schema || otherSchema || schema.headline !== headline ||
+      schema.description !== perex || schema.url !== wjhgVisionUrl || pageIdentity(schema.mainEntityOfPage) !== wjhgVisionUrl ||
+      byline !== "Shaun Breaux" || byline !== meta("authors") || firstText(author) !== `By ${byline}` ||
+      firstText(date) !== "Published: Dec. 3, 2026 at 5:43 PM CST" || posted !== "2026-12-03T23:43:14.667Z" ||
+      schema.datePublished !== posted) return undefined;
+
+  const [actions, report, attribution, otherBody] = root.parent.children.filter(isElement);
+  const blocks = root.children.filter(isElement);
+  const [ad, conversation, divider] = [blocks[4], blocks[9], blocks[11]];
+  const reporting = blocks.slice(0, 11).filter(node => node !== ad && node !== conversation);
+  const promos = blocks.slice(12);
+  if (!actions || !hasClass(actions, "action-bar") || report !== root || !attribution || otherBody ||
+      attribution.name !== "p" || !hasClass(attribution, "copyright") ||
+      firstText(attribution) !== "Copyright 2026 WJHG. All rights reserved." || !closed(attribution, raw) ||
+      blocks.length !== 15 || !blocks.every(node => closed(node, raw)) ||
+      !ad || !hasClass(ad, "ibe-ads-arc-ads") || !conversation || !hasClass(conversation, "ibe-engagement-join-the-convo-teaser") ||
+      !divider || !hasClass(divider, "divider") || [ad, conversation, divider].some(node => node.name !== "div" || plainText(node)) ||
+      ![...reporting, ...promos].every(node => node.name === "p" && hasClass(node, "article-text") && visible.includes(node)) ||
+      !firstText(promos[0])?.startsWith("To stay up to date on all the latest news") ||
+      !firstText(promos[1])?.startsWith("Have a news tip or see an error") ||
+      !firstText(promos[2])?.startsWith("Keep up with all the biggest headlines")) return undefined;
+
+  const [caption, otherCaption] = inside.filter(node => node.name === "figcaption" && within(node, parent => hasClass(parent, "lead-art")));
+  if (!caption || otherCaption || !firstText(caption) || !closed(caption, raw)) return undefined;
+  const body = contentOf([...reporting, caption]);
+  if (body.paragraphs.length !== 9 || body.captions.length !== 1) return undefined;
+  return { root, headline, perex, byline, publishedAt: feedDate(posted), omit: new Set<Element>(), body };
+}
+
 function govUkCrayfishArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
   visible: Element[], schemas: Record<string, unknown>[]) {
   const meta = exactArchiveMetadata(bytes, html, nodes, govUkCrayfishUrl,
@@ -4002,6 +4053,9 @@ export function extractArticle(
   const firstAlertForestTemplate = discovered && url.href === firstAlertForestUrl;
   const firstAlertForest = firstAlertForestTemplate ? firstAlertForestArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (firstAlertForestTemplate && !firstAlertForest) return hold("partial-extraction");
+  const wjhgVisionTemplate = discovered && url.href === wjhgVisionUrl;
+  const wjhgVision = wjhgVisionTemplate ? wjhgVisionArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (wjhgVisionTemplate && !wjhgVision) return hold("partial-extraction");
   const govUkCrayfishTemplate = discovered && url.href === govUkCrayfishUrl;
   const govUkCrayfish = govUkCrayfishTemplate ? govUkCrayfishArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (govUkCrayfishTemplate && !govUkCrayfish) return hold("partial-extraction");
@@ -4074,7 +4128,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4144,7 +4198,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4198,7 +4252,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
