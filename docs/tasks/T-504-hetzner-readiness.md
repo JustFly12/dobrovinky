@@ -112,6 +112,18 @@ The tenth story came from the Sciencemag archive. After independent review found
 
 The active read-only database digest is `7eed2f8933fbb36fb5adc17cfa1a7eeb9d7de848fa8f9e8374b113f0107ec316`. The rollback is `/srv/dobrovinky-preview/fixture-nine-before-d057-ten-20261206` with digest `6c38fc3fd830a05c3819e1712fdd88aead39f361c7e79df909ddb57c93ce73ea`. The exact fixture passed five mobile widths. All ten article routes, 50 image digests, the legacy redirect and noindex passed on the trusted public domain. The daily ingestion units were absent and the separate upload socket was active. [Public feed](https://dobrovinky.xyz/)
 
+## D-057 thirteen verified stories · 2026-12-06
+
+The Reddit-discovered KLCC story on foot-care kits in Eugene and the direct-feed MIT News stories on quantum error correction and robot memory passed complete-source screening, Czech factual review after bounded correction, independent copy and image checks, and ordinary isolated publication. Each displays its credited contextual photo and publisher link. The exact public projection keeps the Czech reporting and omits the three publisher originals and captions for images that are absent.
+
+The active read-only database digest is `98ad8dc628cf66ff8e3060dbd41c86e3ea3728b159275d290d5d7c2f98dfc794`. The rollback is `/srv/dobrovinky-preview/fixture-ten-before-d057-thirteen-20261206` with digest `7eed2f8933fbb36fb5adc17cfa1a7eeb9d7de848fa8f9e8374b113f0107ec316`. The exact standalone fixture passed all five mobile widths, including source links, image alt text and credits on each added route. Public HTTPS verified 13 clean routes, 65 WebP digests, the legacy redirect and noindex. Only the existing reader restarted. The daily ingestion service and timer were absent and the separate upload socket was active. [Public feed](https://dobrovinky.xyz/)
+
+## D-057 fourteen verified stories · 2026-12-06
+
+The MIT News story about a shared meaning component in the brain passed whole-story screening and the five renditions of a public-domain contextual scanner photograph credited to Semiconscious. Independent review identified that the perex could attribute cross-language predictions to the underlying multilingual AI models. The corrected perex names the separately trained encoding models. The exact complete Czech draft passed a fresh factual review and an isolated publication rebuild. Its publisher link accompanies the Czech reporting.
+
+The active read-only database digest is `c82ca433152d219792e324ff20b8cb49549e0360f07481bb78cc240e495583bd`. The rollback is `/srv/dobrovinky-preview/fixture-thirteen-before-d057-fourteen-20261206` with digest `98ad8dc628cf66ff8e3060dbd41c86e3ea3728b159275d290d5d7c2f98dfc794`. The 14 clean routes and 70 WebP hashes passed trusted HTTPS and the exact fixture passed all five mobile widths, source link, caption and credit checks. Public verification included the legacy redirect and noindex. The daily ingestion units were absent and the upload socket was active. [Public article](https://dobrovinky.xyz/clanek/mnoho-jazyku-spolecny-zpusob-zpracovani-vyznamu)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
