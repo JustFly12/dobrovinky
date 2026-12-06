@@ -1,5 +1,9 @@
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { extractArticle } from "../../lib/ingestion/article";
+import { linkPublisher } from "../../lib/ingestion/sources";
 
 const url = new URL("https://journal.example.org/news/library-garden");
 const route = { kind: "discovered" as const, canonicalUrl: url.href,
@@ -70,7 +74,180 @@ const runLeicester = (page: string, pageUrl = leicesterUrl) => extractArticle(Bu
   ...route, canonicalUrl: pageUrl.href, publisher: { ...route.publisher, domain: pageUrl.hostname },
 });
 
+const pensoftUrl = new URL("https://blog.pensoft.net/2026/11/27/library-garden/");
+const pensoftSummary = "Library volunteers made their records available to the public.";
+const pensoftDoi = "https://doi.org/10.3897/example.123";
+const pensoftSource = '<p class="wp-block-paragraph"><strong>Original source:</strong></p>' +
+  `<p class="wp-block-paragraph">Field R (2026) The library garden. Journal of Gardens. <a href="${pensoftDoi}">${pensoftDoi}</a></p>`;
+const pensoftPromo = '<p class="wp-block-paragraph">***</p><p class="wp-block-paragraph"><em><strong>Check out the ' +
+  '<a href="https://gardens.pensoft.net/journals.php">Journal of Gardens</a> website and follow the journal on ' +
+  '<a href="https://bsky.app/profile/gardens.pensoft.net">BlueSky</a> and <a href="https://www.facebook.com/gardens/">Facebook</a>.' +
+  '</strong></em></p>';
+const pensoftTail = '<div class="sharedaddy sd-sharing-enabled"><div class="sd-sharing"><h3 class="sd-title">Share this:</h3></div></div>' +
+  '<div class="jp-relatedposts" id="jp-relatedposts"><h3 class="jp-relatedposts-headline"><em>Related</em></h3></div>' +
+  '<div class="taxopress-output-wrapper"><div class="st-post-tags">Tags: <a href="/tag/gardens/">gardens</a></div></div>';
+const pensoftTrending = '<div class="exactmetrics-inline-popular-posts"><div class="exactmetrics-inline-popular-posts-text">' +
+  '<span class="exactmetrics-inline-popular-posts-label">Trending</span><div class="exactmetrics-inline-popular-posts-post">' +
+  '<a class="exactmetrics-inline-popular-posts-title" href="/2026/10/01/another-story/">Another story</a></div></div></div>';
+const pensoftNextPost = '<nav class="navigation post-navigation" aria-label="Posts">' +
+  '<h2 class="screen-reader-text">Post navigation</h2><div class="nav-links"><div class="nav-next">' +
+  '<a rel="next" href="/2026/11/27/another-story/"><span class="meta-nav" aria-hidden="true">Next</span> ' +
+  '<span class="screen-reader-text">Next post:</span> <span class="post-title">Another story</span></a></div></div></nav>';
+const pensoftNarrative = `<p class="wp-block-paragraph">${paragraphs[0]}</p><h2 class="wp-block-heading">Harvest</h2>
+  <ul class="wp-block-list"><li>Volunteers helped with the harvest.</li></ul>
+  <blockquote class="wp-block-quote"><p class="wp-block-paragraph">${paragraphs[1]}</p>${pensoftTrending}<p>– Robin Field</p></blockquote>
+  <figure class="wp-block-image"><img src="/wp-content/uploads/garden.jpg"><figcaption>Garden at harvest. Photo credit to Robin Field.</figcaption></figure>`;
+
+function pensoftPage(body = pensoftNarrative + pensoftSource + pensoftPromo + pensoftTail, pageUrl = pensoftUrl) {
+  const json = JSON.stringify({ "@graph": [{
+    "@type": "Article", "@id": pageUrl.href + "#article", headline: "Library garden",
+    mainEntityOfPage: { "@id": pageUrl.href + "#webpage" }, datePublished: "2026-11-27T13:15:25+02:00",
+    author: { "@id": pageUrl.origin + "/author/robin/#author" },
+  }] });
+  return `<html lang="en-US"><head><link rel="canonical" href="${pageUrl.href}">
+    <meta property="og:url" content="${pageUrl.href}"><meta property="og:type" content="article">
+    <meta property="og:title" content="Library garden | Blog"><meta property="og:description" content="${pensoftSummary}">
+    <meta property="article:published_time" content="2026-11-27T11:15:25+00:00">
+    <script type="application/ld+json">${json}</script></head><body>
+    <main id="main" class="site-main"><article id="post-42" class="post-42 post type-post status-publish hentry">
+    <header class="entry-header"><h1 class="entry-title">Library garden</h1></header>
+    <div class="entry-summary"><p>${pensoftSummary}</p></div><div class="post-thumbnail"><img src="/hero.jpg"></div>
+    <div class="entry-content">${body}</div>
+    <footer class="entry-footer"><span class="byline"><span class="screen-reader-text">Author </span><span class="author vcard"><a class="url fn n" href="/author/robin/">Robin Field</a></span></span>
+    <span class="posted-on"><span class="screen-reader-text">Posted on </span><a rel="bookmark" href="${pageUrl.href}"><time class="entry-date published" datetime="2026-11-27T13:15:25+02:00">November 27, 2026</time></a></span>
+    <span class="cat-links"><span class="screen-reader-text">Categories </span><a rel="category tag" href="/category/gardens/">Gardens</a></span></footer>
+    </article></main></body></html>`;
+}
+
+const runPensoft = (page: string, pageUrl = pensoftUrl) => {
+  const linked = linkPublisher(pageUrl.href);
+  if (!linked?.supported) throw new Error("Expected an admitted publisher URL");
+  return extractArticle(Buffer.from(page), linked.canonical, linked.route);
+};
+
+const pensoftCaptureDirectory = process.env.DOBROVINKY_T506_PENSOFT_CAPTURE_DIR;
+const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
+// Digests cover each visible narrative block in order, then its separately extracted figure captions.
+const pensoftCaptures = [
+  {
+    name: "porcupine",
+    url: "https://blog.pensoft.net/2026/11/25/mexican-hairy-dwarf-porcupines-glow-under-uv-light/",
+    headline: "Mexican Hairy Dwarf Porcupines Glow Under UV Light",
+    perex: "A porcupine that glows under UV light?",
+    byline: "Maria-Victoria Kyoseva",
+    date: "2026-11-25T09:11:25Z",
+    count: 19, figures: 8,
+    html: "43a9c6848c1913db8918f51e5db0b731211bd18791b3104ee85a976d3fa6cdd9",
+    text: "e53a8c77dee7bc100ac55cc9f3fe4835ac1fd7b41cadf92384da16b76918e4e3",
+    captions: "7db93e7c4676c52590d37c7d03f6af5806600c51a34684e25e65cce29348e143",
+  },
+  {
+    name: "bat",
+    url: "https://blog.pensoft.net/2026/12/03/study-reveals-new-species-of-dog-faced-bat-in-the-atlantic-forest/",
+    headline: "Study reveals new species of dog-faced bat in the Atlantic Forest",
+    perex: "Genetic differences, smaller size, cinnamon-brown fur, and details of the skull and teeth distinguish the new species from the Amazonian one.",
+    byline: "Katrin Jivkova",
+    date: "2026-12-03T15:00:00Z",
+    count: 24, figures: 2,
+    html: "b37728c2b736333de34efdd424409e16ace702c5a77e5da3a49846954c9bcfd2",
+    text: "0c3199a633f1aa3e8b2a26270e19ed6837bf7e9d5d432cc51f1d86f77407400b",
+    captions: "c4fb48668c8e2b1d6894979ef80471fee3dc31773044b8ea4bad520af8ccdc55",
+  },
+];
+
+it.runIf(!!pensoftCaptureDirectory).each(pensoftCaptures)("extracts the exact saved Pensoft $name capture", capture => {
+  const saved = readFileSync(join(pensoftCaptureDirectory!, capture.name + ".html"));
+  expect(sha256(saved)).toBe(capture.html);
+  const linked = linkPublisher(capture.url);
+  if (!linked?.supported) throw new Error("Expected an admitted publisher URL");
+  const extracted = extractArticle(saved, linked.canonical, linked.route);
+  expect(extracted).toMatchObject({ kind: "whole", original: {
+    headline: capture.headline, perex: capture.perex, byline: capture.byline, language: "en",
+    sourceUrl: capture.url, publishedAt: Date.parse(capture.date),
+  } });
+  if (extracted.kind !== "whole") return;
+  expect(extracted.original.paragraphs).toHaveLength(capture.count);
+  expect(extracted.original.captions).toHaveLength(capture.figures);
+  expect(sha256(JSON.stringify(extracted.original.paragraphs))).toBe(capture.text);
+  expect(sha256(JSON.stringify(extracted.original.captions))).toBe(capture.captions);
+});
+
 describe("articles from newly discovered publishers", () => {
+  it("extracts the complete Pensoft WordPress press article and preserves its cited source and figure", () => {
+    expect(runPensoft(pensoftPage())).toMatchObject({ kind: "whole", original: {
+      headline: "Library garden", perex: pensoftSummary, byline: "Robin Field",
+      sourceUrl: pensoftUrl.href, publishedAt: Date.parse("2026-11-27T11:15:25Z"),
+      paragraphs: [paragraphs[0], "Harvest", "Volunteers helped with the harvest.", paragraphs[1], "– Robin Field",
+        "Original source:", `Field R (2026) The library garden. Journal of Gardens. ${pensoftDoi}`],
+      captions: ["Garden at harvest. Photo credit to Robin Field."],
+      figures: [{ credit: "Robin Field" }],
+    } });
+  });
+
+  it("recognizes the adjacent WordPress post across a separate dated permalink", () => {
+    expect(runPensoft(pensoftPage().replace("</main>", pensoftNextPost + "</main>")).kind).toBe("whole");
+  });
+
+  it("uses the full figcaption without reclassifying a sentence about reporting as an image credit", () => {
+    const photograph = 'Garden at harvest. The author gave <span class="caption">credit to field volunteers</span> for locating the bat.';
+    expect(runPensoft(pensoftPage().replace("Garden at harvest. Photo credit to Robin Field.", photograph))).toMatchObject({
+      kind: "whole", original: {
+        captions: ["Garden at harvest. The author gave credit to field volunteers for locating the bat."],
+        figures: [{ caption: "Garden at harvest. The author gave credit to field volunteers for locating the bat.", credit: undefined }],
+      },
+    });
+  });
+
+  it("keeps visible notes beside the actual Pensoft figcaption in the narrative", () => {
+    const note = "Volunteer Robin Field recorded the photo date in the garden notebook.";
+    const page = pensoftPage().replace("</figcaption>", `</figcaption><span class="wp-caption-text">${note}</span>`);
+    const extracted = runPensoft(page);
+    expect(extracted).toMatchObject({ kind: "whole", original: {
+      captions: ["Garden at harvest. Photo credit to Robin Field."],
+      paragraphs: expect.arrayContaining([note]),
+    } });
+  });
+
+  it.each([
+    ["no source citation", pensoftPage(pensoftNarrative + pensoftTail)],
+    ["a citation with a different displayed DOI", pensoftPage().replace(`>${pensoftDoi}</a>`, ">https://doi.org/10.3897/example.456</a>")],
+    ["no article tail", pensoftPage(pensoftNarrative + pensoftSource)],
+    ["an unknown post-citation block", pensoftPage(pensoftNarrative + pensoftSource + "<p>Other reporting follows.</p>" + pensoftTail)],
+    ["reporting alongside the promotion", pensoftPage().replace("Facebook</a>.", "Facebook</a>. Other reporting follows.")],
+    ["reporting inside the sharing wrapper", pensoftPage().replace("Share this:</h3>", "Share this:</h3><p>More reporting.</p>")],
+    ["reporting outside the entry content", pensoftPage().replace("</article>", "<p>A separate report.</p></article>")],
+    ["reporting in the article footer", pensoftPage().replace("</footer>", "<p>Other reporting follows.</p></footer>")],
+    ["reporting inside the footer category field", pensoftPage().replace("Gardens</a></span>", "Gardens</a> Other reporting follows.</span>")],
+    ["reporting inside adjacent-post navigation", pensoftPage().replace("</main>",
+      pensoftNextPost.replace('<div class="nav-links">', '<p>Other reporting follows.</p><div class="nav-links">') + "</main>")],
+    ["reporting beside the post in a related-posts container", pensoftPage().replace("</main>",
+      '<div class="related-posts"><p>Other reporting follows.</p></div></main>')],
+    ["reporting in an aside in the narrative", pensoftPage(
+      pensoftNarrative + '<aside><p>Other reporting follows.</p></aside>' + pensoftSource + pensoftTail)],
+    ["a citation long enough to disguise a missing narrative", pensoftPage(
+      `<p class="wp-block-paragraph">${paragraphs[0]}</p>` + pensoftSource.replace("Field R (2026)", paragraphs[1] + " Field R (2026)") + pensoftTail)],
+    ["a second source label nested in the narrative", pensoftPage(
+      pensoftNarrative + '<blockquote><p>New report.</p><p>Original source:</p></blockquote>' + pensoftSource + pensoftTail)],
+    ["an unclosed narrative paragraph", pensoftPage().replace("</p><h2", "<h2")],
+    ["a competing body", pensoftPage().replace("</main>", `<div itemprop="articleBody">${markup}</div></main>`)],
+    ["a subscriber gate", pensoftPage().replace("</main>", "<aside>Subscribe to continue reading</aside></main>")],
+    ["a continued article", pensoftPage().replace("</main>", '<a href="?page=2" rel="next">Next page</a></main>')],
+    ["a continuation in the adjacent-post navigation", pensoftPage().replace("</main>",
+      pensoftNextPost.replace("/2026/11/27/another-story/", "?page=2") + "</main>")],
+    ["a hidden summary", pensoftPage().replace('class="entry-summary"', 'class="entry-summary" hidden')],
+    ["an unrelated summary", pensoftPage().replace(`content="${pensoftSummary}"`, 'content="A separate report."')],
+    ["an inconsistent publication date", pensoftPage().replace("November 27, 2026", "November 26, 2026")],
+    ["a competing schema story", pensoftPage().replace("#webpage", "other/#webpage")],
+    ["a second Open Graph URL", pensoftPage().replace("</head>", '<meta name="og:url" content="/other-story/"> </head>')],
+  ])("holds a Pensoft press article with %s", (_, page) => {
+    expect(runPensoft(page).kind).toBe("hold");
+  });
+
+  it("does not apply Pensoft's body boundary to another publisher", () => {
+    const anotherPublisher = new URL(pensoftUrl.pathname, url.origin);
+    expect(runPensoft(pensoftPage(undefined, anotherPublisher), anotherPublisher).kind).toBe("hold");
+  });
+
   it("extracts the complete Leicester council narrative corroborated by the source's multiline schema", () => {
     expect(runLeicester(leicesterPage())).toMatchObject({ kind: "whole", original: {
       headline: "Library garden", perex: leicesterLead, paragraphs: leicesterParagraphs,

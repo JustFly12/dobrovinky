@@ -167,17 +167,20 @@ function subscriberForm(nodes: Element[], roots: Element[]) {
 }
 
 type Content = { paragraphs: string[]; captions: string[]; inline: Element[]; incomplete: boolean };
-function contentOf(roots: Element[], omit = excluded): Content {
+function contentOf(roots: Element[], omit = excluded, semanticCaptionsOnly = false): Content {
   const paragraphs: string[] = [];
   const captions: string[] = [];
   const inline: Element[] = [];
+  const isCaption = (node: Element) => semanticCaptionsOnly
+    ? semanticFigureCaption(node)
+    : node.name === "figcaption" || hasClass(node, "wp-caption-text");
   const pending: Array<Element | string> = [...roots].reverse();
   while (pending.length) {
     const node = pending.pop()!;
     if (typeof node === "string") { paragraphs.push(node); continue; }
     if (omit(node)) continue;
     if (node.name === "figure") inline.push(node);
-    if (node.name === "figcaption" || hasClass(node, "wp-caption-text")) {
+    if (isCaption(node)) {
       const text = plainText(node, omit);
       if (text) captions.push(text);
       continue;
@@ -210,8 +213,7 @@ function contentOf(roots: Element[], omit = excluded): Content {
     for (const child of node.children) {
       if (child.type === "text") text += child.data;
       else if (isElement(child) && !omit(child)) {
-        if (child.name === "img" || child.name === "figcaption" || blockTags.has(child.name) ||
-            wrapperTags.has(child.name) || hasClass(child, "wp-caption-text")) {
+        if (child.name === "img" || isCaption(child) || blockTags.has(child.name) || wrapperTags.has(child.name)) {
           flush();
           children.push(child);
         } else if (child.name === "br") text += " ";
@@ -482,6 +484,220 @@ function leicesterRelease(raw: string, url: URL, html: Element | undefined, node
   return { headline, perex, publishedAt, root, byline: undefined, omit: new Set<Element>(), ...structured };
 }
 
+const pensoftOrigin = "https://blog.pensoft.net";
+const pensoftArticlePath = /^\/(\d{4})\/(\d{2})\/(\d{2})\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/;
+const voidTags = new Set(["area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "param", "source", "track", "wbr"]);
+
+function pensoftPart(node: Element | undefined, tag: string, name: string): node is Element {
+  return !!node && node.name === tag && hasClass(node, name) && !hidden(node);
+}
+
+function pensoftLinks(node: Element) {
+  return elements(node, link => link.name === "a" && !hidden(link) && !within(link, hidden));
+}
+
+function pensoftLooseText(node: Element) {
+  return node.children.some(child => child.type === "text" && whitespace(child.data));
+}
+
+function pensoftPostNavigation(nav: Element, url: URL, raw: string) {
+  const [heading, links, extra] = nav.children.filter(isElement);
+  if (nav.name !== "nav" || !hasClass(nav, "post-navigation") || visuallyHidden(nav) ||
+      nav.attribs["aria-label"] !== "Posts" || extra || !pensoftPart(heading, "h2", "screen-reader-text") ||
+      firstText(heading) !== "Post navigation" || !pensoftPart(links, "div", "nav-links") ||
+      [nav, links].some(pensoftLooseText) || !closed(nav, raw) ||
+      elements(nav, node => !closed(node, raw)).length) return undefined;
+  const items = links.children.filter(isElement);
+  if (!items.length || items.length > 2) return undefined;
+  const directions = new Set<string>();
+  let next: Element | undefined;
+  for (const item of items) {
+    const [link, extraLink] = item.children.filter(isElement);
+    const rel = link?.attribs.rel;
+    if ((rel !== "prev" && rel !== "next") || directions.has(rel)) return undefined;
+    const isNext = rel === "next";
+    const direction = isNext ? "Next" : "Previous";
+    const cls = isNext ? "nav-next" : "nav-previous";
+    if (extraLink || !pensoftPart(item, "div", cls) || pensoftLooseText(item) || !link || link.name !== "a" || hidden(link)) return undefined;
+    const href = attrUrl(link.attribs.href, url);
+    const target = href && new URL(href);
+    if (!target || target.origin !== url.origin || target.pathname === url.pathname || target.search || target.hash ||
+        !pensoftArticlePath.test(target.pathname)) return undefined;
+    const [icon, label, title, extraSpan] = link.children.filter(isElement);
+    if (extraSpan || icon?.name !== "span" || !hasClass(icon, "meta-nav") || icon.attribs["aria-hidden"] !== "true" ||
+        firstText(icon) !== direction || !pensoftPart(label, "span", "screen-reader-text") ||
+        firstText(label) !== direction + " post:" || !pensoftPart(title, "span", "post-title") ||
+        !firstText(title) || [icon, label, title, heading].some(node => node.children.some(isElement)) ||
+        plainText(link) !== direction + " post: " + firstText(title)) return undefined;
+    directions.add(rel);
+    if (isNext) next = link;
+  }
+  return { next };
+}
+
+function pensoftFooterTaxonomy(fields: Element[], url: URL) {
+  const seen = new Set<string>();
+  for (const field of fields) {
+    const category = pensoftPart(field, "span", "cat-links");
+    const kind = category ? "category" : "tag";
+    const label = category ? "Categories" : "Tags";
+    const [prefix, ...links] = field.children.filter(isElement);
+    if (seen.has(kind) || (!category && !pensoftPart(field, "span", "tags-links")) ||
+        !pensoftPart(prefix, "span", "screen-reader-text") || firstText(prefix) !== label || !links.length ||
+        links.some(link => link.name !== "a" || hidden(link) || !firstText(link) ||
+          link.attribs.rel !== (category ? "category tag" : "tag") ||
+          !attrUrl(link.attribs.href, url)?.startsWith(pensoftOrigin + "/" + kind + "/")) ||
+        plainText(field) !== label + " " + links.map(firstText).join(", ")) return false;
+    seen.add(kind);
+  }
+  return true;
+}
+
+function pensoftPromotion(node: Element) {
+  if (!pensoftPart(node, "p", "wp-block-paragraph")) return false;
+  const links = pensoftLinks(node);
+  const [journal, bluesky, facebook] = links;
+  if (links.length !== 3 || !/^https:\/\/[a-z0-9-]+\.pensoft\.net\/journals\.php$/.test(journal.attribs.href ?? "") ||
+      !/^https:\/\/bsky\.app\/profile\/[^/]+$/.test(bluesky.attribs.href ?? "") ||
+      !/^https:\/\/www\.facebook\.com\/[^/]+\/$/.test(facebook.attribs.href ?? "")) return false;
+  const name = firstText(journal);
+  return !!name && firstText(bluesky) === "BlueSky" && firstText(facebook) === "Facebook" &&
+    plainText(node) === `Check out the ${name} website and follow the journal on BlueSky and Facebook.`;
+}
+
+function pensoftEnding(root: Element, url: URL, omit: Set<Element>) {
+  const blocks = root.children.filter(isElement);
+  const labels = elements(root, node => node.name === "p" && !hidden(node) &&
+    !within(node, hidden) && plainText(node) === "Original source:");
+  const [label] = labels;
+  const boundary = blocks.indexOf(label);
+  if (labels.length !== 1 || boundary < 1 || !pensoftPart(label, "p", "wp-block-paragraph")) return false;
+  const before = blocks.slice(0, boundary);
+  const [citation, ...tail] = blocks.slice(boundary + 1);
+  if (!pensoftPart(citation, "p", "wp-block-paragraph")) return false;
+  const links = pensoftLinks(citation);
+  const doi = links[0]?.attribs.href ?? "";
+  if (links.length !== 1 || !/^https:\/\/doi\.org\/10\.\d{4,9}\/[a-z0-9._;()/-]+$/i.test(doi) ||
+      firstText(links[0]) !== doi || !plainText(citation).endsWith(" " + doi)) return false;
+  // The citation remains as source evidence. Only these terminal plugin and journal notices are omitted.
+  const empty = tail.filter(node => pensoftPart(node, "p", "wp-block-paragraph") && !plainText(node) &&
+    node.children.every(child => child.type === "text" || isElement(child) && child.name === "br"));
+  const parts = tail.filter(node => !empty.includes(node));
+  const furniture = parts.slice(-3);
+  const [share, related, tags] = furniture;
+  if (furniture.length !== 3 || !pensoftPart(share, "div", "sharedaddy") || !hasClass(share, "sd-sharing-enabled") ||
+      !pensoftPart(related, "div", "jp-relatedposts") || related.attribs.id !== "jp-relatedposts" || plainText(related) !== "Related" ||
+      !pensoftPart(tags, "div", "taxopress-output-wrapper")) return false;
+  const shareLabels = pensoftLinks(share).map(firstText);
+  const tagLinks = pensoftLinks(tags);
+  if (shareLabels.some(text => !text || !["X", "Facebook", "LinkedIn", "Email", "Print"].includes(text)) ||
+      plainText(share) !== ["Share this:", ...shareLabels].join(" ") ||
+      !tagLinks.length || tagLinks.some(link => !attrUrl(link.attribs.href, url)?.startsWith(pensoftOrigin + "/tag/")) ||
+      plainText(tags) !== "Tags: " + tagLinks.map(firstText).join(", ")) return false;
+  const prefix = parts.slice(0, -3);
+  if (prefix.length && (prefix.length !== 2 || !pensoftPart(prefix[0], "p", "wp-block-paragraph") ||
+      plainText(prefix[0]) !== "***" || !pensoftPromotion(prefix[1]))) return false;
+
+  const audio = before[0];
+  if (audio.attribs.id === "trinity-audio-table") {
+    if (audio.name !== "table" || plainText(audio) !== "Getting your Trinity Audio player ready...") return false;
+    omit.add(audio);
+  }
+  for (const trend of elements(root, node => hasClass(node, "exactmetrics-inline-popular-posts"))) {
+    const [link, extra] = pensoftLinks(trend);
+    if (trend.name !== "div" || !link || extra || !hasClass(link, "exactmetrics-inline-popular-posts-title") ||
+        !attrUrl(link.attribs.href, url)?.startsWith(pensoftOrigin + "/") || !firstText(link) ||
+        plainText(trend) !== "Trending " + firstText(link)) return false;
+    omit.add(trend);
+  }
+  for (const node of tail) omit.add(node);
+  return true;
+}
+
+function pensoftRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[],
+  schemas: Record<string, unknown>[]) {
+  const articles = visible.filter(node => node.name === "article");
+  const [post] = articles;
+  const main = post?.parent;
+  if (articles.length !== 1 || !main || !isElement(main) || !pensoftPart(main, "main", "site-main") ||
+      main.attribs.id !== "main" || !/^post-\d+$/.test(post.attribs.id ?? "") ||
+      ![post.attribs.id, "post", "type-post", "status-publish", "hentry"].every(name => hasClass(post, name))) return undefined;
+  const [mainPost, nav, extra] = main.children.filter(isElement);
+  const navigation = nav && pensoftPostNavigation(nav, url, raw);
+  if (mainPost !== post || extra || nav && !navigation) return undefined;
+  const parts = post.children.filter(isElement);
+  const [header, summary, thumbnail, root, footer] = parts;
+  if (parts.length !== 5 || !pensoftPart(header, "header", "entry-header") ||
+      !pensoftPart(summary, "div", "entry-summary") || !pensoftPart(thumbnail, "div", "post-thumbnail") ||
+      !pensoftPart(root, "div", "entry-content") || !pensoftPart(footer, "footer", "entry-footer") ||
+      [main, post, root, footer].some(pensoftLooseText) ||
+      ![main, post, ...elements(post, node => !voidTags.has(node.name))].every(node => closed(node, raw)) ||
+      nodes.some(node => node !== root && (hasClass(node, "entry-content") || markedBody(node)) ||
+        hasClass(node, "page-links") || hasClass(node, "post-page-numbers"))) return undefined;
+  if (elements(root, node => hidden(node) && !visuallyHidden(node) && !within(node, visuallyHidden) &&
+      !["script", "style"].includes(node.name) && !!plainText(node)).length) return undefined;
+  const [bylineField, dateField, ...taxonomy] = footer.children.filter(isElement);
+  if (!pensoftPart(bylineField, "span", "byline") || !pensoftPart(dateField, "span", "posted-on") ||
+      elements(footer, node => !["span", "a", "time"].includes(node.name)).length ||
+      !pensoftFooterTaxonomy(taxonomy, url)) return undefined;
+  const [title] = header.children.filter(isElement);
+  const [lead] = summary.children.filter(isElement);
+  const headline = firstText(title);
+  const perex = firstText(lead);
+  if (!headline || !perex || !pensoftPart(title, "h1", "entry-title") || lead?.name !== "p" || hidden(lead) ||
+      plainText(header) !== headline || plainText(summary) !== perex || plainText(thumbnail) ||
+      visible.some(node => node !== title && node.name === "h1")) return undefined;
+
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const og = (property: string) => {
+    const matches = nodes.filter(node => node.name === "meta" &&
+      [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(property));
+    const [match] = matches;
+    return matches.length === 1 && match.parent === head && match.attribs.property === property ? clean(match.attribs.content) : undefined;
+  };
+  const canonicals = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  const [schema] = schemas;
+  if (!head || canonicals.length !== 1 || canonicals[0].parent !== head || canonicals[0].attribs.href !== url.href ||
+      og("og:url") !== url.href || og("og:type") !== "article" || og("og:title") !== headline + " | Blog" ||
+      og("og:description") !== perex || schemas.length !== 1 || schema["@type"] !== "Article" ||
+      schema.headline !== headline || schema["@id"] !== url.href + "#article" ||
+      pageIdentity(schema.mainEntityOfPage) !== url.href + "#webpage") return undefined;
+
+  const dates = visible.filter(node => node.name === "time" && hasClass(node, "published"));
+  const [time] = dates;
+  const bookmark = time?.parent;
+  const stamp = time?.attribs.datetime;
+  const [year, month, day] = url.pathname.split("/").slice(1);
+  const date = firstText(time)?.match(/^([A-Za-z]+) (\d{1,2}), (\d{4})$/);
+  const statedDay = date && englishDateOnly(date[3], date[1], date[2]);
+  const publishedAt = feedDate(stamp);
+  if (dates.length !== 1 || !hasClass(time, "entry-date") ||
+      !bookmark || !isElement(bookmark) || bookmark.name !== "a" || bookmark.attribs.rel !== "bookmark" ||
+      bookmark.parent !== dateField || bookmark.attribs.href !== url.href || !stamp?.startsWith(`${year}-${month}-${day}T`) ||
+      typeof statedDay !== "number" || new Date(statedDay).toISOString().slice(0, 10) !== stamp.slice(0, 10) ||
+      publishedAt === undefined || feedDate(og("article:published_time")) !== publishedAt ||
+      schema.datePublished !== stamp) return undefined;
+  const [dateLabel, dateLink, extraDate] = dateField.children.filter(isElement);
+  const [published, updated, extraTime] = bookmark.children.filter(isElement);
+  if (extraDate || extraTime || !pensoftPart(dateLabel, "span", "screen-reader-text") ||
+      firstText(dateLabel) !== "Posted on" || dateLink !== bookmark || published !== time ||
+      updated && (!pensoftPart(updated, "time", "updated") || !firstText(updated)?.match(/^[A-Za-z]+ \d{1,2}, \d{4}$/)) ||
+      plainText(dateField) !== "Posted on " + firstText(time) + (firstText(updated) ?? "")) return undefined;
+
+  const [authorLabel, authorCard, extraAuthor] = bylineField.children.filter(isElement);
+  if (extraAuthor || !pensoftPart(authorLabel, "span", "screen-reader-text") || firstText(authorLabel) !== "Author" ||
+      !pensoftPart(authorCard, "span", "author") || !hasClass(authorCard, "vcard")) return undefined;
+  const authors = pensoftLinks(authorCard);
+  const byline = firstText(authors[0]);
+  const authorUrl = attrUrl(authors[0]?.attribs.href, url);
+  if (authors.length !== 1 || !hasClass(authors[0], "fn") || !byline || plainText(bylineField) !== "Author " + byline ||
+      !authorUrl?.startsWith(pensoftOrigin + "/author/") ||
+      pageIdentity(schema.author) !== authorUrl + "#author") return undefined;
+  const omit = new Set<Element>();
+  const adjacentNext = navigation?.next;
+  return pensoftEnding(root, url, omit) ? { headline, perex, publishedAt, root, byline, omit, adjacentNext } : undefined;
+}
+
 function authorList(author: unknown) {
   const values = Array.isArray(author) ? author : [author];
   const names = values.flatMap(value => {
@@ -495,7 +711,12 @@ function creditLabel(text?: string) {
   return clean(text?.replace(/^(?:photo credits?|credits?|image|foto|zdroj)\s*:\s*/i, "").replace(/^image:\s*/i, ""));
 }
 
-function candidates(nodes: Element[], inline: Element[], url: URL, route: ArticleRoute, metaImage?: string): ExtractionMedia[] {
+function semanticFigureCaption(node: Element) {
+  return node.name === "figcaption" && !!node.parent && isElement(node.parent) && node.parent.name === "figure";
+}
+
+function candidates(nodes: Element[], inline: Element[], url: URL, route: ArticleRoute, metaImage?: string,
+  pensoft = false): ExtractionMedia[] {
   const figures: ExtractionMedia[] = [];
   const add = (image: ExtractionMedia) => {
     if (figures.length < 40 && !figures.some(other => other.url === image.url &&
@@ -508,17 +729,22 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
   };
   const figure = (root: Element | undefined, lead: boolean, fallback?: string) => {
     if (!root) return;
-    const descendants = elements(root, node => !excluded(node) && !within(node, excluded));
+    const omit = pensoft ? hidden : excluded;
+    const descendants = elements(root, node => !omit(node) && !within(node, omit));
     const img = descendants.find(node => node.name === "img");
     const imageUrl = extractImage(img) ?? fallback;
-    const captionNode = descendants.find(node => node.name === "figcaption" || hasClass(node, "wp-caption-text"));
-    const specificCaption = firstText(firstClass(descendants, "caption"));
-    const caption = specificCaption ?? firstText(captionNode);
-    const citedCredit = captionNode && "kind" in route && elements(captionNode, node =>
+    const captionNode = pensoft ? descendants.find(node => semanticFigureCaption(node) && node.parent === root)
+      : descendants.find(node => node.name === "figcaption" || hasClass(node, "wp-caption-text"));
+    const specificCaption = pensoft ? undefined : firstText(firstClass(descendants, "caption"));
+    const caption = pensoft && captionNode ? clean(plainText(captionNode)) : specificCaption ?? firstText(captionNode);
+    const citedCredit = !pensoft && captionNode && "kind" in route && elements(captionNode, node =>
       node.name === "cite" && !excluded(node) && !within(node, excluded))[0];
     const radioCredit = "kind" in route && publicRadioFigure(root) ? firstClass(descendants, "Figure-credit") : undefined;
-    const creditNode = firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit") ?? radioCredit ?? (citedCredit || undefined);
-    const credit = creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]);
+    const creditNode = pensoft ? undefined
+      : firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit") ?? radioCredit ?? (citedCredit || undefined);
+    const pensoftCredit = /(?:^|[.!?] )(?:(?:photo|image|source) credit(?::\s*| to )|credit to )((?:[^.!?]|\.(?=,))+?)\.?$/i;
+    const credit = pensoft ? creditLabel(caption?.match(pensoftCredit)?.[1])
+      : creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]);
     const links = creditNode ? elements(creditNode, node => node.name === "a") : [];
     const creditUrls = [...new Set(links.flatMap(link => attrUrl(link.attribs.href, url) ?? []))].slice(0, 10);
     if (imageUrl || caption) add({ url: imageUrl, caption, credit, creditUrl: creditUrls.length === 1 ? creditUrls[0] : undefined,
@@ -620,8 +846,10 @@ export function extractArticle(
   const docReleaseBody = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
   const leicesterTemplate = discovered && url.origin === "https://news.leicester.gov.uk" && leicesterArticlePath.test(url.pathname);
   const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
-  const release = nps ?? docReleaseBody ?? leicester;
-  if ((docTemplate || npsTemplate || leicesterTemplate) && !release) return hold("article-template");
+  const pensoftTemplate = discovered && url.origin === pensoftOrigin && pensoftArticlePath.test(url.pathname);
+  const pensoft = pensoftTemplate ? pensoftRelease(raw, url, html, nodes, visible, schemas) : undefined;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft;
+  if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
     ? headlines.find(node => within(node, parent => parent === newScienceBody.parent))
@@ -670,11 +898,12 @@ export function extractArticle(
     }
     if (accessNotice(html)) return hold("partial-extraction");
   }
-  const omitDiscovered = release ? (node: Element) => discoveredFurniture(node) || release.omit.has(node)
+  const omitDiscovered = pensoft ? (node: Element) => hidden(node) || pensoft.omit.has(node)
+    : release ? (node: Element) => discoveredFurniture(node) || release.omit.has(node)
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = contentOf(roots, discovered ? omitDiscovered : excluded);
+  const body = contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
@@ -682,7 +911,9 @@ export function extractArticle(
     ? body.paragraphs.filter(text => !/^BY THE OPTIMIST DAILY EDITORIAL TEAM$/i.test(text) &&
       !/^Did this solution stand out\? Share it with a friend or support our mission by becoming an Emissary\.$/i.test(text))
     : body.paragraphs;
-  if (paragraphs.filter(p => p.length >= 50).length < 2 || paragraphs.join(" ").length < 300) return hold("article-too-short");
+  // The source label and citation are preserved in the original, but neither establishes narrative coverage.
+  const narrative = pensoft ? paragraphs.slice(0, -2) : paragraphs;
+  if (narrative.filter(p => p.length >= 50).length < 2 || narrative.join(" ").length < 300) return hold("article-too-short");
   if (discovered) {
     if (leicester && (leicester.perex !== paragraphs[0] || leicester.structured.length !== paragraphs.length ||
         leicester.structured.some((line, index) => line !== paragraphs[index]))) return hold("partial-extraction");
@@ -697,7 +928,8 @@ export function extractArticle(
     if (!marked.length && !structured.length && !counts.length) return hold("partial-extraction");
     const words = paragraphs.join(" ").split(/\s+/).length;
     if (counts.some(count => Math.abs(words - count) > Math.max(3, count * 0.1))) return hold("partial-extraction");
-    if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next"))) return hold("partial-extraction");
+    if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next") &&
+        e !== pensoft?.adjacentNext)) return hold("partial-extraction");
   }
   const declaredLength = schemas.map(s => typeof s.wordCount === "number" ? s.wordCount : 0).reduce((max, count) => Math.max(max, count), 0);
   if (declaredLength > 0 && paragraphs.join(" ").split(/\s+/).length < 0.82 * declaredLength) return hold("partial-extraction");
@@ -711,7 +943,7 @@ export function extractArticle(
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
   const publishedAt = release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
-  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, imageHint(meta("og:image"), url, route));
+  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, imageHint(meta("og:image"), url, route), !!pensoft);
   const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
