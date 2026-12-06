@@ -44,7 +44,77 @@ const runNps = (page: string) => extractArticle(Buffer.from(page), npsUrl, {
   ...route, canonicalUrl: npsUrl.href, publisher: { ...route.publisher, domain: npsUrl.hostname },
 });
 
+const leicesterUrl = new URL("https://news.leicester.gov.uk/news-articles/2026/november/library-garden/");
+const leicesterLead = paragraphs[0].replace("library garden", "library & garden");
+const leicesterParagraphs = [leicesterLead, ...paragraphs.slice(1)];
+const leicesterMarkup = `<p><span class="lead">${leicesterLead.replace("&", "&amp;")}</span></p><p>${paragraphs[1]}</p><p>&nbsp;</p>`;
+const leicesterBoundary = '<div class="divider"></div><h2 class="related-news__title">Read something else...</h2>';
+const leicesterDate = "<p>Published on Friday, November 27, 2026</p>";
+function leicesterPage(body = leicesterMarkup, extra: Record<string, unknown> = {}, pageUrl = leicesterUrl) {
+  const json = JSON.stringify({
+    "@type": "Article", headline: "Library garden", mainEntityOfPage: { "@id": pageUrl.href },
+    datePublished: "11/27/2026 11:15:25 AM",
+    articleBody: `${leicesterLead.replace("&", "&amp;amp;")}\r\n${paragraphs[1]}\r\n&#160;`,
+    ...extra,
+  }).replaceAll("\\r\\n", "\r\n");
+  return `<html lang="en"><head><link rel="canonical" href="${pageUrl.href}">
+    <meta property="og:url" content="${pageUrl.href}"><meta property="og:title" content="Library garden">
+    <script type="application/ld+json">${json}</script></head><body><main><div class="row">
+    <div class="col-12 col-lg-9"><h1 id="skiplinks">Library garden</h1>
+    <div class="row"><div class="col-12 col-md-6">${leicesterDate}<p>3 minute read</p></div></div>
+    <div class="content">${body}</div>${leicesterBoundary}
+    <div class="row"><ul class="news-item__list"><li><p>Unrelated story.</p></li></ul></div></div>
+    </div></main></body></html>`;
+}
+const runLeicester = (page: string, pageUrl = leicesterUrl) => extractArticle(Buffer.from(page), pageUrl, {
+  ...route, canonicalUrl: pageUrl.href, publisher: { ...route.publisher, domain: pageUrl.hostname },
+});
+
 describe("articles from newly discovered publishers", () => {
+  it("extracts the complete Leicester council narrative corroborated by the source's multiline schema", () => {
+    expect(runLeicester(leicesterPage())).toMatchObject({ kind: "whole", original: {
+      headline: "Library garden", perex: leicesterLead, paragraphs: leicesterParagraphs,
+      sourceUrl: leicesterUrl.href, publishedAt: Date.parse("2026-11-27"),
+    } });
+    expect(runLeicester(leicesterPage().replaceAll("\r\n", "\\r\\n"))).toMatchObject({
+      kind: "whole", original: { paragraphs: leicesterParagraphs },
+    });
+  });
+
+  it.each([
+    ["another schema story", leicesterPage(undefined, { mainEntityOfPage: { "@id": "/a-different-story/" } })],
+    ["a second story relationship", leicesterPage(undefined, { url: "/a-different-story/" })],
+    ["another Open Graph identity", leicesterPage().replace("</head>", '<meta name="og:url" content="/other/"></head>')],
+    ["a subscriber gate", leicesterPage().replace(leicesterBoundary, `<aside>Subscribe to continue reading</aside>${leicesterBoundary}`)],
+    ["structured text left over", leicesterPage(`<p><span class="lead">${leicesterLead}</span></p>`)],
+    ["a paragraph with omitted reporting", leicesterPage(leicesterMarkup.replace("autumn harvest", '<span class="Enhancement">autumn harvest</span>'))],
+    ["a lead which differs from the emitted first paragraph", leicesterPage(
+      leicesterMarkup.replace("add their own notes", 'add <span class="Enhancement">their own </span>notes'),
+      { articleBody: leicesterParagraphs.join("\r\n").replace("their own ", "") },
+    )],
+    ["paragraph boundaries which disagree", leicesterPage(undefined, { articleBody: leicesterParagraphs.join(" ") })],
+    ["an unclosed paragraph", leicesterPage().replace("</span></p>", "</span>")],
+    ["an unverified narrative", leicesterPage(undefined, { articleBody: undefined })],
+    ["no end boundary", leicesterPage().replace(leicesterBoundary, "")],
+    ["a competing body", leicesterPage().replace("</main>", `<div itemprop="articleBody">${markup}</div></main>`)],
+    ["a duplicate content body", leicesterPage().replace(leicesterBoundary, `<div class="content">${markup}</div>${leicesterBoundary}`)],
+    ["reporting outside the body", leicesterPage().replace(leicesterBoundary, `<p>A different report.</p>${leicesterBoundary}`)],
+    ["extra content after related stories", leicesterPage().replace("</ul>", "</ul><p>Reporting resumes here.</p>")],
+    ["an inconsistent structured date", leicesterPage(undefined, { datePublished: "11/26/2026 11:15:25 AM" })],
+    ["an invalid calendar date", leicesterPage(undefined, { datePublished: "11/31/2026 11:15:25 AM" })
+      .replace(leicesterDate, "<p>Published on Tuesday, November 31, 2026</p>")],
+    ["an inconsistent weekday", leicesterPage().replace("Friday, November", "Monday, November")],
+  ])("holds a Leicester council article with %s", (_, page) => {
+    expect(runLeicester(page).kind).toBe("hold");
+  });
+
+  it.each([
+    new URL("https://leicester.example.org/news-articles/2026/november/library-garden/"),
+    new URL("https://news.leicester.gov.uk/categories/library-garden/"),
+  ])("does not apply the Leicester article template to %s", pageUrl => {
+    expect(runLeicester(leicesterPage(undefined, {}, pageUrl), pageUrl).kind).toBe("hold");
+  });
+
   it("extracts the visible narrative, attribution and figures of a joint NPS release", () => {
     expect(runNps(npsPage())).toMatchObject({ kind: "whole", original: {
       headline: "Library garden", perex: paragraphs[0], paragraphs, captions: ["Garden at harvest."],

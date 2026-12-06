@@ -244,16 +244,20 @@ function firstText(node?: Element) {
 }
 
 const docReleasePath = /^\/news\/media-releases\/\d{4}-media-releases\/[a-z0-9-]+\/$/;
-const docMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const englishMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const emailAddress = /\b[\w.+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}\b/i;
 
 function docReleaseDate(text: string | undefined) {
   const date = text?.match(/^Date: (\d{1,2}) ([A-Za-z]+) (\d{4})$/);
   if (!date) return undefined;
-  const month = docMonths.indexOf(date[2]) + 1;
+  return englishDateOnly(date[3], date[2], date[1]);
+}
+
+function englishDateOnly(year: string, monthName: string, day: string) {
+  const month = englishMonths.indexOf(monthName) + 1;
   if (!month) return undefined;
   // Store the stated calendar day using the same UTC date-only convention as feeds.
-  const iso = `${date[3]}-${String(month).padStart(2, "0")}-${date[1].padStart(2, "0")}`;
+  const iso = `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
   const at = feedDate(iso);
   return at !== undefined && new Date(at).toISOString().slice(0, 10) === iso ? at : undefined;
 }
@@ -384,6 +388,98 @@ function npsRelease(raw: string, html: Element | undefined, nodes: Element[], vi
     (hasClass(node, "nps-news-release__image") || adjacentContent.inline.includes(node)));
   return { headline, perex, publishedAt, byline: "U.S. Fish & Wildlife Service and National Park Service",
     root, omit: new Set([blocks[0], ...blocks.slice(boundary)]), inline };
+}
+
+const leicesterArticlePath = /^\/news-articles\/\d{4}\/[a-z]+\/[a-z0-9]+(?:-[a-z0-9]+)*\/$/;
+const leicesterInlineTags = new Set(["a", "span", "em", "i", "strong", "b"]);
+const englishWeekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+function leicesterDate(text: string | undefined, stamp: unknown, url: URL) {
+  const date = text?.match(/^Published on ([A-Za-z]+), ([A-Za-z]+) (\d{1,2}), (\d{4})$/);
+  const time = typeof stamp === "string" && stamp.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (?:[1-9]|1[0-2]):[0-5]\d:[0-5]\d (?:AM|PM)$/);
+  if (!date || !time) return undefined;
+  const [, weekday, month, day, year] = date;
+  if (Number(time[1]) !== englishMonths.indexOf(month) + 1 || Number(time[2]) !== Number(day) || time[3] !== year ||
+      !url.pathname.startsWith("/news-articles/" + year + "/" + month.toLowerCase() + "/")) return undefined;
+  const publishedAt = englishDateOnly(year, month, day);
+  return publishedAt !== undefined && englishWeekdays[new Date(publishedAt).getUTCDay()] === weekday ? publishedAt : undefined;
+}
+
+function leicesterSchema(script: Element, url: URL, headline: string) {
+  const text = script.children.find(node => node.type === "text")?.data;
+  if (!text || text.length > 512_000) return undefined;
+  try {
+    // Leicester emits literal line breaks in JSON strings and encodes the narrative's HTML entities twice.
+    const schema = JSON.parse(text.replace(/"(?:\\[\s\S]|[^"\\])*"/g, value => value.replace(/\r\n|\r|\n/g, "\\n"))) as Record<string, unknown>;
+    if (schema["@type"] !== "Article" || schema.headline !== headline || pageIdentity(schema.mainEntityOfPage) !== url.href ||
+        [schema.url, schema["@id"]].some(identity => identity !== undefined && pageIdentity(identity) !== url.href) ||
+        (schema.isAccessibleForFree !== undefined && schema.isAccessibleForFree !== true) ||
+        ["@graph", "hasPart", "mainEntity"].some(property => property in schema) ||
+        typeof schema.articleBody !== "string") return undefined;
+    const decodeText = (value: string) => safeText(value.replaceAll("<", "&lt;"));
+    const structured = schema.articleBody.split(/\r\n|\r|\n/).map(line => decodeText(decodeText(line))).filter(Boolean);
+    return { schema, structured };
+  } catch { return undefined; }
+}
+
+function leicesterRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[]) {
+  const mains = visible.filter(node => node.name === "main");
+  if (mains.length !== 1) return undefined;
+  const [main] = mains;
+  const inside = visible.filter(node => within(node, parent => parent === main));
+  const bodies = inside.filter(node => node.name === "div" && hasClass(node, "content"));
+  if (bodies.length !== 1) return undefined;
+  const [root] = bodies;
+  const column = root.parent;
+  if (!column || !isElement(column) || column.name !== "div" ||
+      !hasClass(column, "col-12") || !hasClass(column, "col-lg-9") ||
+      ![main, column, root].every(node => closed(node, raw)) ||
+      [column, root].some(node => node.children.some(child => child.type === "text" && whitespace(child.data)))) return undefined;
+
+  const parts = visibleChildren(column).filter(node => node.name !== "img" || !hasClass(node, "featured-image"));
+  const [title, metadata, body, divider, relatedTitle, relatedRow] = parts;
+  const isRow = (node: Element) => node.name === "div" && hasClass(node, "row");
+  if (parts.length !== 6 || body !== root || title.name !== "h1" || title.attribs.id !== "skiplinks" ||
+      !isRow(metadata) || divider.name !== "div" || !hasClass(divider, "divider") || firstText(divider) ||
+      relatedTitle.name !== "h2" || !hasClass(relatedTitle, "related-news__title") ||
+      firstText(relatedTitle) !== "Read something else..." || !isRow(relatedRow) ||
+      ![title, metadata, divider, relatedTitle, relatedRow].every(node => closed(node, raw)) ||
+      visible.some(node => node !== title && node.name === "h1" ||
+        node.name === "article" || node !== root && markedBody(node))) return undefined;
+  const [relatedList] = visibleChildren(relatedRow);
+  if (visibleChildren(relatedRow).length !== 1 || relatedList.name !== "ul" ||
+      !hasClass(relatedList, "news-item__list") || !closed(relatedList, raw) ||
+      relatedRow.children.some(child => child.type === "text" && whitespace(child.data))) return undefined;
+
+  const metaParagraphs = inside.filter(node => node.name === "p" && within(node, parent => parent === metadata));
+  const [date, readTime] = metaParagraphs;
+  if (metaParagraphs.length !== 2 || ![date, readTime].every(node => closed(node, raw)) ||
+      !/^\d+ minute read$/.test(firstText(readTime) ?? "")) return undefined;
+  const blocks = root.children.filter(isElement);
+  if (blocks.some(node => node.name !== "p" || excluded(node) || !closed(node, raw)) ||
+      inside.some(node => within(node, parent => parent === root) && node.parent !== root &&
+        (!leicesterInlineTags.has(node.name) || !closed(node, raw)))) return undefined;
+  const [lead] = blocks[0]?.children.filter(isElement) ?? [];
+  const perex = firstText(blocks[0]);
+  const headline = firstText(title);
+  if (!headline || !perex || lead?.name !== "span" || !hasClass(lead, "lead") || firstText(lead) !== perex) return undefined;
+
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const og = (property: string) => {
+    const matches = nodes.filter(node => node.name === "meta" &&
+      [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(property));
+    const [match] = matches;
+    return matches.length === 1 && match.parent === head && match.attribs.property === property ? clean(match.attribs.content) : undefined;
+  };
+  const canonical = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  const scripts = nodes.filter(node => node.name === "script" && node.attribs.type === "application/ld+json");
+  if (!head || canonical.length !== 1 || canonical[0].parent !== head || canonical[0].attribs.href !== url.href ||
+      og("og:url") !== url.href || og("og:title") !== headline || scripts.length !== 1 || scripts[0].parent !== head) return undefined;
+  const structured = leicesterSchema(scripts[0], url, headline);
+  if (!structured) return undefined;
+  const publishedAt = leicesterDate(firstText(date), structured.schema.datePublished, url);
+  if (publishedAt === undefined) return undefined;
+  return { headline, perex, publishedAt, root, byline: undefined, omit: new Set<Element>(), ...structured };
 }
 
 function authorList(author: unknown) {
@@ -522,14 +618,17 @@ export function extractArticle(
     nodes.some(node => hasClass(node, "nps-news-release__body"));
   const nps = npsTemplate ? npsRelease(raw, html, nodes, visible) : undefined;
   const docReleaseBody = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
-  const release = nps ?? docReleaseBody;
-  if ((docTemplate || npsTemplate) && !release) return hold("article-template");
+  const leicesterTemplate = discovered && url.origin === "https://news.leicester.gov.uk" && leicesterArticlePath.test(url.pathname);
+  const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
+  const release = nps ?? docReleaseBody ?? leicester;
+  if ((docTemplate || npsTemplate || leicesterTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
     ? headlines.find(node => within(node, parent => parent === newScienceBody.parent))
     : headlines[0];
   const headline = release?.headline ?? firstText(titleNode) ?? clean(meta("og:title"));
-  const articleSchemas = schemas.filter(schema => typeof schema.headline === "string" && clean(schema.headline) === headline);
+  const articleSchemas = leicester ? [leicester.schema]
+    : schemas.filter(schema => typeof schema.headline === "string" && clean(schema.headline) === headline);
   const marked = release ? [release.root] : discovered ? visible.filter(markedBody) : [];
   const roots = discovered
     ? (marked.length ? marked : visible.filter(node => node.name === "article"))
@@ -585,7 +684,10 @@ export function extractArticle(
     : body.paragraphs;
   if (paragraphs.filter(p => p.length >= 50).length < 2 || paragraphs.join(" ").length < 300) return hold("article-too-short");
   if (discovered) {
-    const structured = articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [whitespace(schema.articleBody)] : []);
+    if (leicester && (leicester.perex !== paragraphs[0] || leicester.structured.length !== paragraphs.length ||
+        leicester.structured.some((line, index) => line !== paragraphs[index]))) return hold("partial-extraction");
+    const structured = leicester ? []
+      : articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [whitespace(schema.articleBody)] : []);
     if (structured.some(text => text !== paragraphs.join(" "))) return hold("partial-extraction");
     const counts = articleSchemas.flatMap(({ wordCount }) => {
       if (typeof wordCount !== "number" && typeof wordCount !== "string") return [];
