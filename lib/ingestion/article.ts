@@ -1631,6 +1631,66 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const unionCountySummitUrl = "https://www.unioncountylife.com/news/2026/11/summit-s-fountain-baptist-church-erases-1-5m-in-medical-debt";
+const unionCountySummitArchive = "8438baa5288d88cc8eef84e33fecab359e58514d3a5bd33201926e8ba19ab587";
+
+function unionCountySummitArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !== unionCountySummitArchive || html?.attribs.lang !== "en") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const og = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  const siteName = og("og:site_name");
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== unionCountySummitUrl ||
+      og("og:url") !== unionCountySummitUrl || og("og:type") !== "article" || siteName !== "Union County Life" ||
+      og("og:title") !== "Summit Church Medical Debt Relief: 149 Families") return undefined;
+
+  const [post, otherPost] = visible.filter(node => node.name === "article" && hasClass(node, "bg-background"));
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && hasClass(node, "prose") &&
+    within(node, parent => parent === post));
+  const [header, otherHeader] = visible.filter(node => node.name === "header" && node.parent === post);
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  if (!post || otherPost || !root || otherRoot || !header || otherHeader || !title || otherTitle ||
+      !within(title, parent => parent === header) || hasDirectText(root) ||
+      ![post, root, header, title].every(node => closed(node, raw))) return undefined;
+
+  const [schema, otherSchema] = schemas;
+  const headline = firstText(title);
+  const byline = authorList(schema?.author);
+  const posted = og("article:published_time");
+  const publishedAt = feedDate(posted ?? "");
+  const [printedByline, otherPrintedByline] = visible.filter(node => node.name === "p" && node.parent === title.parent);
+  const printedDate = visible.find(node => node.name === "span" && firstText(node) === "November 25, 2026" &&
+    within(node, parent => parent === header));
+  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || schema.url !== unionCountySummitUrl ||
+      pageIdentity(schema.mainEntityOfPage) !== unionCountySummitUrl || !headline || headline !== schema.headline ||
+      schema.description !== og("og:description") || !byline || !printedByline || otherPrintedByline ||
+      firstText(printedByline) !== `${byline} · ${siteName}` || !closed(printedByline, raw) ||
+      !printedDate || !closed(printedDate, raw) || publishedAt === undefined || posted !== schema.datePublished) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const photo = blocks.at(-1);
+  const source = blocks.at(-2);
+  const perex = firstText(blocks[1]);
+  if (!perex || blocks.length !== 13 || !blocks.every(node => node.name === "p" && visible.includes(node) && closed(node, raw) && firstText(node)) ||
+      firstText(blocks[0]) !== "According to Fountain Baptist Church." || !source || firstText(source) !== "Source: Fountain Baptist Church" ||
+      !photo || firstText(photo) !== "Photo: Tomwsulcer / Wikimedia Commons (Public domain)") return undefined;
+
+  const [faq, otherFaq] = visible.filter(node => node.name === "section" && node.parent === root.parent && node.attribs["data-block"] === "faq");
+  if (!faq || otherFaq || faq.attribs["aria-label"] !== "Frequently asked questions" || !closed(faq, raw)) return undefined;
+  const [sourceLink, otherSourceLink] = visibleChildren(source);
+  const duplicateSource = visible.find(node => node.name === "div" && node.parent === root.parent && firstText(node) === firstText(source));
+  const duplicateLink = duplicateSource && visibleChildren(duplicateSource).find(node => node.name === "a");
+  if (sourceLink?.name !== "a" || otherSourceLink || !sourceLink.attribs.href?.startsWith("https://fountainbaptistchurch.org/news/") ||
+      duplicateLink?.attribs.href !== sourceLink.attribs.href) return undefined;
+
+  // Keep the campaign, mental health service and publisher promotion in the source for editorial screening.
+  return { root, headline, perex, byline, publishedAt, omit: new Set([photo]) };
+}
+
 const teAoNewsArchives = new Map([
   ["https://www.teaonews.co.nz/2026/12/06/pacific-treasures-come-to-life-in-books-for-little-hands/", {
     sha256: "1d4fd928d998c9d5fc387f4e38ef166b1b093b3f25cebfd20f9de974820e21e0", blocks: 26,
@@ -2552,6 +2612,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const unionCountyTemplate = discovered && url.href === unionCountySummitUrl;
+  const unionCounty = unionCountyTemplate ? unionCountySummitArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (unionCountyTemplate && !unionCounty) return hold("partial-extraction");
   const teAoArchive = discovered ? teAoNewsArchives.get(url.href) : undefined;
   const teAo = teAoArchive ? teAoNewsArchiveRelease(bytes, raw, url, teAoArchive, html, nodes, visible, schemas) : undefined;
   if (teAoArchive && !teAo) return hold("partial-extraction");
@@ -2612,7 +2675,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2734,7 +2797,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
