@@ -726,6 +726,129 @@ const leicesterArticlePath = /^\/news-articles\/\d{4}\/[a-z]+\/[a-z0-9]+(?:-[a-z
 const leicesterInlineTags = new Set(["a", "span", "em", "i", "strong", "b"]);
 const englishWeekdays = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
+const fdaPressSection = "/news-events/press-announcements/";
+const fdaPressPath = /^\/news-events\/press-announcements\/[a-z\d]+(?:-[a-z\d]+)*$/;
+const fdaInlineTags = new Set(["a", "strong", "b", "em", "i", "sup", "sub", "abbr", "span", "br"]);
+const fdaAgencyBoilerplate =
+  "The FDA, an agency within the U.S. Department of Health and Human Services, protects the public health by assuring " +
+  "the safety, effectiveness, and security of human and veterinary drugs, vaccines and other biological products for " +
+  "human use, and medical devices. The agency also is responsible for the safety and security of our nation’s food " +
+  "supply, cosmetics, dietary supplements, radiation-emitting electronic products, and for regulating tobacco products.";
+
+function fdaReleaseDate(raw: string, slot: Element) {
+  const list = onlyDocChild(slot);
+  if (list?.name !== "dl" || !hasClass(list, "lcds-description-list--grid") || !closed(list, raw) ||
+      hasDirectText(list) || list.children.filter(isElement).length !== 2) return undefined;
+  const [label, value] = visibleChildren(list);
+  const time = onlyDocChild(value);
+  if (label?.name !== "dt" || firstText(label) !== "For Immediate Release:" || value?.name !== "dd" || time?.name !== "time" ||
+      ![label, value, time].every(node => closed(node, raw)) || time.children.some(isElement)) return undefined;
+  const display = firstText(time)?.match(/^([A-Za-z]+) (\d{1,2}), (\d{4})$/);
+  if (!display) return undefined;
+  const at = englishDateOnly(display[3], display[1], display[2]);
+  const stamp = time.attribs.datetime;
+  if (at === undefined || feedDate(stamp) === undefined || !stamp.startsWith(new Date(at).toISOString().slice(0, 10) + "T")) {
+    return undefined;
+  }
+  return at;
+}
+
+function fdaReleaseByline(
+  url: URL, raw: string, nodes: Element[], html: Element | undefined,
+  schemas: Record<string, unknown>[], headline: string, publishedAt: number,
+) {
+  const heads = nodes.filter(node => node.name === "head" && node.parent === html);
+  const [head] = heads;
+  const canonicals = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  if (heads.length !== 1 || !closed(head, raw) || canonicals.length !== 1 ||
+      canonicals[0].parent !== head || canonicals[0].attribs.href !== url.href) return undefined;
+  const declared = (key: string) => nodes.filter(node => node.name === "meta" &&
+    [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(key));
+  const unique = (key: string) => {
+    const matches = declared(key);
+    return matches.length === 1 && matches[0].parent === head ? clean(matches[0].attribs.content) : undefined;
+  };
+  if (unique("og:url") !== url.href || unique("og:title") !== headline || unique("og:type")?.toLowerCase() !== "article" ||
+      unique("article:publisher") !== "FDA" || schemas.length !== 1) return undefined;
+  const [schema] = schemas;
+  if (schema["@type"] !== "Article" || clean(typeof schema.headline === "string" ? schema.headline : undefined) !== headline ||
+      (schema.name !== undefined && schema.name !== headline) ||
+      [schema.url, schema.mainEntityOfPage, schema["@id"]].some(identity => identity !== undefined && pageIdentity(identity) !== url.href)) {
+    return undefined;
+  }
+  const organization = (value: unknown) => {
+    if (!value || typeof value !== "object" || !("@type" in value) || value["@type"] !== "Organization" ||
+        !("name" in value) || typeof value.name !== "string") return undefined;
+    return clean(value.name);
+  };
+  const byline = organization(schema.author);
+  if (!byline || !/^[\p{L}\p{M} .,&’'-]{2,160}$/u.test(byline) || organization(schema.publisher) !== "FDA" ||
+      declared("author").some(node => node.parent !== head || clean(node.attribs.content) !== byline)) return undefined;
+
+  // The head timestamps omit their time zone. Cross-check their stated day against the visible release date.
+  const day = new Date(publishedAt);
+  const [year, month, date] = day.toISOString().slice(0, 10).split("-");
+  const expectedDay = `${englishWeekdays[day.getUTCDay()].slice(0, 3)}, ${month}/${date}/${year}`;
+  const matchesDay = (stamp: string | undefined) => {
+    const pieces = stamp?.match(/^(\w{3}, \d{2}\/\d{2}\/\d{4}) - (?:[01]\d|2[0-3]):[0-5]\d$/);
+    return pieces?.[1] === expectedDay;
+  };
+  const stamp = unique("article:published_time");
+  if (!matchesDay(stamp) || schema.datePublished !== stamp ||
+      (declared("dcterms.issued").length && !matchesDay(unique("dcterms.issued"))) ||
+      declared("datePublished").some(node => node.parent !== head || clean(node.attribs.content) !== stamp)) return undefined;
+  return byline;
+}
+
+function fdaRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[],
+  schemas: Record<string, unknown>[]) {
+  const mains = visible.filter(node => node.name === "main");
+  const [main] = mains;
+  const post = main && onlyDocChild(main);
+  if (mains.length !== 1 || !post || post.name !== "article" || post.attribs.id !== "main-content" ||
+      post.attribs.role !== "article" || !hasClass(post, "main-content") || !closed(main, raw) || !closed(post, raw) ||
+      hasDirectText(post) || nodes.filter(node => node.attribs.id === "main-content").length !== 1 ||
+      nodes.some(node => markedBody(node) || (node !== post && node.name === "article"))) return undefined;
+  const [header, left, root, right, extra] = post.children.filter(isElement);
+  if (header?.name !== "header" || !hasClass(header, "content-header") || root?.name !== "div" ||
+      !hasClass(root, "col-md-8") || root.attribs.role !== "main" || extra || ![header, root].every(node => visible.includes(node)) ||
+      ![left, right].every(node => node?.name === "aside" && node.attribs.role === "complementary") ||
+      ![header, left, root, right].every(node => closed(node, raw)) || hasDirectText(root) ||
+      elements(post, node => classes(node).some(name => /^pager(?:$|__|--)/.test(name))).length) return undefined;
+  const titles = visible.filter(node => node.name === "h1");
+  const labels = visible.filter(node => hasClass(node, "content-type-label") && within(node, parent => parent === header));
+  const [title] = titles;
+  const [label] = labels;
+  const headline = firstText(title);
+  if (titles.length !== 1 || !headline || !hasClass(title, "content-title") || !within(title, parent => parent === header) ||
+      labels.length !== 1 || label.name !== "p" || firstText(label) !== "FDA News Release" ||
+      ![title, label].every(node => closed(node, raw)) || plainText(header, node => node === label || node === title)) return undefined;
+
+  // Only the observed text release shape establishes coverage: date, reporting, then a closed contact/boilerplate/terminator tail.
+  const blocks = root.children.filter(isElement);
+  const [dateSlot] = blocks;
+  const boundary = blocks.findIndex(node => node.name === "hr");
+  const [line, contact, boilerplate, end, finalLine, finalBreak, trailing] = blocks.slice(boundary);
+  if (boundary < 3 || dateSlot?.name !== "div" || !hasClass(dateSlot, "inset-column") || !closed(dateSlot, raw) ||
+      contact?.name !== "div" || !hasClass(contact, "inset-column") || !closed(contact, raw) ||
+      !/^Media: FDA Request for Comment \d{3}-\d{3}-\d{4} Consumer: 888-INFO-FDA$/.test(plainText(contact, () => false)) ||
+      boilerplate?.name !== "p" || plainText(boilerplate, () => false) !== fdaAgencyBoilerplate ||
+      end?.name !== "p" || !hasClass(end, "text-center") || plainText(end, () => false) !== "###" ||
+      ![boilerplate, end].every(node => closed(node, raw)) || finalLine?.name !== "hr" || finalBreak?.name !== "br" ||
+      trailing || [dateSlot, line, contact, boilerplate, end, finalLine, finalBreak].some(excluded)) return undefined;
+  const prose = blocks.slice(1, boundary);
+  if (prose.some(node => node.name !== "p" || !closed(node, raw) || discoveredFurniture(node) ||
+      [node, ...elements(node, () => true)].some(part => part.attribs.class || part.attribs.style ||
+        (part !== node && (!fdaInlineTags.has(part.name) || discoveredFurniture(part) ||
+          (part.name !== "br" && !closed(part, raw))))))) return undefined;
+  const publishedAt = fdaReleaseDate(raw, dateSlot);
+  const perex = prose.map(firstText).find(Boolean);
+  if (publishedAt === undefined || !perex) return undefined;
+  const byline = fdaReleaseByline(url, raw, nodes, html, schemas, headline, publishedAt);
+  if (!byline) return undefined;
+  return { root, omit: new Set([dateSlot, ...blocks.slice(boundary)]), headline, perex, publishedAt, byline };
+}
+
 function leicesterDate(text: string | undefined, stamp: unknown, url: URL) {
   const date = text?.match(/^Published on ([A-Za-z]+), ([A-Za-z]+) (\d{1,2}), (\d{4})$/);
   const time = typeof stamp === "string" && stamp.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4}) (?:[1-9]|1[0-2]):[0-5]\d:[0-5]\d (?:AM|PM)$/);
@@ -1248,6 +1371,11 @@ export function extractArticle(
   const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
   const pensoftTemplate = discovered && url.origin === pensoftOrigin && pensoftArticlePath.test(url.pathname);
   const pensoft = pensoftTemplate ? pensoftRelease(raw, url, html, nodes, visible, schemas) : undefined;
+  const fdaTemplate = discovered && url.origin === "https://www.fda.gov" && url.pathname.startsWith(fdaPressSection);
+  const fda = fdaTemplate && !url.search && fdaPressPath.test(url.pathname)
+    ? fdaRelease(raw, url, html, nodes, visible, schemas)
+    : undefined;
+  if (fdaTemplate && !fda) return hold("partial-extraction");
   const ieaTemplate = discovered && url.origin === "https://www.iea.org" && url.pathname.startsWith("/commentaries/");
   const iea = ieaTemplate && /^\/commentaries\/[a-z\d-]+$/.test(url.pathname) ? ieaCommentary(url, raw, nodes, visible) : undefined;
   if (ieaTemplate && !iea) return hold("article-template");
@@ -1256,7 +1384,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -1294,7 +1422,7 @@ export function extractArticle(
   }
   const language = clean(html.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
-      (!("kind" in route) && language !== route.source.language)) return hold("article-language");
+      (fda && language !== "en") || (!("kind" in route) && language !== route.source.language)) return hold("article-language");
   const ogUrl = docReleaseBody?.ogUrl ?? meta("og:url");
   if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl) ||
       (ogUrl && normalizeArticleUrl(ogUrl, route, url)?.href !== actual.href))) return hold("article-metadata");
@@ -1368,7 +1496,7 @@ export function extractArticle(
     : ieaMetadata?.publishedAt ?? release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
-  const figures = iea ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+  const figures = iea || fda ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
     const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
