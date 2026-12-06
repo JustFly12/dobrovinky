@@ -91,7 +91,9 @@ function readEdition(original: TextVersion, output: unknown, snapshot: string) {
 
 export async function writeCzechEdition(source: {
   id: string; original: TextVersion; extractionId: string; extractionDigest: string; fullReviewId: string;
-}, client: TranslationClient & { hasPriorDraft?: (input: string) => Promise<boolean> }): Promise<PreparedCzechEdition> {
+}, client: TranslationClient & {
+  hasPriorRequest?: (purpose: "translation" | "fidelity", input: string, attempt: 0 | 1) => Promise<boolean>;
+}): Promise<PreparedCzechEdition> {
   const { id, extractionId, extractionDigest, fullReviewId } = source;
   checkDigest(extractionDigest);
   for (const value of [id, extractionId, fullReviewId]) nonempty(value, "edition identity");
@@ -105,7 +107,7 @@ export async function writeCzechEdition(source: {
   }
   const legacyDraft = draftInput(legacyPromptRevision);
   // An existing reservation qualifies even if the previous run saved no response.
-  const useLegacy = await client.hasPriorDraft?.(legacyDraft.input);
+  const useLegacy = await client.hasPriorRequest?.("translation", legacyDraft.input, 0);
   const promptRevision = useLegacy ? legacyPromptRevision : currentPromptRevision;
   const { snapshot, input } = useLegacy ? legacyDraft : draftInput(promptRevision);
   const revisionText = useLegacy ? legacyRevisionInstructions : revisionInstructions;
@@ -146,12 +148,20 @@ export async function writeCzechEdition(source: {
       (revised ? "+" + revisionVersion + "." + revisionDigest.slice(0, 12) : "");
     const edition = { ...text, id, extractionId, extractionDigest, fullReviewId, model: response.model, modelVersion };
     const evidenceDigest = computeEditionEvidenceDigest(edition);
-    const checkSnapshot = digest([fidelityVersion, draftSnapshot, evidenceDigest]);
-    const prompt = { schemaName: fidelityVersion, instructions: fidelityInstructions, schema: fidelitySchema,
-      input: JSON.stringify({ snapshot: checkSnapshot, evidenceDigest, original,
-        edition: { language: edition.language, headline: edition.headline, perex: edition.perex,
-          paragraphs: edition.paragraphs, captions: edition.captions, scope: edition.scope } }) };
-    const assessment = await client.request("fidelity", prompt, strongerVerifier ? 1 : 0);
+    const fidelityInput = (snapshot: string) => JSON.stringify({ snapshot, evidenceDigest, original,
+      edition: { language: edition.language, headline: edition.headline, perex: edition.perex,
+        paragraphs: edition.paragraphs, captions: edition.captions, scope: edition.scope } });
+    const attempt = strongerVerifier ? 1 : 0;
+    const legacySnapshot = digest([fidelityVersion, draftSnapshot, evidenceDigest]);
+    const legacyInput = fidelityInput(legacySnapshot);
+    // Keep an existing request's payload. The new snapshot distinguishes schema-bound checks during retries.
+    const priorFidelity = useLegacy || await client.hasPriorRequest?.("fidelity", legacyInput, attempt);
+    const checkSnapshot = priorFidelity ? legacySnapshot : digest([fidelityVersion, "bound-response", draftSnapshot, evidenceDigest]);
+    const input = priorFidelity ? legacyInput : fidelityInput(checkSnapshot);
+    const schema = priorFidelity ? fidelitySchema : {
+      ...fidelitySchema, properties: { ...fidelitySchema.properties, snapshot: { ...string, enum: [checkSnapshot] } },
+    };
+    const assessment = await client.request("fidelity", { schemaName: fidelityVersion, instructions: fidelityInstructions, schema, input }, attempt);
     nonempty(assessment.model, "fidelity model");
     if (!assessment.usageId || strongerVerifier && assessment.model !== strongerVerifier) {
       throw new Error("Missing Czech edition fidelity receipt");

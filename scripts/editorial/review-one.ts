@@ -168,7 +168,7 @@ export async function reviewOne(options: {
       artifact.czech = await writeCzechEdition({ original: input.original, extractionId: "private-" + input.fullDigest,
         extractionDigest: input.fullDigest, fullReviewId: artifact.full.review.id, id: "private-cs-edition-v2-" + binding.id },
       { strongerModel: model.strongerModel, request,
-        hasPriorDraft: input => writer.hasEditorialUsage([editorialRequestIdentity(draftSubject(input), "translation", 0).requestId]) });
+        hasPriorRequest: (purpose, input, attempt) => writer.hasEditorialUsage([editorialRequestIdentity(draftSubject(input), purpose, attempt).requestId]) });
       artifact.status = "pass";
       artifact.reason = "full-review-and-czech-edition-passed";
     } catch (error) {

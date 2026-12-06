@@ -71,9 +71,9 @@ it.each([false, true])("uses drafting guidance compatible with existing model us
       paragraphs: ["The first homes were built in the 1950s. The library volunteers later recorded their history and shared it with readers."],
       captions: [] },
   }, {
-    async hasPriorDraft(input: string) {
-      lookedUp.push(hash(input));
-      return prior;
+    async hasPriorRequest(purpose: string, input: string) {
+      if (purpose === "translation") lookedUp.push(hash(input));
+      return purpose === "translation" && prior;
     },
     async request(purpose, prompt) {
       const { snapshot, feedback } = JSON.parse(prompt.input);
@@ -107,6 +107,35 @@ it.each([false, true])("uses drafting guidance compatible with existing model us
     }
     expect(hash(requests[2].instructions)).toBe("feceecd772e5d5e3ce4dcd841fd0e7808ca30291daffb9e24fa8356409b94314");
   }
+});
+
+it.each([false, true])("binds a new fidelity snapshot and preserves the schema for a prior request (%s)", async prior => {
+  const lookedUp: Array<[string, number]> = [];
+  const drafts = ["Nový text příběhu se začíná jinde než perex."];
+  await writeCzechEdition({
+    id: "snapshot-edition", extractionId: "snapshot-original", extractionDigest: hash("snapshot source"), fullReviewId: "full-review",
+    original: { language: "en", headline: "A library project", perex: "New work brings more books to readers.",
+      paragraphs: ["Volunteers prepared a room and added shelves for the new library."], captions: [] },
+  }, {
+    async hasPriorRequest(purpose: string, input: string, attempt: number) {
+      if (purpose !== "fidelity") return false;
+      lookedUp.push([input, attempt]);
+      return prior;
+    },
+    async request(purpose, prompt) {
+      const { snapshot } = JSON.parse(prompt.input);
+      if (purpose === "fidelity") {
+        expect(lookedUp).toHaveLength(1);
+        expect(lookedUp[0][1]).toBe(0);
+        expect(lookedUp[0][0] === prompt.input).toBe(prior);
+        const schema = prompt.schema as { properties: Record<string, unknown> };
+        expect(schema.properties.snapshot).toEqual(prior ? { type: "string" } : { type: "string", enum: [snapshot] });
+        return { output: { snapshot, decision: "pass", issues: [] }, model: "fixture", usageId: "verified" };
+      }
+      return { output: { snapshot, headline: "Knihovna připomíná proměnu čtvrti", perex: "Dobrovolníci pomohli novým čtenářům.",
+        paragraphs: drafts, captions: [], scope: "full" }, model: "fixture", usageId: "draft" };
+    },
+  });
 });
 
 it.each([

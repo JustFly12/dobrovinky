@@ -98,7 +98,7 @@ export function createNewsWorker(options: {
     const edition = await writeCzechEdition({ original, extractionId: original.id,
       extractionDigest: original.extractedDigest, fullReviewId: full.id, id: "cs-edition-v2-" + id },
     { strongerModel: model.strongerModel,
-      hasPriorDraft: input => writer.hasEditorialUsage([editorialRequestIdentity(draftSubject(input), "translation", 0).requestId]),
+      hasPriorRequest: (purpose, input, attempt) => writer.hasEditorialUsage([editorialRequestIdentity(draftSubject(input), purpose, attempt).requestId]),
       request: async (purpose, prompt, attempt) => {
         await writer.heartbeat(fence, lease);
         return model.request(fence, { purpose, prompt, attempt, item, subject: draftSubject(prompt.input) });
