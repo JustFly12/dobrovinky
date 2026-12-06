@@ -3534,10 +3534,48 @@ function fox5HorsesArchiveRelease(bytes: Buffer, raw: string, html: Element | un
     body: { paragraphs, captions: [], inline: [], incomplete: false } };
 }
 
-const mongabayIguanaSlug = "jamaica-celebrates-milestone-in-effort-to-bring-its-native-iguana-back-from-extinction/";
-const mongabayIguanaCanonical = "https://news.mongabay.com/short-article/" + mongabayIguanaSlug;
-const mongabayIguanaResponse = "https://news.mongabay.com/short-article/2026/12/" + mongabayIguanaSlug;
-const mongabayIguanaArchive = "1178ae45aeea3e38a10a203f7f9e4fb928cd93385e559e878fdcc69d5efdb382";
+type MongabayShortArchive = {
+  slug: string;
+  month: string;
+  digests: readonly string[];
+  postId: string;
+  partCount: number;
+  captionPrefix: string;
+  published: string;
+  reporter: string;
+  editor: string;
+};
+
+const mongabayShortBase = "https://news.mongabay.com/short-article/";
+const mongabayShorts: MongabayShortArchive[] = [
+  {
+    slug: "jamaica-celebrates-milestone-in-effort-to-bring-its-native-iguana-back-from-extinction/",
+    month: "2026/12",
+    digests: ["1178ae45aeea3e38a10a203f7f9e4fb928cd93385e559e878fdcc69d5efdb382"],
+    postId: "post-337609",
+    partCount: 11,
+    captionPrefix: "Banner image of ",
+    published: "2026-12-02T10:15:17+00:00",
+    reporter: "Naina Rao",
+    editor: "Shreya Dasgupta",
+  },
+  {
+    slug: "bhutan-wins-1-3m-earthshot-prize-for-maintaining-70-forest-cover/",
+    month: "2026/11",
+    digests: [
+      "1bd8e464840985aed8278a1945ea3ad470fe160b8565ad72b24c7168305e4e2f",
+      "f5384c9d4341f5ee6cd52ff0b22ed5c9aac53f21c9b90610c56744ecc70bd912",
+    ],
+    postId: "post-336286",
+    partCount: 8,
+    captionPrefix: "Banner image: A village in Wangdue Phodrang, Bhutan.",
+    published: "2026-11-18T16:38:06+00:00",
+    reporter: "Naina Rao",
+    editor: "Shreya Dasgupta",
+  },
+];
+const mongabayShortArchives = new Map(mongabayShorts.map(archive =>
+  [`${mongabayShortBase}${archive.month}/${archive.slug}`, archive]));
 
 function mongabayArticleHeader(root: Element | undefined, visible: Element[]) {
   const single = root && visible.find(node => node.name === "div" && hasClass(node, "single") &&
@@ -3547,20 +3585,21 @@ function mongabayArticleHeader(root: Element | undefined, visible: Element[]) {
   return header && title && !otherTitle ? { header, title } : undefined;
 }
 
-function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+function mongabayShortArchiveRelease(archive: MongabayShortArchive, responseUrl: string, bytes: Buffer, raw: string, html: Element | undefined,
   nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
   // The declared undated address redirects to the dated public response. The
   // independently acquired dated response is the only replay scope.
-  if (createHash("sha256").update(bytes).digest("hex") !== mongabayIguanaArchive || html?.attribs.lang !== "en-US") return undefined;
+  if (!archive.digests.includes(createHash("sha256").update(bytes).digest("hex")) || html?.attribs.lang !== "en-US") return undefined;
+  const declaredCanonical = mongabayShortBase + archive.slug;
   const head = nodes.find(node => node.name === "head" && node.parent === html);
   const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
   const headValues = (property: string) => nodes.filter(node => node.name === "meta" && node.attribs.property === property)
     .map(node => node.parent === head ? node.attribs.content : undefined);
   const ogUrls = headValues("og:url");
-  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== mongabayIguanaCanonical ||
-      ogUrls.length !== 2 || ogUrls[0] !== mongabayIguanaCanonical || ogUrls[1] !== mongabayIguanaResponse) return undefined;
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== declaredCanonical ||
+      ogUrls.length !== 2 || ogUrls[0] !== declaredCanonical || ogUrls[1] !== responseUrl) return undefined;
 
-  const [root, otherRoot] = visible.filter(node => node.name === "article" && node.attribs.id === "post-337609" &&
+  const [root, otherRoot] = visible.filter(node => node.name === "article" && node.attribs.id === archive.postId &&
     hasClass(node, "short-article") && hasClass(node, "status-publish"));
   const { header, title } = mongabayArticleHeader(root, visible) ?? {};
   const headline = firstText(title);
@@ -3568,8 +3607,8 @@ function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element 
   const titles = headValues("og:title");
   if (!root || otherRoot || !header || !title || !headline || titles.length !== 2 ||
       titles.some(value => value !== headline) || !schema || otherSchema || schema["@type"] !== "Article" ||
-      schema.headline !== headline || schema.url !== undefined || schema["@id"] !== mongabayIguanaCanonical + "#article" ||
-      pageIdentity(schema.mainEntityOfPage) !== mongabayIguanaCanonical || typeof schema.datePublished !== "string") return undefined;
+      schema.headline !== headline || schema.url !== undefined || schema["@id"] !== declaredCanonical + "#article" ||
+      pageIdentity(schema.mainEntityOfPage) !== declaredCanonical || schema.datePublished !== archive.published) return undefined;
 
   const [author, otherAuthor] = visible.filter(node => node.name === "a" && node.attribs.rel === "tag" &&
     within(node, parent => hasClass(parent, "bylines")) && within(node, parent => parent === header));
@@ -3582,7 +3621,7 @@ function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element 
   const dateLabels = visible.filter(node => node.name === "span" && hasClass(node, "date") && within(node, parent => parent === header));
   const metaDates = headValues("article:published_time");
   const publishedAt = feedDate(schema.datePublished);
-  if (!author || otherAuthor || !byline || byline === editor || !editorLink || !editorLabel || !isElement(editorLabel) ||
+  if (!author || otherAuthor || byline !== archive.reporter || editor !== archive.editor || !editorLink || !editorLabel || !isElement(editorLabel) ||
       firstText(editorLabel) !== editor + " Editor" || !footer || publishedAt === undefined ||
       metaDates.length !== 1 || metaDates[0] !== schema.datePublished || dateLabels.length !== 1 ||
       firstText(dateLabels[0]) !== new Intl.DateTimeFormat("en-GB", {
@@ -3590,7 +3629,7 @@ function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element 
       }).format(publishedAt) ||
       ![root, header, title, author, footer, editorLink].every(node => closed(node, raw)) || hasDirectText(root)) return undefined;
 
-  // Direct paragraphs are the intro, nine reporting paragraphs, then the banner credit.
+  // The direct paragraphs contain the lead, the remaining reporting, and the final banner credit.
   const parts: string[] = [];
   for (const block of root.children.filter(isElement)) {
     if (block.name !== "p") continue;
@@ -3600,8 +3639,8 @@ function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element 
   }
   const perex = parts[0];
   const caption = parts.at(-1);
-  if (parts.length !== 11 || !perex || !caption?.startsWith("Banner image of ")) return undefined;
-  return { root, canonical, schema, headline, perex, byline, publishedAt, omit: new Set<Element>(),
+  if (parts.length !== archive.partCount || !perex || !caption?.startsWith(archive.captionPrefix)) return undefined;
+  return { root, canonical, schema, responseUrl, headline, perex, byline, publishedAt, omit: new Set<Element>(),
     body: { paragraphs: parts.slice(1, -1), captions: [caption], inline: [], incomplete: false } };
 }
 
@@ -4477,9 +4516,9 @@ export function extractArticle(
   const reporterArchive = discovered ? mongabayReporterArchives.get(url.href) : undefined;
   const mongabayReporter = reporterArchive ? mongabayReporterArchive(bytes, raw, url.href, reporterArchive, html, nodes, visible, schemas) : undefined;
   if (reporterArchive && !mongabayReporter) return hold("partial-extraction");
-  const mongabayTemplate = discovered && url.href === mongabayIguanaResponse;
-  const mongabay = mongabayTemplate ? mongabayIguanaArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
-  if (mongabayTemplate && !mongabay) return hold("partial-extraction");
+  const mongabayShort = discovered ? mongabayShortArchives.get(url.href) : undefined;
+  const mongabay = mongabayShort ? mongabayShortArchiveRelease(mongabayShort, url.href, bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (mongabayShort && !mongabay) return hold("partial-extraction");
   const wallpaperTemplate = discovered && url.href === wallpaperCrossingUrl;
   const wallpaper = wallpaperTemplate ? wallpaperCrossingArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (wallpaperTemplate && !wallpaper) return hold("partial-extraction");
@@ -4560,7 +4599,7 @@ export function extractArticle(
   const language = nitKurrama?.language ?? tyeeBluebirds?.language ?? clean(dvids ? articleHtml.attribs["xml:lang"] : articleHtml.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (fda && language !== "en") || (!("kind" in route) && language !== route.source.language)) return hold("article-language");
-  const ogUrl = mongabay ? mongabayIguanaResponse : docReleaseBody?.ogUrl ?? meta("og:url");
+  const ogUrl = mongabay?.responseUrl ?? docReleaseBody?.ogUrl ?? meta("og:url");
   if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl && !countyBridge) ||
       (ogUrl && normalizeArticleUrl(ogUrl, route, url)?.href !== actual.href))) return hold("article-metadata");
 
