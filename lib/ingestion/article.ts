@@ -1628,6 +1628,132 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
 
 const whyyMicroplasticsUrl = "https://whyy.org/articles/microplastics-treatment-technology-atlantic-city-new-jersey-princeton-alumni/";
 const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e741568b280a0c4fc0b82";
+const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
+const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
+
+type WburPhotoEssayState = {
+  relativeURL: string; wordpressID: number; headline: string; excerpt: string; publishDate: string;
+  bylines: { name: string; relativeURL: string }[];
+  content: string[];
+  embedMeta: Record<string, {
+    parentID: number; position: number; type: string; body: string;
+    attributes: { caption?: string; author?: string };
+  }>;
+  images: { type: string; caption: string }[];
+  audio: { audio_length: number }[];
+  nprTranscriptID: unknown;
+};
+
+function wburSantaCampArchiveRelease(bytes: Buffer, raw: string, url: URL, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  // The archived web essay was corroborated against WBUR's own page state and the syndicated web essay.
+  // The replay scope is one response and excludes the separate 447-second interview.
+  if (createHash("sha256").update(bytes).digest("hex") !== wburSantaCampArchive) return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const canonicals = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  if (!head || !closed(head, raw) || canonicals.length !== 1 || canonicals[0].parent !== head ||
+      canonicals[0].attribs.href !== url.href) return undefined;
+  const og = (property: string) => {
+    const matches = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return matches.length === 1 && matches[0].parent === head ? clean(matches[0].attribs.content) : undefined;
+  };
+  const [post, competingPost] = visible.filter(node => node.name === "article");
+  if (!post || competingPost || !hasClass(post, "article") || !closed(post, raw)) return undefined;
+  const title = visible.find(node => node.name === "h1" && hasClass(node, "article-hdr") && within(node, parent => parent === post));
+  const headline = firstText(title);
+  const perex = og("og:description");
+  const [schema, otherSchema] = schemas;
+  if (!title || !headline || !perex || og("og:url") !== url.href || og("og:type") !== "article" || og("og:title") !== headline ||
+      otherSchema || schema?.["@type"] !== "NewsArticle" || schema.headline !== headline + " | WBUR News" ||
+      pageIdentity(schema.mainEntityOfPage) !== url.href || schema.description !== perex || typeof schema.datePublished !== "string") {
+    return undefined;
+  }
+  const publishedAt = feedDate(schema.datePublished);
+  const [stateScript, competingState] = nodes.filter(node => node.attribs.id === "__NEXT_DATA__");
+  if (!stateScript || competingState || stateScript.name !== "script" || stateScript.attribs.type !== "application/json" ||
+      !closed(stateScript, raw)) return undefined;
+  const data = stateScript.children.find(node => node.type === "text")?.data;
+  if (!data) return undefined;
+  let state: WburPhotoEssayState | undefined;
+  try {
+    const json = JSON.parse(data) as { props?: { pageProps?: { article?: WburPhotoEssayState } } };
+    state = json.props?.pageProps?.article;
+  } catch { return undefined; }
+  const [time, otherTime] = visible.filter(node => node.name === "time" && within(node, parent => parent === post));
+  const wallTime = schema.datePublished.slice(0, 19);
+  if (!state || publishedAt === undefined || !time || otherTime || time.attribs.datetime !== wallTime + ".000" ||
+      state.publishDate?.replace(" ", "T") !== wallTime || !url.pathname.startsWith("/news/" + wallTime.slice(0, 10).replaceAll("-", "/") + "/") ||
+      state.relativeURL !== url.pathname || state.headline !== headline || state.excerpt !== perex ||
+      state.audio?.length !== 1 || state.audio[0].audio_length !== 447 || state.nprTranscriptID !== null) return undefined;
+
+  const authors = visible.filter(node => node.name === "a" && hasClass(node, "article-meta-item--author") &&
+    within(node, parent => parent === post));
+  const byline = authorList(schema.author);
+  if (!byline || !Array.isArray(state.bylines) || authors.length !== 2 || state.bylines.length !== authors.length ||
+      authors.map(firstText).join(", ") !== byline || authors.some((node, index) =>
+        !closed(node, raw) || firstText(node) !== state.bylines[index].name || node.attribs.href !== state.bylines[index].relativeURL)) {
+    return undefined;
+  }
+  const [root, otherRoot] = visibleChildren(post).filter(node => node.name === "section" &&
+    hasClass(node, "article-section--content") && hasClass(node, "article-sections"));
+  if (!root || otherRoot || root !== visibleChildren(post).at(-1) || !closed(root, raw) || hasDirectText(root) ||
+      !Array.isArray(state.content)) return undefined;
+  const [lead, otherLead] = visible.filter(node => semanticFigureCaption(node) && within(node, parent => parent === post) &&
+    !within(node, parent => parent === root));
+  const leadCaption = firstText(lead);
+  const hero = state.images?.filter(image => image.type === "hero");
+  if (!lead || otherLead || !leadCaption || !closed(lead, raw) || hero?.length !== 1 || hero[0].caption !== leadCaption ||
+      createHash("sha256").update(leadCaption).digest("hex") !== "a031c8250a5a71c0873cc0678050fdd3f6ed7b81881bbf882a080102dc49ab54") {
+    return undefined;
+  }
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 20 || state.content.length !== blocks.length) return undefined;
+  const paragraphs: string[] = [];
+  const captions = [leadCaption];
+  const ordered: string[] = [];
+  for (const [index, block] of blocks.entries()) {
+    const item = state.content[index];
+    if (typeof item !== "string" || !visible.includes(block) || !closed(block, raw)) return undefined;
+    if (index < 4) {
+      const text = firstText(block);
+      if (block.name !== "p" || !text || safeText(item) !== text) return undefined;
+      paragraphs.push(text);
+      ordered.push(text);
+      continue;
+    }
+    const placeholder = item.match(/^<span data-index="(\d+)" data-type="(caption|pullquote)"><\/span>$/);
+    const embed = placeholder && state.embedMeta?.["embed-" + placeholder[1]];
+    if (!placeholder || !embed || embed.parentID !== state.wordpressID || embed.position !== index || embed.type !== placeholder[2]) {
+      return undefined;
+    }
+    const [first, second, extra] = block.children.filter(isElement);
+    if (!first || !second || extra || ![first, second].every(node => visible.includes(node) && closed(node, raw)) ||
+        hasDirectText(block)) return undefined;
+    if (embed.type === "caption") {
+      const caption = firstText(second);
+      if (block.name !== "figure" || !hasClass(block, "article-fig") || first.name !== "picture" ||
+          !semanticFigureCaption(second) || !caption || typeof embed.attributes.caption !== "string" ||
+          safeText(embed.attributes.caption) !== caption) return undefined;
+      captions.push(caption);
+      ordered.push(caption);
+    } else {
+      const quote = firstText(first);
+      const author = firstText(second);
+      if (block.name !== "blockquote" || !hasClass(block, "article-pullquote") || first.name !== "p" || second.name !== "cite" ||
+          !quote || !author || embed.body !== quote || embed.attributes.author !== author) return undefined;
+      const attributed = quote + " — " + author;
+      paragraphs.push(attributed);
+      ordered.push(attributed);
+    }
+  }
+  if (paragraphs.length !== 7 || captions.length !== 14 ||
+      createHash("sha256").update(ordered.join("\n")).digest("hex") !== "523e1045a5f32de334da0a2fe490b2f64d55b5cc94de4d58ad59fe70d86aebab") {
+    return undefined;
+  }
+  const body: Content = { paragraphs, captions, inline: [], incomplete: false };
+  return { headline, perex, byline, publishedAt, root, omit: new Set<Element>(), body };
+}
 
 function whyyMicroplasticsArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
   visible: Element[], schemas: Record<string, unknown>[]) {
@@ -1726,6 +1852,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const wburTemplate = discovered && url.href === wburSantaCampUrl;
+  const wbur = wburTemplate ? wburSantaCampArchiveRelease(bytes, raw, url, html, nodes, visible, schemas) : undefined;
+  if (wburTemplate && !wbur) return hold("partial-extraction");
   const whyyTemplate = discovered && url.href === whyyMicroplasticsUrl;
   const whyy = whyyTemplate ? whyyMicroplasticsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (whyyTemplate && !whyy) return hold("partial-extraction");
@@ -1752,7 +1881,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -1819,7 +1948,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = whyy?.body ?? nps?.body ?? contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
+  const body = wbur?.body ?? whyy?.body ?? nps?.body ?? contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
@@ -1866,7 +1995,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+    : iea || fda || whyy || wbur ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
     const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
