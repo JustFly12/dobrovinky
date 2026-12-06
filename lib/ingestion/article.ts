@@ -2413,21 +2413,40 @@ function dvidsToyRuckArchiveRelease(bytes: Buffer, raw: string, html: Element | 
   return { root, headline, perex, byline, publishedAt: dvidsToyRuckPublishedAt, omit: new Set<Element>() };
 }
 
-const wralOrchardsUrl = "https://www.wral.com/news/ap/0a1a3-in-cincinnati-community-orchards-grow-not-just-food-but-connection-between-neighbors-and-nature/";
-const wralOrchardsArchive = "29872cdf1069f3b54d7aa2db5485e2e4508d3b7f87c89f6da3c754d2baea887b";
+type WralArchive = {
+  sha256: string;
+  byline: string;
+  reporting: number;
+  headings: number;
+  footer: string[];
+  disclosure: string;
+};
+const wralArchives = new Map<string, WralArchive>([
+  ["https://www.wral.com/news/ap/0a1a3-in-cincinnati-community-orchards-grow-not-just-food-but-connection-between-neighbors-and-nature/", {
+    sha256: "29872cdf1069f3b54d7aa2db5485e2e4508d3b7f87c89f6da3c754d2baea887b",
+    byline: "JOSHUA A. BICKEL — Associated Press", reporting: 35, headings: 4,
+    footer: ["___", "Follow Joshua A. Bickel on Instagram, Bluesky and X @joshuabickel.", "___"],
+    disclosure: "AP is solely responsible for all content.",
+  }],
+  ["https://www.wral.com/news/ap/2a374-americans-gave-4-4b-on-givingtuesday-as-participation-rose-for-the-annual-day-of-nonprofit-support/", {
+    sha256: "694cae270e3682dcd20172fb8c4e9551f776f462f811c83e0e57b054e914e0d6",
+    byline: "JAMES POLLARD — Associated Press", reporting: 17, headings: 0,
+    footer: ["___"], disclosure: "Lilly Endowment Inc. The AP is solely responsible for this content.",
+  }],
+]);
 
-function wralOrchardsArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+function wralArchiveRelease(bytes: Buffer, raw: string, url: string, archive: WralArchive, html: Element | undefined,
   nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
-  // The WRAL video module and AP's social footer were identified in this response only.
-  if (createHash("sha256").update(bytes).digest("hex") !== wralOrchardsArchive || html?.attribs.lang !== "en") return undefined;
+  // The WRAL video module and each AP footer were verified in these exact responses.
+  if (createHash("sha256").update(bytes).digest("hex") !== archive.sha256 || html?.attribs.lang !== "en") return undefined;
   const head = nodes.find(node => node.name === "head" && node.parent === html);
   const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
   const headMeta = (property: string) => {
     const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
     return match?.parent === head && !other ? match?.attribs.content : undefined;
   };
-  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== wralOrchardsUrl ||
-      headMeta("og:url") !== wralOrchardsUrl || headMeta("og:type") !== "article") return undefined;
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== url ||
+      headMeta("og:url") !== url || headMeta("og:type") !== "article") return undefined;
 
   const [post, otherPost] = visible.filter(node => node.name === "article" && hasClass(node, "content-wrapper") && hasClass(node, "article"));
   const [root, otherRoot] = visible.filter(node => node.name === "div" && hasClass(node, "article-body"));
@@ -2441,9 +2460,9 @@ function wralOrchardsArchiveRelease(bytes: Buffer, raw: string, html: Element | 
   const headline = firstText(title);
   const byline = authorList(schema?.author);
   const publishedAt = feedDate(headMeta("article:published_time") ?? "");
-  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || pageIdentity(schema.mainEntityOfPage) !== wralOrchardsUrl ||
+  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || pageIdentity(schema.mainEntityOfPage) !== url ||
       !headline || headline !== schema.headline || headline !== headMeta("og:title") ||
-      !byline || !byline.endsWith(" — Associated Press") || firstText(author) !== `By ${byline}` || publishedAt === undefined ||
+      byline !== archive.byline || firstText(author) !== `By ${byline}` || publishedAt === undefined ||
       typeof schema.datePublished !== "string" || feedDate(schema.datePublished) !== publishedAt) return undefined;
 
   const blocks = root.children.filter(isElement);
@@ -2454,19 +2473,17 @@ function wralOrchardsArchiveRelease(bytes: Buffer, raw: string, html: Element | 
       ![promotion, label, player].every(node => visible.includes(node) && closed(node, raw))) return undefined;
 
   const copy = blocks.filter(node => node.name === "p" || node.name === "h2");
-  const [firstRule, social, secondRule, disclosure] = copy.slice(-4);
-  const reporting = copy.slice(0, -4);
-  const disclosureText = firstText(disclosure);
+  const disclosure = copy.at(-1);
+  const footer = copy.slice(archive.reporting, -1);
+  const reporting = copy.slice(0, archive.reporting);
   const perex = firstText(reporting[0]);
-  if (!perex || reporting.length !== 35 || reporting.filter(node => node.name === "h2").length !== 4 ||
+  if (!perex || reporting.length !== archive.reporting || reporting.filter(node => node.name === "h2").length !== archive.headings ||
       !copy.every(node => visible.includes(node) && closed(node, raw) && firstText(node)) ||
-      ![firstRule, social, secondRule, disclosure].every(node => node?.name === "p") ||
-      firstText(firstRule) !== "___" || firstText(secondRule) !== "___" ||
-      firstText(social) !== "Follow Joshua A. Bickel on Instagram, Bluesky and X @joshuabickel." ||
-      !disclosureText?.includes("AP is solely responsible for all content.")) return undefined;
+      footer.length !== archive.footer.length || footer.some((node, index) => node.name !== "p" || firstText(node) !== archive.footer[index]) ||
+      disclosure?.name !== "p" || !firstText(disclosure)?.includes(archive.disclosure)) return undefined;
 
   // Keep the funding disclosure with the original text so editorial screening can see it.
-  return { root, headline, perex, byline, publishedAt, omit: new Set([promotion, firstRule, social, secondRule]) };
+  return { root, headline, perex, byline, publishedAt, omit: new Set([promotion, ...footer]) };
 }
 
 type RegionNewsArchive = { sha256: string; paragraphs: number; headings: number; visitorBox: boolean };
@@ -3146,8 +3163,8 @@ export function extractArticle(
   const dvidsTemplate = discovered && url.href === dvidsToyRuckUrl;
   const dvids = dvidsTemplate ? dvidsToyRuckArchiveRelease(bytes, raw, html, nodes, visible) : undefined;
   if (dvidsTemplate && !dvids) return hold("partial-extraction");
-  const wralTemplate = discovered && url.href === wralOrchardsUrl;
-  const wral = wralTemplate ? wralOrchardsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  const wralTemplate = discovered ? wralArchives.get(url.href) : undefined;
+  const wral = wralTemplate ? wralArchiveRelease(bytes, raw, url.href, wralTemplate, html, nodes, visible, schemas) : undefined;
   if (wralTemplate && !wral) return hold("partial-extraction");
   const regionArchive = discovered ? regionNewsArchives.get(url.href) : undefined;
   const regionNews = regionArchive ? regionNewsArchiveRelease(bytes, raw, url.href, regionArchive, html, nodes, visible, schemas) : undefined;
@@ -3272,7 +3289,7 @@ export function extractArticle(
     : discoveredFurniture;
   const body = kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
-  if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
+  if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + 1)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
   const paragraphs = id === "the-optimist-daily"
