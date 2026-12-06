@@ -388,6 +388,185 @@ function onlyDocChild(node: Element | undefined) {
   return children.length === 1 ? children[0] : undefined;
 }
 
+function ieaElement(node: Element | undefined, tag: string, name: string, raw: string): node is Element {
+  return !!node && node.name === tag && !excluded(node) && hasClass(node, name) && closed(node, raw);
+}
+
+function hasDirectText(node: Element) {
+  return node.children.some(child => child.type === "text" && whitespace(child.data));
+}
+
+function ieaChart(chart: Element, url: URL, raw: string) {
+  const identifier = chart.attribs["data-chart-identifier"];
+  const [inner, metadata, extra] = visibleChildren(chart);
+  if (!ieaElement(chart, "div", "m-chart-block", raw) || chart.attribs["data-behavior"] !== "chart" ||
+      !/^[a-z\d-]+$/.test(identifier ?? "") || !chart.attribs["data-chart-csv"] ||
+      chart.attribs["data-chart-credit"] !== "IEA. Licence: CC BY 4.0" || extra ||
+      !ieaElement(inner, "div", "m-chart-block__inner", raw)) return undefined;
+  const [header, display, extraInner] = visibleChildren(inner);
+  if (header?.name !== "header" || !closed(header, raw) || hasDirectText(header) || extraInner ||
+      !ieaElement(display, "div", "m-chart-block__container", raw) || firstText(display) ||
+      !("data-chart-container" in display.attribs)) return undefined;
+  const [heading, linkBox, extraHeader] = visibleChildren(header);
+  const link = onlyDocChild(linkBox);
+  const title = firstText(heading);
+  if (heading?.name !== "h3" || !closed(heading, raw) || !title || linkBox?.name !== "span" || extraHeader ||
+      link?.name !== "a" || !closed(link, raw) || firstText(link) !== "Open" ||
+      attrUrl(link.attribs.href, url) !== url.origin + "/data-and-statistics/charts/" + identifier) return undefined;
+  const units = clean(chart.attribs["data-chart-units"]);
+  const titleWithUnits = units ? `${title} (${units})` : title;
+  if (!metadata) return titleWithUnits;
+
+  const accordion = onlyDocChild(metadata);
+  if (!ieaElement(metadata, "div", "m-chart-block__metadata-accordion", raw) ||
+      !ieaElement(accordion, "div", "m-accordion-unity--metadata", raw)) return undefined;
+  const triggers = elements(accordion, node => node.name === "button" && "data-accordion-trigger" in node.attribs);
+  const regions = elements(accordion, node => "data-accordion-item" in node.attribs && node.attribs.role === "region");
+  const [trigger] = triggers;
+  const [region] = regions;
+  if (triggers.length !== 1 || regions.length !== 1 || !closed(trigger, raw) || !closed(region, raw) ||
+      !/^notes(?:-and-sources)?-[a-z\d-]+$/.test(trigger.attribs.id ?? "") ||
+      region.attribs.id !== trigger.attribs.id + "-content" || trigger.attribs["aria-controls"] !== region.attribs.id ||
+      region.attribs["aria-labelledby"] !== trigger.attribs.id) return undefined;
+  const contents = elements(region, node => "data-accordion-content" in node.attribs && !excluded(node) && !within(node, excluded));
+  const noteBody = contents.length === 1 ? onlyDocChild(contents[0]) : undefined;
+  if (!ieaElement(noteBody, "div", "m-accordion-unity__content-body", raw) || !hasClass(noteBody, "f-rte")) return undefined;
+  const notes = visibleChildren(noteBody);
+  if (!notes.length || notes.some(node => node.name !== "p" || !closed(node, raw) || !firstText(node)) ||
+      plainText(metadata) !== plainText(noteBody)) return undefined;
+  return [titleWithUnits, ...notes.map(firstText)].join("\n");
+}
+
+function ieaNighttimeMap(block: Element, raw: string) {
+  const content = onlyDocChild(block);
+  const code = onlyDocChild(content);
+  if (!ieaElement(block, "div", "m-block--code", raw) || !ieaElement(content, "div", "m-block__content", raw) ||
+      !ieaElement(code, "div", "m-block__code", raw)) return undefined;
+  const [title, stylesheet, map, extra] = visibleChildren(code);
+  const widget = onlyDocChild(map);
+  if (title?.name !== "h3" || !closed(title, raw) || !/^Worldwide nighttime lights, \d{4}-\d{4}$/.test(firstText(title) ?? "") ||
+      stylesheet?.name !== "link" || stylesheet.attribs.rel !== "stylesheet" || extra ||
+      map?.name !== "div" || map.attribs.id !== "nighttime-lights-africa" || !closed(map, raw) ||
+      widget?.name !== "nighttime-lights-africa" || !closed(widget, raw) || plainText(code) !== firstText(title)) return undefined;
+  return firstText(title);
+}
+
+function ieaCommentary(url: URL, raw: string, visible: Element[]) {
+  const mains = visible.filter(node => node.name === "main" && node.attribs.id === "content" && "data-main" in node.attribs);
+  const [main] = mains;
+  const page = main?.parent;
+  if (mains.length !== 1 || !closed(main, raw) || !page || !isElement(page) ||
+      !ieaElement(page, "div", "page-pjax-container", raw) ||
+      page.attribs["data-barba"] !== "container" || page.attribs["data-barba-namespace"] !== "commentary") return undefined;
+  const parts = visibleChildren(main);
+  const heroes = parts.filter(node => hasClass(node, "o-hero-article--commentary"));
+  const bodies = parts.filter(node => hasClass(node, "m-block-wrapper") && node.attribs["data-behavior"] === "blocksReveal");
+  const [hero] = heroes;
+  const [root] = bodies;
+  if (heroes.length !== 1 || !ieaElement(hero, "section", "o-hero-article", raw) || bodies.length !== 1 ||
+      !ieaElement(root, "div", "m-block-wrapper", raw) || parts.indexOf(hero) >= parts.indexOf(root) ||
+      !ieaElement(parts[parts.indexOf(root) + 1], "footer", "g-footer", raw) ||
+      hasDirectText(root)) return undefined;
+  const sections = root.children.filter(isElement);
+  const omit = new Set<Element>();
+  const captions: string[] = [];
+  let perex: string | undefined;
+  for (const section of sections) {
+    const component = section.attribs["data-component"];
+    const block = onlyDocChild(section);
+    if (!ieaElement(section, "div", "container", raw) || !ieaElement(block, "div", "m-block", raw) ||
+        hasDirectText(block)) return undefined;
+    if (component === "blocks:text" && hasClass(block, "m-block--text")) {
+      const [heading, prose, extra] = visibleChildren(block);
+      const title = onlyDocChild(heading);
+      if (!ieaElement(heading, "div", "m-block__content", raw) || !ieaElement(title, "h3", "m-block__title", raw) ||
+          !ieaElement(prose, "div", "f-rte--block", raw) || !hasClass(prose, "m-block__content") || extra ||
+          hasDirectText(prose)) return undefined;
+      const lines = prose.children.filter(isElement);
+      if (!lines.length || lines.some(line => line.name !== "p" || excluded(line) || !closed(line, raw) || !firstText(line))) {
+        return undefined;
+      }
+      perex ??= firstText(lines[0]);
+      continue;
+    }
+
+    const count = component?.match(/^blocks:charts:(?:full|half):([12])$/)?.[1];
+    if (count && hasClass(block, "m-block--charts")) {
+      const charts = visibleChildren(block);
+      if (charts.length !== Number(count)) return undefined;
+      for (const chart of charts) {
+        const caption = ieaChart(chart, url, raw);
+        if (!caption || caption.length > 8192) return undefined;
+        captions.push(caption);
+      }
+    } else {
+      const caption = section === sections.at(-1) && component === "blocks:freeCode:full" ? ieaNighttimeMap(block, raw) : undefined;
+      if (!caption) return undefined;
+      captions.push(caption);
+    }
+    omit.add(section);
+  }
+  return perex ? { main, hero, root, perex, omit, captions } : undefined;
+}
+
+function ieaDate(value: unknown) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):/.test(value)) return undefined;
+  const day = value.slice(0, 10);
+  const at = feedDate(day);
+  return at !== undefined && new Date(at).toISOString().slice(0, 10) === day ? feedDate(value) : undefined;
+}
+
+function ieaCommentaryMetadata(article: NonNullable<ReturnType<typeof ieaCommentary>>, url: URL, route: ArticleRoute,
+  raw: string, nodes: Element[], visible: Element[], schemas: Record<string, unknown>[], headline: string, language: string) {
+  if (schemas.length !== 1 || schemas[0].headline !== headline || schemas[0].inLanguage !== language ||
+      schemas[0].license !== "https://creativecommons.org/licenses/by/4.0/") return undefined;
+  const schema = schemas[0];
+  if (typeof schema.url !== "string" || normalizeArticleUrl(schema.url, route, url)?.href !== url.href) return undefined;
+  const { main, hero } = article;
+  const heroNodes = visible.filter(node => within(node, parent => parent === hero));
+  const title = heroNodes.find(node => node.name === "h1" && node.parent && isElement(node.parent) &&
+    ieaElement(node.parent, "header", "o-hero-article__title", raw));
+  const times = heroNodes.filter(node => node.name === "time" && within(node, parent => hasClass(parent, "o-hero-article__authors")));
+  const [time] = times;
+  if (!title || !closed(title, raw) || times.length !== 1 || !closed(time, raw)) return undefined;
+  const shownDate = firstText(time)?.match(/^(\d{1,2}) ([A-Za-z]+) (\d{4})$/);
+  const shownDay = shownDate ? englishDateOnly(shownDate[3], shownDate[2], shownDate[1]) : undefined;
+  const stamp = time.attribs.datetime;
+  const publishedAt = ieaDate(schema.datePublished);
+  if (publishedAt === undefined || ieaDate(stamp) !== publishedAt || shownDay === undefined ||
+      stamp.slice(0, 10) !== new Date(shownDay).toISOString().slice(0, 10)) {
+    return undefined;
+  }
+
+  const headMeta = nodes.filter(node => node.name === "meta" && within(node, parent => parent.name === "head"));
+  const values = (name: string) => headMeta.filter(node => [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(name))
+    .map(node => node.attribs.content);
+  if ([...values("og:url"), ...values("twitter:url")].some(value => normalizeArticleUrl(value ?? "", route, url)?.href !== url.href) ||
+      [...values("og:title"), ...values("twitter:title")].some(value => value !== headline && value !== headline + " - IEA") ||
+      [...values("article:published_time"), ...values("datePublished")].some(value => ieaDate(value) !== publishedAt)) return undefined;
+  const authors = heroNodes.filter(node => node.name === "a" && within(node, parent =>
+    parent.name === "span" && hasClass(parent, "o-hero-article__authors")));
+  const structured: unknown[] = Array.isArray(schema.author) ? schema.author : [];
+  if (!authors.length || authors.length !== structured.length || structured.some((person, index) => {
+    if (!person || typeof person !== "object" || !("name" in person) || typeof person.name !== "string" ||
+        !("jobTitle" in person) || typeof person.jobTitle !== "string" || !("url" in person) || typeof person.url !== "string") return true;
+    const contributor = attrUrl(authors[index].attribs.href, url);
+    return !closed(authors[index], raw) || !contributor?.startsWith(url.origin + "/contributors/") ||
+      contributor !== attrUrl(person.url, url) || firstText(authors[index]) !== `${person.name}, ${person.jobTitle}`;
+  })) return undefined;
+  const byline = authorList(structured);
+  if (!byline || values("author").some(value => clean(value) !== byline)) return undefined;
+
+  const citationId = "modal-cite-" + url.pathname.split("/").filter(Boolean).at(-1);
+  const citations = visibleChildren(main).filter(node => node.attribs["data-modaldialog-id"] === citationId);
+  if (citations.length !== 1 || !ieaElement(citations[0], "div", "m-modal", raw)) return undefined;
+  const lines = elements(citations[0], node => node.name === "p" && !excluded(node) && !within(node, excluded) &&
+    within(node, parent => hasClass(parent, "m-modal__body")));
+  const citation = `IEA (${new Date(shownDay).getUTCFullYear()}), ${headline}, IEA, Paris ${url.href}, Licence: CC BY 4.0`;
+  if (lines.length !== 1 || !closed(lines[0], raw) || firstText(lines[0]) !== citation) return undefined;
+  return { byline, publishedAt };
+}
+
 function docPromotion(node: Element, url: URL) {
   if (node.name === "div") {
     const tileBlock = onlyDocChild(node);
@@ -1032,6 +1211,9 @@ export function extractArticle(
   const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
   const pensoftTemplate = discovered && url.origin === pensoftOrigin && pensoftArticlePath.test(url.pathname);
   const pensoft = pensoftTemplate ? pensoftRelease(raw, url, html, nodes, visible, schemas) : undefined;
+  const ieaTemplate = discovered && url.origin === "https://www.iea.org" && url.pathname.startsWith("/commentaries/");
+  const iea = ieaTemplate && /^\/commentaries\/[a-z\d-]+$/.test(url.pathname) ? ieaCommentary(url, raw, visible) : undefined;
+  if (ieaTemplate && !iea) return hold("article-template");
   const insideEcologyPublisher = discovered && url.origin === "https://insideecology.com";
   const insideEcology = insideEcologyPublisher && /^\/\d{4}\/\d{2}\/\d{2}\/[a-z\d-]+\/$/.test(url.pathname)
     ? insideEcologyArticle(url, raw, visible)
@@ -1047,7 +1229,7 @@ export function extractArticle(
   const articleSchemas = leicester ? [leicester.schema]
     : schemas.filter(schema => typeof schema.headline === "string" &&
       (insideEcology ? safeText(schema.headline) : clean(schema.headline)) === headline);
-  const publisherBody = release?.root ?? insideEcology?.root;
+  const publisherBody = release?.root ?? insideEcology?.root ?? iea?.root;
   const marked = publisherBody ? [publisherBody] : discovered ? visible.filter(markedBody) : [];
   const roots = discovered
     ? (marked.length ? marked : visible.filter(node => node.name === "article"))
@@ -1089,12 +1271,16 @@ export function extractArticle(
     }
     if (accessNotice(html)) return hold("partial-extraction");
   }
+  const ieaMetadata = iea && headline && canonical ? ieaCommentaryMetadata(iea, actual, route, raw, nodes, visible, schemas,
+    headline, language) : undefined;
+  if (iea && !ieaMetadata) return hold("article-metadata");
   const the74 = discovered && url.origin === "https://www.the74million.org" && /^\/article\/[a-z\d-]+\/$/.test(url.pathname)
     ? the74Feature(roots[0], raw, url, route)
     : undefined;
   const omitDiscovered = pensoft ? (node: Element) => hidden(node) || pensoft.omit.has(node)
     : release ? (node: Element) => discoveredFurniture(node) || release.omit.has(node)
     : insideEcology ? (node: Element) => discoveredFurniture(node) || insideEcology.omit.has(node)
+    : iea ? (node: Element) => discoveredFurniture(node) || iea.omit.has(node)
     : the74 ? (node: Element) => discoveredFurniture(node) || the74.omit.has(node)
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
@@ -1131,21 +1317,21 @@ export function extractArticle(
   if (declaredLength > 0 && paragraphs.join(" ").split(/\s+/).length < 0.82 * declaredLength) return hold("partial-extraction");
 
   const perexClass = id === "mit-news" ? "news-article--dek" : id === "reasons-to-be-cheerful" ? "subcaption" : "";
-  const perex = release?.perex ?? firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
+  const perex = release?.perex ?? iea?.perex ?? firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
   if (!headline || headline.length > 2048 || !perex || perex.length > 8192) return hold("article-metadata");
   const ecologyAuthors = insideEcology ? insideEcologyAuthors(insideEcology.post, nodes, visible, articleSchemas) : undefined;
   if (ecologyAuthors && ecologyAuthors.length !== 1) return hold("article-metadata");
-  const byline = ecologyAuthors ? ecologyAuthors[0] : release ? release.byline
+  const byline = ieaMetadata ? ieaMetadata.byline : ecologyAuthors ? ecologyAuthors[0] : release ? release.byline
     : clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
     firstText(firstClass(visible, "news-article--author")) ??
     (discovered ? articleSchemas.map(schema => authorList(schema.author)).find(Boolean) : undefined);
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
   const publishedAt = insideEcology ? insideEcologyDate(insideEcology, nodes, visible, articleSchemas)
-    : release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
+    : ieaMetadata?.publishedAt ?? release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
-  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+  const figures = iea ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
     const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
@@ -1154,7 +1340,7 @@ export function extractArticle(
       Object.assign(lead, { caption, credit, alt: clean(featured.attribs.alt) });
     }
   }
-  const captions = [...new Set([...body.captions, ...(insideEcology ? [insideEcology.caption] : []),
+  const captions = [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
     ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
