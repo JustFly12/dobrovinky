@@ -1631,6 +1631,61 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const wallpaperCrossingUrl = "https://www.wallpaper.com/architecture/public-buildings/annenberg-wildlife-crossing-california";
+const wallpaperCrossingArchive = "f6767fd420bfba1e527a6499566af3bfd0b741242704ca423c73f38d279fd5c6";
+
+function wallpaperCrossingArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  // Only this response has an independently checked boundary between reporting and publisher widgets.
+  if (createHash("sha256").update(bytes).digest("hex") !== wallpaperCrossingArchive || html?.attribs.lang !== "en") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const headMeta = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== wallpaperCrossingUrl ||
+      headMeta("og:url") !== wallpaperCrossingUrl || headMeta("og:type") !== "article") return undefined;
+
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && node.attribs.id === "article-body" && hasClass(node, "article__body"));
+  const post = root && visible.find(node => node.name === "article" && hasClass(node, "news-article") &&
+    within(root, parent => parent === node));
+  const [title, otherTitle] = post ? visible.filter(node => node.name === "h1" && hasClass(node, "header__title") &&
+    within(node, parent => parent === post)) : [];
+  const header = title?.parent;
+  const headline = firstText(title);
+  const [schema, otherSchema] = schemas.filter(item => item["@type"] === "NewsArticle");
+  if (!root || otherRoot || !post || !title || otherTitle || !header || !isElement(header) || header.name !== "header" ||
+      !headline || !schema || otherSchema || schema.headline !== headline || schema.url !== wallpaperCrossingUrl ||
+      pageIdentity(schema.mainEntityOfPage) !== wallpaperCrossingUrl || typeof schema.datePublished !== "string") return undefined;
+
+  const [deck, otherDeck] = visible.filter(node => node.name === "p" && node.parent === header && hasClass(node, "header__strapline"));
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && node.attribs.rel === "author" &&
+    within(node, parent => parent === header));
+  const [time, otherTime] = visible.filter(node => node.name === "time" && within(node, parent => parent === header));
+  const perex = firstText(deck);
+  const byline = firstText(author);
+  const publishedAt = feedDate(schema.datePublished);
+  if (!deck || otherDeck || !perex || !author || otherAuthor || !byline || authorList(schema.author) !== byline ||
+      !time || otherTime || time.attribs.datetime !== headMeta("article:published_time") ||
+      publishedAt === undefined || feedDate(time.attribs.datetime ?? "") !== publishedAt ||
+      ![post, root, header, title, deck, author, time].every(node => closed(node, raw)) || hasDirectText(root)) return undefined;
+
+  // The nine direct paragraphs alternate with separately rendered photos, related links,
+  // social controls and a newsletter. None of those modules contains narrative prose.
+  const paragraphs: string[] = [];
+  for (const block of root.children.filter(isElement)) {
+    if (block.name !== "p") continue;
+    const text = firstText(block);
+    if (!text || !/^elk-[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/.test(block.attribs.id ?? "") ||
+        !visible.includes(block) || !closed(block, raw)) return undefined;
+    paragraphs.push(text);
+  }
+  if (paragraphs.length !== 9) return undefined;
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(),
+    body: { paragraphs, captions: [], inline: [], incomplete: false } };
+}
+
 const irozhlasNewsArchives = new Map([
   ["https://www.irozhlas.cz/zpravy-domov/betlem-v-kokosovem-orechu-i-trimetrovy-z-papiru-klaster-ve-voticich-laka-na_2612060840_med",
     "c2bbf143fa578e213ac61c04e9bf2966e7828095c9aacc6038a481992b9a005b"],
@@ -1920,6 +1975,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const wallpaperTemplate = discovered && url.href === wallpaperCrossingUrl;
+  const wallpaper = wallpaperTemplate ? wallpaperCrossingArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (wallpaperTemplate && !wallpaper) return hold("partial-extraction");
   const irozhlasDigest = discovered ? irozhlasNewsArchives.get(url.href) : undefined;
   const irozhlas = irozhlasDigest ? irozhlasNewsArchive(bytes, irozhlasDigest, raw, url, html, nodes, visible, schemas) : undefined;
   if (irozhlasDigest && !irozhlas) return hold("partial-extraction");
@@ -1952,7 +2010,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2020,7 +2078,8 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ?? contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
+  const body = wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+    contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
@@ -2067,7 +2126,8 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+    : iea || fda || whyy || wbur || irozhlas || wallpaper ? []
+    : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
     const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
