@@ -43,12 +43,31 @@ describe("Inside Ecology WordPress articles", () => {
     ["external access notice", page().replace("</main>", '</main><aside>Subscribe to continue reading</aside>'), "partial-extraction"],
     ["canonical mismatch", page().replace(`href="${url.href}"`, 'href="/2026/11/12/other-garden/"'), "article-canonical"],
     ["continuation", page().replace("</head>", '<link rel="next" href="?page=2"></head>'), "partial-extraction"],
+    ["WordPress footer pagination", page().replace("</footer>", '<nav class="page-links"><a class="post-page-numbers" href="/2026/11/12/library-garden/2/">2</a></nav></footer>'), "partial-extraction"],
+    ["generic body marker with a missing publisher post marker", page()
+      .replace("vce-single ", "").replace('<div class="entry-content">', '<div class="entry-content" itemprop="articleBody">'), "partial-extraction"],
     ["truncated document", page().replace("</html>", ""), "partial-extraction"],
     ["unclosed paragraph", page().replace(`${last}</p>`, last), "partial-extraction"],
     ["missing footer boundary", page().replace('<footer class="entry-footer"></footer>', ''), "partial-extraction"],
     ["unrecognized terminal text", page().replace('<img src="/advertisement.png">', 'Read our special offer'), "partial-extraction"],
   ])("holds on %s", (_, html, reason) => {
     expect(run(html)).toEqual({ kind: "hold", reason });
+  });
+
+  it.each([
+    ["an earlier author meta", page().replace("<head>", '<head><meta name="author" content="Unrelated Writer">')],
+    ["the matching article schema", page().replace("</head>",
+      '<script type="application/ld+json">{"@type":"Article","headline":"Library garden","author":{"name":"Unrelated Writer"}}</script></head>')],
+    ["a visible post author", page().replace("</header>", '<a rel="author" href="/author/someone/">Unrelated Writer</a></header>')],
+  ])("holds when %s conflicts with the publisher byline", (_, html) => {
+    expect(run(html)).toEqual({ kind: "hold", reason: "article-metadata" });
+  });
+
+  it("accepts agreeing bylines and ignores unrelated article authors", () => {
+    const html = page().replace("</head>",
+      '<script type="application/ld+json">{"@type":"Article","headline":"Library garden","author":{"name":"Inside Ecology"}}</script></head>')
+      .replace("Unrelated material.", 'Unrelated material. <a rel="author" href="/author/someone/">Unrelated Writer</a>');
+    expect(run(html)).toMatchObject({ kind: "whole", original: { byline: "Inside Ecology" } });
   });
 
   it("keeps this layout off another origin and does not infer a credit for a different social image", () => {

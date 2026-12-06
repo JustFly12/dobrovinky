@@ -77,6 +77,9 @@ function insideEcologyArticle(url: URL, raw: string, visible: Element[]) {
       (share && (share.name !== "div" || !hasClass(share, "vce-share-bar"))) || extra ||
       ![main[0], post, header, media, root, footer].every(node => closed(node, raw)) ||
       [post, root].some(node => node.children.some(child => child.type === "text" && whitespace(child.data)))) return undefined;
+  // WordPress can place numbered continuation links in the footer without rel="next".
+  if (elements(post, node => (hasClass(node, "page-links") || hasClass(node, "post-page-numbers")) &&
+      !visuallyHidden(node) && !within(node, visuallyHidden)).length) return undefined;
   const titles = visible.filter(node => node.name === "h1" && node.parent === header && hasClass(node, "entry-title"));
   if (titles.length !== 1 || !closed(titles[0], raw)) return undefined;
 
@@ -97,7 +100,7 @@ function insideEcologyArticle(url: URL, raw: string, visible: Element[]) {
   const [image, extraImage] = visibleChildren(media);
   const featured = image?.name === "img" && hasClass(image, "wp-post-image") && !extraImage ? image : undefined;
   const omit = new Set(root.children.filter(isElement).slice(blocks.length));
-  return { root, omit, caption, credit, featured };
+  return { post, root, omit, caption, credit, featured };
 }
 
 function ktarFurniture(element: Element, url: URL) {
@@ -818,6 +821,19 @@ function authorList(author: unknown) {
   return names.length ? names.join(", ") : undefined;
 }
 
+function insideEcologyAuthors(post: Element, nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  const declared = nodes.filter(node => node.name === "meta" && within(node, parent => parent.name === "head") &&
+    [node.attribs.name, node.attribs.property, node.attribs.itemprop].includes("author"));
+  const displayed = visible.filter(node => within(node, parent => parent === post) &&
+    ((node.attribs.rel ?? "").toLowerCase().split(/\s+/).includes("author") || hasClass(node, "news-article--author")));
+  const names = [
+    ...declared.map(node => node.attribs.content),
+    ...displayed.map(node => firstText(node)),
+    ...schemas.map(schema => authorList(schema.author)),
+  ];
+  return [...new Set(names.map(name => name ? safeText(name) : undefined).filter(Boolean))];
+}
+
 function creditLabel(text?: string) {
   return clean(text?.replace(/^(?:photo credits?|credits?|image|foto|zdroj)\s*:\s*/i, "").replace(/^image:\s*/i, ""));
 }
@@ -961,10 +977,11 @@ export function extractArticle(
   const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
   const pensoftTemplate = discovered && url.origin === pensoftOrigin && pensoftArticlePath.test(url.pathname);
   const pensoft = pensoftTemplate ? pensoftRelease(raw, url, html, nodes, visible, schemas) : undefined;
-  const insideEcologyTemplate = discovered && url.origin === "https://insideecology.com" &&
-    /^\/\d{4}\/\d{2}\/\d{2}\/[a-z\d-]+\/$/.test(url.pathname) && visible.some(node => hasClass(node, "vce-single"));
-  const insideEcology = insideEcologyTemplate ? insideEcologyArticle(url, raw, visible) : undefined;
-  if (insideEcologyTemplate && !insideEcology) return hold("partial-extraction");
+  const insideEcologyPublisher = discovered && url.origin === "https://insideecology.com";
+  const insideEcology = insideEcologyPublisher && /^\/\d{4}\/\d{2}\/\d{2}\/[a-z\d-]+\/$/.test(url.pathname)
+    ? insideEcologyArticle(url, raw, visible)
+    : undefined;
+  if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
@@ -1061,7 +1078,10 @@ export function extractArticle(
   const perexClass = id === "mit-news" ? "news-article--dek" : id === "reasons-to-be-cheerful" ? "subcaption" : "";
   const perex = release?.perex ?? firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
   if (!headline || headline.length > 2048 || !perex || perex.length > 8192) return hold("article-metadata");
-  const byline = release ? release.byline : clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
+  const ecologyAuthors = insideEcology ? insideEcologyAuthors(insideEcology.post, nodes, visible, articleSchemas) : undefined;
+  if (ecologyAuthors && ecologyAuthors.length !== 1) return hold("article-metadata");
+  const byline = ecologyAuthors ? ecologyAuthors[0] : release ? release.byline
+    : clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
     firstText(firstClass(visible, "news-article--author")) ??
     (discovered ? articleSchemas.map(schema => authorList(schema.author)).find(Boolean) : undefined);
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
