@@ -2202,6 +2202,55 @@ function divernetMantaArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const guardianPickardUrl = "https://www.theguardian.com/artanddesign/2026/nov/23/theaster-gates-pickard-china-art";
+
+function guardianPickardArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, guardianPickardUrl,
+    "257fc8fe436bb53bc0888e3d096704b44bdd83e3f96e0ab8dcc3a5d1a8164ccd");
+  if (!meta || meta("og:site_name") !== "the Guardian") return undefined;
+  const [article, otherArticle] = visible.filter(node => node.name === "article");
+  if (!article || otherArticle || !closed(article, raw)) return undefined;
+  const [root, otherRoot] = elements(article, node => hasClass(node, "article-body-viewer-selector"));
+  const [title, otherTitle] = elements(article, node => node.name === "h1");
+  const [deck, otherDeck] = elements(article, node => node.attribs["data-gu-name"] === "standfirst");
+  const [author, otherAuthor] = elements(article, node => node.name === "address" && node.attribs["data-gu-name"] === "byline");
+  const [dateline, otherDateline] = elements(article, node => node.name === "details" && node.attribs["data-gu-name"] === "dateline");
+  const [printedDate, otherDate] = dateline ? visibleChildren(dateline).filter(node => node.name === "summary") : [];
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const byline = firstText(author);
+  const published = meta("article:published_time");
+  const [schema, otherSchema] = schemas.filter(value => value["@type"] === "NewsArticle");
+  // The visible byline and article:author name the contributors. JSON-LD uses a generic staff placeholder.
+  if (!root || otherRoot || root.name !== "div" || hasDirectText(root) || !title || otherTitle || !deck || otherDeck ||
+      !author || otherAuthor || !dateline || otherDateline || !printedDate || otherDate ||
+      ![root, title, deck].every(node => visible.includes(node)) ||
+      ![root, title, deck, author, dateline, printedDate].every(node => closed(node, raw)) ||
+      !headline || headline !== meta("og:title") || !perex || perex.toLowerCase() !== meta("og:description")?.toLowerCase() ||
+      byline !== "Erin Feher with photographs by Nolis Anderson" || byline !== meta("article:author") ||
+      firstText(printedDate) !== "Mon 23 Nov 2026 12.00 CET" || published !== "2026-11-23T11:00:56.000Z" ||
+      !schema || otherSchema || schema.headline !== headline || schema.datePublished !== published ||
+      schema["@id"] !== guardianPickardUrl || schema.mainEntityOfPage !== guardianPickardUrl ||
+      schema.isAccessibleForFree !== true || authorList(schema.author) !== "Guardian staff reporter") return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const reporting = blocks.filter(node => node.name === "p");
+  const isMedia = (node: Element) => node.name === "figure" &&
+    elements(node, child => child.name === "figcaption" || child.attribs.name === "RichLinkComponent").length === 1;
+  if (blocks.length !== 26 || reporting.length !== 18 || !blocks.every(node => closed(node, raw)) ||
+      !reporting.every(node => visible.includes(node)) || blocks.some(node => node.name !== "p" && !isMedia(node) &&
+        !(node.name === "div" && node.attribs.id === "sign-in-gate" && node.children.length === 0) &&
+        !(node.name === "gu-island" && node.attribs.name === "InteractiveBlockComponent" && node.attribs["data-spacefinder-role"] === "showcase"))) return undefined;
+  const captionNodes = elements(article, node => node.name === "figcaption");
+  const captions = captionNodes.map(firstText);
+  if (captionNodes.length !== 4 || !captions.every((caption): caption is string => !!caption) ||
+      !captionNodes.every(node => node.attribs["data-spacefinder-role"] === "inline" && visible.includes(node) && closed(node, raw))) return undefined;
+  const content = contentOf(reporting);
+  const body: Content = { ...content, captions, inline: [] };
+  return { root, headline, perex, byline, publishedAt: feedDate(published), omit: new Set<Element>(), body };
+}
+
 const npcaPupfishUrl = "https://www.npca.org/articles/11568-a-rare-fish-on-the-rebound";
 
 function npcaPupfishArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[], visible: Element[]) {
@@ -3935,6 +3984,9 @@ export function extractArticle(
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
+  const guardianPickardTemplate = discovered && url.href === guardianPickardUrl;
+  const guardianPickard = guardianPickardTemplate ? guardianPickardArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (guardianPickardTemplate && !guardianPickard) return hold("partial-extraction");
   const npcaTemplate = discovered && url.href === npcaPupfishUrl;
   const npca = npcaTemplate ? npcaPupfishArchive(bytes, raw, html, nodes, visible) : undefined;
   if (npcaTemplate && !npca) return hold("partial-extraction");
@@ -4022,7 +4074,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4092,7 +4144,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4146,7 +4198,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
