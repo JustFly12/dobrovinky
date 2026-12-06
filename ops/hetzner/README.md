@@ -26,6 +26,12 @@ On 2026-12-06 at 16:21 Prague the owner-authorized D-060 release rebuilt the D-0
 
 The D-056 root container `00b17c2f0f3f4b052bef488f33ab4658aff533313315b4ee15ac67459831222a` is retained stopped as `dobrovinky-preview-d056-before-t208`. For an image rollback, verify both container IDs and the active fixture digest and compatibility. Stop and rename the T-208 container, rename the retained D-056 root container to `dobrovinky-preview-d037`, and start it. Verify the clean public root, feed, article and WebP checks again. The fixture and Nginx routing stay in place during this image rollback.
 
+### T-209 mobile homepage release
+
+Verified 2026-12-06 at 16:36 Prague after the owner approved the 390 px captures. The T-209 image `dobrovinky-root:t209-9cd2609` (`sha256:13794755a06ef2b2155e2ebf2b577374df564ab8e5c66300c2a6ad319d376981`) adds the three reader changes from `9cd2609` to the T-208 source basis. Its canonical reader container ID is `d9b2bb64a2933b8764843943204832d5380f7ae44b9f4247af15db45d4334cb7`. It uses the existing loopback port 3219, protected runtime configuration and read-only fixture bind. The exact image passed all five mobile widths, and public HTTPS verified the corrected wordmark, the lead-only preview, 18 article routes and 90 WebP digests. The live fixture SHA-256 at cutover was `ae7f4f5e4122232e3f96c931bb5b1cbb14a2637b8577ce0ea0ffced87d0b20ab`.
+
+The immediately preceding T-208 root container is retained stopped as `dobrovinky-preview-t208-before-t209` with ID `9b8a2c8c23c907121b24accc43dd8df92b66241e9f61ebd238e4dc4a7da5bcb7`. To roll the image back, verify the input fixture and both container IDs, stop and rename the active container, then move the retained T-208 container back to `dobrovinky-preview-d037` and start it. Verify the public feed, article routes and media again. Apply the current container ID to guards for future fixture swaps.
+
 ## Build from a reviewed commit
 
 After both the prefix changes and this package are committed and reviewed, select their exact commit. `git archive` is the build context: ignored local databases, credentials and captures cannot enter it. Inspect the tracked tree and archive before building; a tracked private file would still be included. Do not substitute the working directory for the archive. `docker build` needs access to npm for `npm ci`; no API credentials or model calls are needed.
