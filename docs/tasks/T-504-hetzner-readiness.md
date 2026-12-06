@@ -160,6 +160,12 @@ The Sciencemag astronomy guide passed a targeted factual recheck after independe
 
 The active content digest is `2fbeeb8a7ad6af0b2ac6747e87449fc71aaf7a0b8ee47fdd14b0af626fbcad7f`. The rollback is `/srv/dobrovinky-preview/fixture-nineteen-before-d057-twenty-20261206` with digest `dc12acbaf60c7d3dc0d17a1419ce287be3f5657367010ad85ce9a3b590a4a31d`. The exact local T-209 build passed five mobile widths, and trusted HTTPS verified 20 clean routes and 100 image hashes. [Public article](https://dobrovinky.xyz/clanek/zatmeni-slunce-a-dalsi-ukazy-v-roce-2027)
 
+## D-057 twenty-one verified stories · 2026-12-06
+
+The New Zealand Department of Conservation reported 325 kākāpō after adding 90 chicks to its official count. The exact Czech edition passed a targeted factual recheck after an independent reader flagged wording implying that chicks flew from the nest. The Czech edition and complete English original are available. The contextual photo shows a juvenile on Anchor Island in 2016, credited to Kimberley Collins under CC BY 2.0 with crop disclosure.
+
+The active content digest is `258e2e60fcac58dd6ba9e2cf6c41fda5cab382ecc3b8d985ea913f6d86d930aa`. The rollback is `/srv/dobrovinky-preview/fixture-twenty-before-d057-twenty-one-20261206` with digest `2fbeeb8a7ad6af0b2ac6747e87449fc71aaf7a0b8ee47fdd14b0af626fbcad7f`. The exact local T-209 reader passed five mobile widths, and trusted HTTPS verification covered 21 routes and 105 exact WebPs. [Public article](https://dobrovinky.xyz/clanek/populace-kakapo-dosahla-rekordu)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
