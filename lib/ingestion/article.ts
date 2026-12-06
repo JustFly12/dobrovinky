@@ -1626,6 +1626,86 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
   return figures;
 }
 
+const whyyMicroplasticsUrl = "https://whyy.org/articles/microplastics-treatment-technology-atlantic-city-new-jersey-princeton-alumni/";
+const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e741568b280a0c4fc0b82";
+
+function whyyMicroplasticsArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  // The normal gateway fetched the canonical article and observed the advertised page 2 return a 301 directly to it.
+  // Bind that pagination evidence to the exact archived response. A changed response needs its own verification.
+  if (createHash("sha256").update(bytes).digest("hex") !== whyyMicroplasticsArchive) return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  if (!head || !closed(head, raw)) return undefined;
+  const links = (rel: string) => nodes.filter(node => (node.name === "link" || node.name === "a") &&
+    node.attribs.rel?.toLowerCase().split(/\s+/).includes(rel));
+  const [canonical, secondCanonical] = links("canonical");
+  const [adjacentNext, secondNext] = links("next");
+  if (canonical?.name !== "link" || canonical.parent !== head || canonical.attribs.href !== whyyMicroplasticsUrl ||
+      adjacentNext?.name !== "link" || adjacentNext.parent !== head || adjacentNext.attribs.href !== whyyMicroplasticsUrl + "page/2" ||
+      secondCanonical || secondNext) return undefined;
+  const og = (property: string) => {
+    const matches = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return matches.length === 1 && matches[0].parent === head ? clean(matches[0].attribs.content) : undefined;
+  };
+  if (og("og:url") !== whyyMicroplasticsUrl || og("og:type") !== "article" || og("og:site_name") !== "WHYY") return undefined;
+
+  const post = visible.find(node => node.name === "article" && node.attribs.id === "post-757499" && hasClass(node, "status-publish"));
+  const main = onlyDocChild(post);
+  if (!post || main?.name !== "div" || !hasClass(main, "main-article-body")) return undefined;
+  const [header, entry, extra] = visibleChildren(main);
+  const root = entry && visibleChildren(entry).find(node => node.name === "div" && hasClass(node, "detail-content"));
+  if (header?.name !== "header" || !hasClass(header, "entry-header") || !entry || !hasClass(entry, "entry-content") ||
+      !root || extra || ![post, main, header, entry, root].every(node => closed(node, raw)) || hasDirectText(root)) return undefined;
+  const title = visible.find(node => node.name === "h1" && node.parent === header && hasClass(node, "f--title"));
+  const deck = visible.find(node => node.name === "h4" && node.parent === header);
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const [schema, otherSchema] = schemas;
+  const legacyIdentity = whyyMicroplasticsUrl.replace(/^https:/, "http:");
+  if (!headline || !perex || perex !== og("og:description") || schema?.["@type"] !== "NewsArticle" || otherSchema ||
+      schema.headline !== headline || schema.url !== legacyIdentity || pageIdentity(schema.mainEntityOfPage) !== legacyIdentity) return undefined;
+  const byline = authorList(schema.author);
+  const author = visible.find(node => node.name === "a" && node.attribs.href === "https://whyy.org/person/zoe-read/" &&
+    within(node, parent => hasClass(parent, "entry-meta") && parent.parent === header) && firstText(node) === byline);
+  const stamp = og("article:published_date");
+  const publishedAt = feedDate(stamp);
+  if (!author || !byline || !closed(author, raw) || publishedAt === undefined ||
+      typeof schema.datePublished !== "string" || feedDate(schema.datePublished) !== publishedAt) return undefined;
+
+  const sections = visible.filter(node => node.name === "div" && node.parent?.parent === root &&
+    ["flexible-content-container", "wysiwyg-styles"].every(name => hasClass(node, name)));
+  if (sections.length !== 2 || !sections.every(node => closed(node, raw) && !hasDirectText(node))) return undefined;
+  const lead = visible.find(node => semanticFigureCaption(node) && node.parent?.parent === header);
+  const leadCaption = firstText(lead);
+  if (!lead || !closed(lead, raw) || !leadCaption ||
+      createHash("sha256").update(leadCaption).digest("hex") !== "6a0fb91fced23821a86bb19338b9a3e7b56b426a79d636d04987b4988bf752a6") return undefined;
+  const captions = [leadCaption];
+  const paragraphs: string[] = [];
+  const ordered: string[] = [];
+  for (const section of sections) {
+    for (const block of visibleChildren(section)) {
+      if (block.name === "div" && hasClass(block, "block--doubleclick") && hasClass(block, "side-ad")) continue;
+      if (block.name === "figure") {
+        const caption = firstText(visible.find(node => node.parent === block && semanticFigureCaption(node)));
+        if (!caption || !closed(block, raw)) return undefined;
+        captions.push(caption);
+        ordered.push(caption);
+        continue;
+      }
+      const text = firstText(block);
+      if (block.name !== "p" || !text) return undefined;
+      // The publisher uses implicit paragraph end tags and opens with a survey link.
+      if (!ordered.length && text === "From Philly and the Pa. suburbs to South Jersey and Delaware, what would you like WHYY News to cover? Let us know!") continue;
+      ordered.push(text);
+      paragraphs.push(text);
+    }
+  }
+  if (paragraphs.length !== 17 || captions.length !== 2 ||
+      createHash("sha256").update(ordered.join("\n")).digest("hex") !== "f37c073a87a2f8789a6895846b5ef1e249bb3ef99e980cc3c70fbf57e4971efa") return undefined;
+  const body: Content = { paragraphs, captions, inline: [], incomplete: false };
+  return { headline, perex, byline, publishedAt, root, omit: new Set<Element>(), body, adjacentNext, legacyIdentity };
+}
+
 export function extractArticle(
   bytes: Buffer, url: URL, route: ArticleRoute, fallback?: { publishedAt?: number },
 ): Result {
@@ -1646,6 +1726,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const whyyTemplate = discovered && url.href === whyyMicroplasticsUrl;
+  const whyy = whyyTemplate ? whyyMicroplasticsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (whyyTemplate && !whyy) return hold("partial-extraction");
   const docTemplate = discovered && url.origin === "https://www.doc.govt.nz" && docReleasePath.test(url.pathname) &&
     nodes.some(node => node.name === "doc-page-title" || node.name === "doc-content-box");
   const npsTemplate = discovered && url.origin === "https://www.nps.gov" && npsReleasePath.test(url.pathname) &&
@@ -1669,7 +1752,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -1716,7 +1799,8 @@ export function extractArticle(
     const ogType = clean(meta("og:type"))?.toLowerCase();
     if (ogType && !["article", "website", "newsarticle"].includes(ogType)) return hold("article-variant");
     const identities = articleSchemas.flatMap(schema => [schema.url, schema.mainEntityOfPage, schema["@id"]]);
-    if (identities.map(pageIdentity).some(identity => identity && normalizeArticleUrl(identity, route, url)?.href !== actual.href)) {
+    if (identities.map(pageIdentity).some(identity =>
+      identity && identity !== whyy?.legacyIdentity && normalizeArticleUrl(identity, route, url)?.href !== actual.href)) {
       return hold("article-canonical");
     }
     if (accessNotice(html)) return hold("partial-extraction");
@@ -1735,7 +1819,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = nps?.body ?? contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
+  const body = whyy?.body ?? nps?.body ?? contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
@@ -1761,7 +1845,7 @@ export function extractArticle(
     const words = paragraphs.join(" ").split(/\s+/).length;
     if (counts.some(count => Math.abs(words - count) > Math.max(3, count * 0.1))) return hold("partial-extraction");
     if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next") &&
-        e !== pensoft?.adjacentNext)) return hold("partial-extraction");
+        e !== pensoft?.adjacentNext && e !== whyy?.adjacentNext)) return hold("partial-extraction");
   }
   const declaredLength = schemas.map(s => typeof s.wordCount === "number" ? s.wordCount : 0).reduce((max, count) => Math.max(max, count), 0);
   if (declaredLength > 0 && paragraphs.join(" ").split(/\s+/).length < 0.82 * declaredLength) return hold("partial-extraction");
@@ -1782,7 +1866,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+    : iea || fda || whyy ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
     const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
