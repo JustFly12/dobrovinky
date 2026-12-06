@@ -20,3 +20,18 @@ The owner-readable ignored local file `.local/tasks/t405-chuck/review.json` cont
 This review file is deliberately **not** an input to `jokes-import`. The existing importer accepts captured HTML for known adapters, and managed jokes need current source-extraction proof bound to exact original text. Search-indexed snippets and a translated string are not captured-HTML proof, and the current original-Czech/verbatim contract does not describe how a translation becomes eligible. Importing the draft as a source original would misrepresent provenance. No database, source configuration, approvals, pool or public projection was changed; no live API call, key, paid service or automated source activation was used.
 
 D-015 records the owner decision in the current requirements. For translation integration, define an independently reviewed translation contract: retain the unchanged source-language original and source URL, bind a separate Czech translation and fidelity/quality decision to the original digest, preserve explicit holds and source withdrawal, then run fit on the displayed Czech text and duplicate/rotation checks before any publication. A trusted operator may review the local file now. A separate adapter and tests, with appropriate current source capture and access checks, are required before import. Neither a source category nor the present note authorizes unattended publication.
+
+## December 6 shortlist and Czech rotation
+
+On 2026-12-06 the owner approved all 18 exact Czech originals in the private shortlist, including 13 from Alík and five from Vtipy.yin.cz. Four of the approved Alík originals already feature Chuck Norris. A disposable copy of the 22-story opening edition imported the archived source pages, recorded the owner's decisions against the exact text digests, and built the pool through the ordinary writer. The copy needed its private release counter initialized from the existing public projection before running the writer. Across nine ten-minute buckets the reader retained the same 22 stories, placed two attributed jokes after stories 4 and 14, and served all 18 distinct jokes before reuse. No hosted state changed.
+
+Eight additional short English examples have separate Czech draft translations. All eight displayed drafts pass the current deterministic fit check and its exact and near-duplicate comparisons against the 18 originals and each other. The private review records retain each observed English wording, source, Czech draft and both SHA-256 digests. Editorial approval for these translations and a supported import path are pending.
+
+| Topics | Observed source |
+|---|---|
+| Infinity and onions | [Dutchess County Office for the Aging newsletter, page 18](https://www.dutchessny.gov/Departments/Aging/Docs/OFA-Aging-News-March-9-2026.pdf#page=18) |
+| Push-ups | [ABC News interview with Chuck Norris](https://abcnews.com/amp/Nightline/story?id=2582517&page=1) |
+| Division by zero, bowling and tennis | Nothing but Chuck ([division](https://nothingbutchuck.com/chuck-norris-can-divide-by-zero), [bowling](https://nothingbutchuck.com/chuck-norris-doesnt-bowl-strikes-he-just-knocks-down-one-pin-and-the-other-nine-faint), [tennis](https://nothingbutchuck.com/chuck-norris-once-beat-a-wall-at-tennis)) |
+| Fitted sheet and ice | [JOKES.BEST collection](https://www.jokes.best/chuck-norris-jokes) |
+
+All six source documents returned HTTP 200 on December 6. The chucknorris.io search and direct item requests returned HTTP 403. The collection links document where the wording was observed. Individual authorship and reuse rights remain unverified. BestVtip's [copyright statement](https://bestvtip.cz/stranka/copyright) describes visitor submissions and its reporting process.
