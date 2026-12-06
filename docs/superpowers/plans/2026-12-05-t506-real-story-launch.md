@@ -212,6 +212,8 @@ The main work is turning saved candidates into verified editions. The reader, qu
 
 - The Reddit-discovered WBUR Santa Camp article passed one targeted Czech recheck and independent source verification. The live Czech edition and exact contextual photograph passed all 24 routes and 120 WebP digests. Six published stories are Reddit discoveries. The D-063 real-clock reader and all four joke projection tables carry forward unchanged. Carlsbad and the audience-pianist story passed screening and image review and remain private for exact Czech corrections. [Twenty-fourth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-four-verified-stories--2026-12-06)
 
+- El Ateneo passed the normal full-story, image and Czech pipeline and independent review. The verified direct-feed addition made 25 public stories, including six discovered on Reddit. All public routes and exact media passed. Carlsbad and the audience-pianist story exhausted targeted Czech checks and remain private. [Twenty-fifth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-five-verified-stories--2026-12-06)
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] After owner approval of the opening edition and activation, verify recurring model access and budget, actual Hetzner worker and reader permissions, delivery of an alert, and recovery from an independently retained encrypted backup. Keep the saved launch snapshot available for rollback.

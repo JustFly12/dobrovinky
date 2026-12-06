@@ -184,6 +184,12 @@ The Reddit-discovered WBUR Santa Camp web essay passed the exact Czech factual r
 
 The active content digest is `d7391ab06994e347e5fdb7d5875a4286c70c31edc4efcf4920abdcafeb3b080c`. The immediate content rollback is `/srv/dobrovinky-preview/fixture-twenty-three-with-jokes-before-d057-twenty-four-20261206` with digest `df6577fca7cff8d37158d80949bd41885f66fbaaca5f07d9df1d94badb596bbb`. The D-063 reader uses the real clock. All four joke projection tables kept their exact member rows, revision, sequence and activation bucket. The local reader passed five mobile widths. All 24 trusted HTTPS article routes, 120 exact WebPs and two live joke slots passed. [Public article](https://dobrovinky.xyz/clanek/santove-se-v-new-hampshire-uci-vanocni-remeslo) · [Reader clock](../../ops/hetzner/README.md#d-063-joke-rotation)
 
+## D-057 twenty-five verified stories · 2026-12-06
+
+The El Ateneo bookstore performance passed the normal full-story, image and Czech checks and an independent comparison with the saved Upworthy article. The Czech edition links to Upworthy and credits Herbert Brant’s CC BY-SA 3.0 contextual photograph of the actual venue. It presents the reported performance as a retrospective.
+
+The active content digest is `6aef20021ac11076b63bd697d7d56509525f1588e5536c0e90b6c08b76310243`. The immediate content rollback is `/srv/dobrovinky-preview/fixture-twenty-four-with-jokes-before-d057-twenty-five-20261206` with digest `d7391ab06994e347e5fdb7d5875a4286c70c31edc4efcf4920abdcafeb3b080c`. The unchanged D-063 reader passed five local mobile widths, 25 trusted HTTPS article routes, 125 exact WebPs and two live joke slots. All four active joke projection tables carry forward unchanged. [Public article](https://dobrovinky.xyz/clanek/osmilety-chlapec-zazpival-solo-v-knihkupectvi-el-ateneo)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
