@@ -768,6 +768,7 @@ function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Ele
   return { headline, perex, byline, publishedAt, root, omit, ogUrl };
 }
 
+const npsBlueRidgeUrl = "https://www.nps.gov/blri/learn/news/blue-ridge-parkway-reopens-final-11-mile-stretch-closed-by-hurricane-helene.htm";
 const npsReleasePath = /^\/[a-z]{4}\/learn\/news\/[a-z0-9-]+\.htm$/;
 const npsJointDate = /^News Release Date: ([A-Za-z]+) (\d{1,2}), (\d{4}) Contact: U\.S\. Fish & Wildlife Service Contact: National Park Service$/;
 const npsInline = new Set(["a", "br", "b", "em", "i", "small", "span", "strong", "u"]);
@@ -964,6 +965,54 @@ function npsOrdinaryRelease(raw: string, url: URL, nodes: Element[], root: Eleme
   return { headline, perex, publishedAt, byline: "National Park Service", root, omit, inline: [], body, lead };
 }
 
+function npsBlueRidgeRelease(raw: string, url: URL, nodes: Element[], root: Element, column: Element,
+  title: Element, head: Element): NpsRelease | undefined {
+  const headline = firstText(title);
+  const shell = npsArticleShell(column, root, title, raw);
+  const pageTitles = nodes.filter(node => node.name === "title" && node.parent === head);
+  const pageTitle = headline + " - Blue Ridge Parkway (U.S. National Park Service)";
+  const declarations = (key: string) => nodes.filter(node => node.name === "meta" &&
+    [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(key));
+  const og = (key: string) => {
+    const [match, other] = declarations(key);
+    return match?.parent === head && match.attribs.property === key && !other ? match.attribs.content : undefined;
+  };
+  if (!headline || !shell?.subtitle || !closed(head, raw) || pageTitles.length !== 1 || !closed(pageTitles[0], raw) ||
+      firstText(pageTitles[0]) !== pageTitle || og("og:title") !== pageTitle ||
+      og("og:url") !== url.href || og("og:type") !== "website" || og("og:description") !== headline ||
+      ["article:published_time", "datePublished", "author", "article:author"].some(key => declarations(key).length) ||
+      nodes.some(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"))) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 9 || hasDirectText(root) ||
+      blocks.some(node => node.name !== "p" || excluded(node) || !closed(node, raw))) return undefined;
+
+  const [stamp, ...tail] = blocks;
+  const [label, lineBreak, extraStamp] = stamp.children.filter(isElement);
+  const date = firstText(stamp)?.match(/^News Release Date: ([A-Za-z]+) (\d{1,2}), (\d{4})$/);
+  if (!date || label?.name !== "strong" || !closed(label, raw) || firstText(label) !== "News Release Date:" ||
+      lineBreak?.name !== "br" || extraStamp) return undefined;
+  const publishedAt = englishDateOnly(date[3], date[1], date[2]);
+  if (publishedAt === undefined) return undefined;
+
+  const [empty, serviceLink, rss] = tail.slice(5);
+  const [link, extraLink] = serviceLink.children.filter(isElement);
+  if (empty.children.some(isElement) || firstText(empty) || link?.name !== "a" || extraLink ||
+      !closed(link, raw) || link.attribs.href !== "https://www.nps.gov/" || firstText(serviceLink) !== "nps.gov" ||
+      !npsRssFooter(rss, raw, url)) return undefined;
+  if (tail.slice(0, 5).some(node => !firstText(node) || elements(node, () => true).some(child =>
+    !npsInline.has(child.name) || discoveredFurniture(child) || (child.name !== "br" && !closed(child, raw))))) return undefined;
+
+  const [image, extraImage] = shell.figure.children.filter(isElement);
+  if (image?.name !== "img" || extraImage || hasDirectText(shell.figure) ||
+      attrUrl(image.attribs.src, url) !== og("og:image") || image.attribs.alt !== og("og:image:alt")) return undefined;
+
+  const omit = new Set([stamp, empty, serviceLink, rss]);
+  const body = contentOf([root], node => discoveredFurniture(node) || omit.has(node));
+  if (body.incomplete || body.paragraphs.length !== 5 || body.captions.length) return undefined;
+  return { headline, perex: shell.subtitle, publishedAt, byline: "National Park Service", root, omit, inline: [], body };
+}
+
 function npsRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[]): NpsRelease | undefined {
   const bodies = visible.filter(node => node.name === "div" && hasClass(node, "nps-news-release__body"));
   if (bodies.length !== 1) return undefined;
@@ -982,6 +1031,7 @@ function npsRelease(raw: string, url: URL, html: Element | undefined, nodes: Ele
       !identity.parent || !isElement(identity.parent) || identity.parent.name !== "head" ||
       identity.parent.parent !== html || !clean(identity.attribs.content)) return undefined;
 
+  if (url.href === npsBlueRidgeUrl) return npsBlueRidgeRelease(raw, url, nodes, root, column, titles[0], identity.parent);
   const blocks = visibleChildren(root);
   const metadata = firstText(blocks[0])?.match(npsJointDate);
   if (!metadata) return npsOrdinaryRelease(raw, url, nodes, root, column, titles[0], identity.parent);
@@ -2881,8 +2931,11 @@ export function extractArticle(
   if (whyyTemplate && !whyy) return hold("partial-extraction");
   const docTemplate = discovered && url.origin === "https://www.doc.govt.nz" && docReleasePath.test(url.pathname) &&
     nodes.some(node => node.name === "doc-page-title" || node.name === "doc-content-box");
-  const npsTemplate = discovered && url.origin === "https://www.nps.gov" && npsReleasePath.test(url.pathname) &&
-    nodes.some(node => hasClass(node, "nps-news-release__body"));
+  const npsBlueRidgeTemplate = discovered && url.href === npsBlueRidgeUrl;
+  if (npsBlueRidgeTemplate && createHash("sha256").update(bytes).digest("hex") !==
+      "04303c957578054daec6a08fdd6d2c9784711b42e782cee31d9d254c2fde2581") return hold("article-template");
+  const npsTemplate = npsBlueRidgeTemplate || (discovered && url.origin === "https://www.nps.gov" && npsReleasePath.test(url.pathname) &&
+    nodes.some(node => hasClass(node, "nps-news-release__body")));
   const nps = npsTemplate ? npsRelease(raw, url, html, nodes, visible) : undefined;
   const docReleaseBody = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
   const leicesterTemplate = discovered && url.origin === "https://news.leicester.gov.uk" && leicesterArticlePath.test(url.pathname);
@@ -3025,7 +3078,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbcBotanist ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbcBotanist || npsBlueRidgeTemplate ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
