@@ -88,4 +88,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-057 | 2026-12-06 | During today's D-054 opening preparation, publish additions once their exact source, Czech factual review, credited images and reader checks pass. The owner approved this rule starting with the audited MIT polymer candidate. Same-day opening batches can proceed without another owner approval. Daily service activation remains a separate decision under D-049. | [Opening progress](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#50-story-opening-target--2026-12-06) |
 
+| D-058 | 2026-12-06 | The owner approved additional verifiable publishers for the December 6 opening when the five direct feeds run short. Keep Reddit first and use the five-feed backlog where eligible. The same source, full-text, Czech, media, reader and spending checks apply. No new recurring source setup or scheduler activation is covered. | [Opening progress](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#50-story-opening-target--2026-12-06) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
