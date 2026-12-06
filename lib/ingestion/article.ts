@@ -1631,6 +1631,66 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const colebrookEasementUrl = "https://www.savethesound.org/stay-informed/press-releases/3800-acres-at-colebrook-reservoir-permanently-protected/";
+const colebrookEasementArchive = "752ca49bce34a54616b8d8427f559f2ed34dbc55545eeb61b995373f3d10da00";
+
+function colebrookEasementArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !== colebrookEasementArchive || html?.attribs.lang !== "en-US") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const og = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  const siteName = og("og:site_name");
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== colebrookEasementUrl ||
+      og("og:url") !== colebrookEasementUrl || og("og:type") !== "article" || siteName !== "Save the Sound") return undefined;
+
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && node.attribs.id === "content" && hasClass(node, "content"));
+  const wrap = root?.parent;
+  const background = wrap?.parent;
+  if (!root || otherRoot || !wrap || !isElement(wrap) || !hasClass(wrap, "wrap") ||
+      !background || !isElement(background) || !hasClass(background, "background") || !closed(root, raw) || hasDirectText(root)) return undefined;
+  const [title, posted, deck, ...copy] = root.children.filter(isElement);
+  const [visibleTitle, otherTitle] = visible.filter(node => node.name === "h1");
+  const [time, otherTime] = posted ? visibleChildren(posted) : [];
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const brandedTitle = headline && `${headline} - ${siteName}`;
+  if (!title || title !== visibleTitle || otherTitle || !posted || !hasClass(posted, "post-meta") || time?.name !== "time" ||
+      otherTime || firstText(time) !== "Posted on December 1, 2026" || deck?.name !== "h2" || !hasClass(deck, "wp-block-heading") ||
+      !headline || brandedTitle !== og("og:title") || !perex ||
+      ![title, posted, time, deck].every(node => visible.includes(node) && closed(node, raw))) return undefined;
+
+  const [schema, otherSchema] = nodes.filter(node => node.name === "script" && node.attribs.type === "application/ld+json" &&
+    hasClass(node, "yoast-schema-graph"));
+  const data = schema?.children.find(node => node.type === "text")?.data;
+  if (!schema || otherSchema || schema.parent !== head || !data || !closed(schema, raw)) return undefined;
+  let graph: Record<string, unknown>[];
+  try {
+    const parsed = JSON.parse(data);
+    if (parsed?.["@context"] !== "https://schema.org" || !Array.isArray(parsed["@graph"])) return undefined;
+    graph = parsed["@graph"];
+  } catch { return undefined; }
+  const [page, otherPage] = graph.filter(node => node?.["@type"] === "WebPage");
+  const [site, otherSite] = graph.filter(node => node?.["@type"] === "WebSite");
+  if (!page || otherPage || page["@id"] !== colebrookEasementUrl || page.url !== colebrookEasementUrl ||
+      page.name !== brandedTitle || page.inLanguage !== html.attribs.lang || typeof page.datePublished !== "string" ||
+      page.datePublished.slice(0, 10) !== time.attribs.datetime || !site || otherSite || site.name !== siteName ||
+      pageIdentity(page.isPartOf) !== site["@id"]) return undefined;
+  const publishedAt = feedDate(page.datePublished);
+  if (publishedAt === undefined) return undefined;
+
+  const reporting = copy.slice(0, -3);
+  const [photo, spacer, signup] = copy.slice(-3);
+  if (reporting.length !== 20 || reporting.some(node => node.name !== "p" || !hasClass(node, "wp-block-paragraph") || !firstText(node)) ||
+      photo?.name !== "div" || !hasClass(photo, "wp-block-image") || spacer?.name !== "p" || firstText(spacer) ||
+      signup?.name !== "div" || !hasClass(signup, "cta-bar") || !firstText(signup)?.startsWith("Sign up to stay informed") ||
+      !copy.every(node => visible.includes(node) && closed(node, raw))) return undefined;
+  return { root, headline, perex, byline: undefined, publishedAt, omit: new Set([posted, deck, photo, spacer, signup]) };
+}
+
 const dvidsToyRuckUrl = "https://www.dvidshub.net/news/580800/carrying-more-than-toys-dc-national-guard-and-partners-march-bring-holiday-hope-hospitalized-children";
 const dvidsToyRuckArchive = "0efbc5319e7130ebdea5bbdfecad79c7da81f692e58687b8c48a0bef20a82e0f";
 // The linked author and unit RSS feeds agree on the offset and seconds absent from the HTML display.
@@ -2253,6 +2313,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const colebrookTemplate = discovered && url.href === colebrookEasementUrl;
+  const colebrook = colebrookTemplate ? colebrookEasementArchiveRelease(bytes, raw, html, nodes, visible) : undefined;
+  if (colebrookTemplate && !colebrook) return hold("partial-extraction");
   const dvidsTemplate = discovered && url.href === dvidsToyRuckUrl;
   const dvids = dvidsTemplate ? dvidsToyRuckArchiveRelease(bytes, raw, html, nodes, visible) : undefined;
   if (dvidsTemplate && !dvids) return hold("partial-extraction");
@@ -2304,7 +2367,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ??
-    regionPraha ?? wral ?? dvids;
+    regionPraha ?? wral ?? dvids ?? colebrook;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2426,7 +2489,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha || wral || dvids ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha || wral || dvids || colebrook ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
