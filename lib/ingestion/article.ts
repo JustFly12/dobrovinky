@@ -310,11 +310,18 @@ function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Ele
   const [metadata] = blocks;
   if (metadata?.name !== "p" || !closed(metadata, raw)) return undefined;
   const labels = visibleChildren(metadata);
-  if (labels.length !== 2 || labels.some(node => node.name !== "span" || !closed(node, raw)) ||
+  if (labels.length < 1 || labels.length > 2 || labels.length !== metadata.children.filter(isElement).length ||
+      labels.some(node => node.name !== "span" || !closed(node, raw) || node.children.some(child => child.type !== "text")) ||
       metadata.children.some(node => node.type === "text" && whitespace(node.data))) return undefined;
-  const publishedAt = docReleaseDate(firstText(labels[0]));
-  const byline = firstText(labels[1])?.match(/^Source: (.+)$/)?.[1];
-  if (publishedAt === undefined || !byline || emailAddress.test(byline)) return undefined;
+  const [date, source] = labels;
+  const publishedAt = docReleaseDate(firstText(date));
+  const byline = source && firstText(source)?.match(/^Source: (.+)$/)?.[1];
+  if (publishedAt === undefined || (source && (!byline || emailAddress.test(byline)))) return undefined;
+  const metadataLabel = /^(?:Date|Source):/i;
+  const competingMetadata = root.children.filter(isElement).some(node =>
+    node !== metadata && node.name === "p" &&
+    (metadataLabel.test(firstText(node) ?? "") || metadataLabel.test(plainText(node, () => false))));
+  if (competingMetadata) return undefined;
 
   const contacts = blocks.filter(node => node.name === "h2" && firstText(node) === "Contact");
   if (contacts.length !== 1 || !closed(contacts[0], raw)) return undefined;
@@ -596,7 +603,7 @@ export function extractArticle(
   const perexClass = id === "mit-news" ? "news-article--dek" : id === "reasons-to-be-cheerful" ? "subcaption" : "";
   const perex = release?.perex ?? firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
   if (!headline || headline.length > 2048 || !perex || perex.length > 8192) return hold("article-metadata");
-  const byline = release?.byline ?? clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
+  const byline = release ? release.byline : clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
     firstText(firstClass(visible, "news-article--author")) ??
     (discovered ? articleSchemas.map(schema => authorList(schema.author)).find(Boolean) : undefined);
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];

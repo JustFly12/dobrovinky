@@ -18,6 +18,7 @@ const docUrl = new URL("https://www.doc.govt.nz/news/media-releases/2026-media-r
 const docTitle = "Library garden opens";
 const docPerex = "The park and its volunteers open their first public garden this week.";
 const docDate = '<p><span class="block">Date:&nbsp;24 November 2026</span><span>Source:&nbsp;DOC and the park</span></p>';
+const docSource = '<span>Source:&nbsp;DOC and the park</span>';
 const docPromo = '<div><div class="block abntileblock"><div><abn-page-tile><template #title><h2>More promotions</h2></template></abn-page-tile></div></div></div>';
 const docBackground = "<h2>Background information</h2><p>The park has maintained a public collection since 1980.</p>";
 const docContact = '<h2>Contact</h2><div><p>For media enquiries contact:</p><p><a href="mailto:press@example.org">press@example.org</a></p></div>';
@@ -76,6 +77,19 @@ describe("articles from newly discovered publishers", () => {
     });
   });
 
+  it("extracts the complete date-only DOC release without falling back to an author meta tag", () => {
+    const datedOnly = docBox.replace(docSource, "");
+    const page = docPage(datedOnly, '<meta name="author" content="Unrelated Website Owner">');
+    expect(runDoc(page)).toMatchObject({
+      kind: "whole", original: {
+        headline: docTitle, perex: docPerex, byline: undefined, sourceUrl: docUrl.href,
+        publishedAt: Date.parse("2026-11-24"), paragraphs: [
+          ...paragraphs, "Background information", "The park has maintained a public collection since 1980.",
+        ],
+      },
+    });
+  });
+
   it.each([
     ["hidden headline", docPage().replace('<doc-page-title id="main-heading"', '<doc-page-title hidden id="main-heading"')],
     ["mismatched Open Graph title", docPage().replace(`content="${docTitle}"`, 'content="A different story"')],
@@ -85,6 +99,13 @@ describe("articles from newly discovered publishers", () => {
     ["hidden introduction", docPage().replace("<doc-introduction-text>", "<doc-introduction-text hidden>")],
     ["hidden date", docPage().replace('class="block">Date:', 'class="block" hidden>Date:')],
     ["invalid calendar date", docPage().replace("24 November 2026", "31 November 2026")],
+    ["hidden source beside the visible date", docPage().replace(docSource, '<span hidden>Source: Hidden author</span>')],
+    ["hidden source inside the date label", docPage().replace("November 2026</span>", 'November 2026<span hidden>Source: Hidden author</span></span>')],
+    ["separate competing date paragraph", docPage().replace(docDate, docDate + '<p><span>Date: 22 November 2026</span></p>')],
+    ["hidden competing source paragraph", docPage().replace(docDate, '<p hidden><span>Source: Alternate author</span></p>' + docDate)],
+    ["hidden text before a competing source", docPage().replace(docDate, docDate + '<p><span hidden>Field label</span><span>Source: Alternate author</span></p>')],
+    ["separate malformed date without spacing", docPage().replace(docDate, docDate + '<p><span>Date:31 November 2026</span></p>')],
+    ["malformed second metadata label", docPage().replace(docSource, "<span>Contact: Media desk</span>")],
     ["wrong parent", docPage(docBox.replace('type="main-content"', 'type="footer"'))],
     ["nested body", docPage(docBox.replace('<div class="pagedoc">', '<section><div class="pagedoc">').replace('</doc-content-box>', '</section></doc-content-box>'))],
     ["missing explicit box close", docPage(docBox.replace("</doc-content-box>", ""))],
