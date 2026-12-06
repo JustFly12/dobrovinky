@@ -3563,19 +3563,76 @@ function wallpaperCrossingArchiveRelease(bytes: Buffer, raw: string, html: Eleme
     body: { paragraphs, captions: [], inline: [], incomplete: false } };
 }
 
-const irozhlasNewsArchives = new Map([
+type IrozhlasCivicArchive = {
+  paragraphs: number; byline: string; schemaAuthor?: string; related: string[]; gallery?: number; inlineCaption?: true;
+};
+type IrozhlasArchive = { digest: string; civic?: IrozhlasCivicArchive };
+const irozhlasNewsArchives = new Map<string, IrozhlasArchive>([
   ["https://www.irozhlas.cz/zpravy-domov/betlem-v-kokosovem-orechu-i-trimetrovy-z-papiru-klaster-ve-voticich-laka-na_2612060840_med",
-    "c2bbf143fa578e213ac61c04e9bf2966e7828095c9aacc6038a481992b9a005b"],
+    { digest: "c2bbf143fa578e213ac61c04e9bf2966e7828095c9aacc6038a481992b9a005b" }],
   ["https://www.irozhlas.cz/sport/ostatni-sporty/plavani-mistrovstvi-sveta-kratky-bazen-stribro-cejka-200-metru-znak_2612061200_lbk",
-    "8d663229c68345d998694a925927a7f1baea0a7963f896dc7d6f65f163cd780b"],
+    { digest: "8d663229c68345d998694a925927a7f1baea0a7963f896dc7d6f65f163cd780b" }],
+  ["https://www.irozhlas.cz/zpravy-domov/prispeli-jednotlivci-firmy-i-obce-na-kralickem-klastere-skoncily-venkovni-opravy_2612040635_brz", {
+    digest: "a27edda625577716841dbaa12ce771f4de5d5a8670365f467df654ad39859f2e",
+    civic: { paragraphs: 5, byline: "Barbora Soukupová", inlineCaption: true,
+      related: ["/veda-technologie/historie/z-kostela-zanikle-obce-krabonos-vojaci-hlidali-hranici-lide-z-pohranici-z-nej_2611270745_jor"] },
+  }],
+  ["https://www.irozhlas.cz/zivotni-styl/spolecnost/strelba-na-branku-rychlobaleni-darku-i-noseni-plysaku-kaplicti-studenti_2612031342_raf", {
+    digest: "68093b90138aa9d35fc383d4a36c328b0ca1d1ea03a99109d1a7769d02dd2483",
+    civic: { paragraphs: 7, byline: "Eliška Kotlínová, raf", schemaAuthor: "Eliška Kotlínová, Radim Fenyk", related: [], gallery: 4 },
+  }],
+  ["https://www.irozhlas.cz/zpravy-domov/pusobi-jako-obyvak-z-vystavniho-salu-ve-velehrade-je-knihovna-a-lekarske_2612031514_raf", {
+    digest: "44c08a2ebd1c9060d82a5d803d8458fbcd8772204eb6eff427c6bcd7e15ed174",
+    civic: { paragraphs: 9, byline: "Michal Sladký", related: [
+      "/zpravy-domov/dopoledne-citarna-odpoledne-prednasky-mestska-knihovna-v-praze-obnovila-pobocku_2611300545_vaa",
+      "/zpravy-domov/firma-zajisti-lekare-a-postavi-si-ordinace-sama-strani-na-uherskohradistsku-bude_2611271010_lbl",
+    ] },
+  }],
+  ["https://www.irozhlas.cz/zivotni-styl/auto/vstupni-brana-do-pamatky-svetoveho-dedictvi-novy-most-pres-labe-otevreli-kone-z_2612031800_dci", {
+    digest: "d65041e26f479ce3351d3aa82bdaa229f86f29ec666218ee260e0488a130670c",
+    civic: { paragraphs: 9, byline: "Ondřej Wolf", gallery: 3,
+      related: ["/zpravy-domov/soud-v-kauze-hrebcina-v-kladrubech-potrestal-devet-lidi-a-firmu-rozdaval_2608051151_kvr"] },
+  }],
 ]);
 const irozhlasGenericPageIdentity = "https://google.com/article";
 
-function irozhlasNewsArchive(bytes: Buffer, digest: string, raw: string, url: URL, html: Element | undefined,
+function irozhlasCivicCaptions(layout: IrozhlasCivicArchive, extras: Element[], header: Element, raw: string, visible: Element[]) {
+  const [audioWidget, otherWidget] = extras.filter(node => node.name === "div" && hasClass(node, "b-inline--left"));
+  const [audio, otherAudio] = audioWidget ? elements(audioWidget, node => node.name === "audio") : [];
+  const [media, otherMedia] = audio ? elements(audio, node => node.name === "source") : [];
+  const [regions, otherRegions] = extras.filter(node => node.name === "a" && node.attribs.href === "https://www.irozhlas.cz/regiony");
+  const links = extras.filter(node => node.name === "a" && hasClass(node, "b-inline"));
+  const figures = extras.filter(node => node.name === "figure");
+  if (!audioWidget || otherWidget || !hasClass(audioWidget, "b-inline") || !audio || otherAudio ||
+      !media || otherMedia || media.attribs.type !== "audio/mpeg" || !closed(audio, raw) ||
+      !regions || otherRegions || firstText(regions) || extras.at(-1) !== regions ||
+      links.length !== layout.related.length || links.some((node, index) => node.attribs.href !== layout.related[index] ||
+        !firstText(node)?.endsWith("Číst článek")) || figures.length !== Number(!!layout.inlineCaption) ||
+      extras.length !== 2 + links.length + figures.length ||
+      !extras.every(node => visible.includes(node) && closed(node, raw))) return undefined;
+
+  const gallery = elements(header, node => hasClass(node, "b-detail__head-gallery"));
+  if (gallery.length !== Number(!!layout.gallery)) return undefined;
+  if (layout.gallery) {
+    const [more, otherMore] = elements(gallery[0], node => hasClass(node, "c-gallery__next"));
+    if (!more || otherMore || firstText(more) !== `Další fotografie (${layout.gallery})` || !closed(more, raw)) return undefined;
+  }
+
+  const captions: string[] = [];
+  for (const figure of figures) {
+    const [picture, caption, extra] = visibleChildren(figure);
+    const text = firstText(caption);
+    if (picture?.name !== "p" || !hasClass(picture, "img") || firstText(picture) || caption?.name !== "figcaption" ||
+        extra || !text || !visible.includes(caption) || !closed(caption, raw)) return undefined;
+    captions.push(text);
+  }
+  return captions;
+}
+
+function irozhlasNewsArchive(bytes: Buffer, archive: IrozhlasArchive, raw: string, url: URL, html: Element | undefined,
   nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
-  // The publisher uses b-detail for both ordinary news and interviews. Only the two
-  // independently checked news captures establish complete reporting and widget boundaries.
-  if (createHash("sha256").update(bytes).digest("hex") !== digest || html?.attribs.lang !== "cs") return undefined;
+  // The publisher uses b-detail for both ordinary news and interviews. Check each exact response.
+  if (createHash("sha256").update(bytes).digest("hex") !== archive.digest || html?.attribs.lang !== "cs") return undefined;
   const head = nodes.find(node => node.name === "head" && node.parent === html);
   const canonical = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
   const og = (property: string) => {
@@ -3609,7 +3666,7 @@ function irozhlasNewsArchive(bytes: Buffer, digest: string, raw: string, url: UR
   const byline = firstText(author);
   const localTime = time?.attribs.datetime;
   if (!localTime || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(localTime)) return undefined;
-  // Both December filings use Prague publication time, including the report datelined Beijing.
+  // The exact December filings use Prague publication time, including the report datelined Beijing.
   const wallTime = localTime.replace(" ", "T") + ":00";
   const publishedAt = feedDate(wallTime + "+01:00");
   if (!deck || otherDeck || !time || otherTime || !author || otherAuthor || !perex || !byline ||
@@ -3626,9 +3683,18 @@ function irozhlasNewsArchive(bytes: Buffer, digest: string, raw: string, url: UR
   const [captionNode, otherCaption] = visible.filter(node => semanticFigureCaption(node) && !!within(node, part => part === header));
   const caption = firstText(captionNode);
   if (!paragraphs.length || !captionNode || otherCaption || !caption || !closed(captionNode, raw)) return undefined;
+  const captions = [caption];
+  if (archive.civic) {
+    const { civic } = archive;
+    const extras = children.slice(1, -1).filter(node => !blocks.includes(node));
+    const inline = irozhlasCivicCaptions(civic, extras, header, raw, visible);
+    if (!inline || paragraphs.length !== civic.paragraphs || byline !== civic.byline ||
+        authorList(schema.author) !== (civic.schemaAuthor ?? civic.byline)) return undefined;
+    captions.push(...inline);
+  }
 
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(),
-    body: { paragraphs, captions: [caption], inline: [], incomplete: false } };
+    body: { paragraphs, captions, inline: [], incomplete: false } };
 }
 
 type WburPhotoEssayState = {
@@ -3920,9 +3986,9 @@ export function extractArticle(
   const wallpaperTemplate = discovered && url.href === wallpaperCrossingUrl;
   const wallpaper = wallpaperTemplate ? wallpaperCrossingArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (wallpaperTemplate && !wallpaper) return hold("partial-extraction");
-  const irozhlasDigest = discovered ? irozhlasNewsArchives.get(url.href) : undefined;
-  const irozhlas = irozhlasDigest ? irozhlasNewsArchive(bytes, irozhlasDigest, raw, url, html, nodes, visible, schemas) : undefined;
-  if (irozhlasDigest && !irozhlas) return hold("partial-extraction");
+  const irozhlasArchive = discovered ? irozhlasNewsArchives.get(url.href) : undefined;
+  const irozhlas = irozhlasArchive ? irozhlasNewsArchive(bytes, irozhlasArchive, raw, url, html, nodes, visible, schemas) : undefined;
+  if (irozhlasArchive && !irozhlas) return hold("partial-extraction");
   const wburTemplate = discovered && url.href === wburSantaCampUrl;
   const wbur = wburTemplate ? wburSantaCampArchiveRelease(bytes, raw, url, html, nodes, visible, schemas) : undefined;
   if (wburTemplate && !wbur) return hold("partial-extraction");
