@@ -3,6 +3,8 @@ import { expect, test } from '@playwright/test';
 test('home presents distinct labelled demo stories', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByText('Ukázkový obsah', { exact: true })).toBeVisible();
+  const heading = page.getByRole('heading', { name: 'Dobrovinky', exact: true, level: 1 });
+  expect(await heading.boundingBox()).toMatchObject({ width: 1, height: 1 });
   const stories = page.locator('[data-story]');
   await expect(stories).toHaveCount(43);
   const images = await stories.locator('img').evaluateAll(items => items.map(item => item.getAttribute('src')));

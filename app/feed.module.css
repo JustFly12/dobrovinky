@@ -1,8 +1,6 @@
 .feed { max-width: 700px; margin: 0 auto; font-family: Georgia, Gelasio, serif; }
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
-.strip { padding: 11px 13px; display: flex; gap: 12px; align-items: flex-start; font: 14px/21px Arial, sans-serif; color: #333; }
-.strip h1, .strip strong { margin: 0; padding: 6px 12px; background: #f2f2f2; font: 600 14px/21px Arial, sans-serif; }
-.strip strong { font-weight: 600; }
+.fixtureNotice { width: fit-content; margin: 11px 13px; padding: 6px 12px; background: #f2f2f2; color: #333; font: 600 14px/21px Arial, sans-serif; }
 .story h2 { margin: 0; font: 400 18px/22px Georgia, Gelasio, serif; overflow-wrap: anywhere; }
 .story h2 a { color: #006; text-decoration: none; }
 .story h2 a:hover { text-decoration: underline; }

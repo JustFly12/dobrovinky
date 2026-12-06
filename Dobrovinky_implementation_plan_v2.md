@@ -779,13 +779,17 @@ This section records later owner instructions and supersedes conflicting require
 
 | ID | Item | Later acceptance | Status |
 |---|---|---|---|
-| UI-B01 | Adjust the wordmark to `Dobrovinky.cz`. | All letters and `.cz` black except the `in` letters highlighted red, following the owner's described Novinky color treatment. Retain the established Dobrovinky project name; the spoken “Dubrovnik” is treated as a transcription variant, not a rename. This is display text, not a domain purchase or hosting change. | Deferred; not implemented |
+| UI-B01 | Adjust the wordmark to `Dobrovinky.cz`. | All letters and `.cz` black except the `in` letters highlighted red, following the owner's described Novinky color treatment. Retain the established Dobrovinky project name; the spoken “Dubrovnik” is treated as a transcription variant, not a rename. This is display text, not a domain purchase or hosting change. | Superseded by D-060 and T-208 |
 | UI-B02 | Add two links/buttons at the mobile header's top right. | Match the saved reference's visual placement and two color treatments using independent markup. Exact labels and meaningful destinations are to be settled when implementing; no fake account actions or claim of working language switching. | Deferred; not implemented |
-| UI-B03 | Remove the header slogan. | Remove “Dobré zprávy, lepší den.” without replacing it with another invented tagline. | Deferred; not implemented |
+| UI-B03 | Remove the header slogan. | Remove “Dobré zprávy, lepší den.” without replacing it with another invented tagline. | Approved under D-060 and included in T-208 |
 | UI-B04 | Add double-chevron treatment to category subheadings. | Category/section subheadings have the reference-like two-chevron visual affordance, with an accessible real category link where navigation is offered. Draw independently; do not copy reference assets. | Deferred; not implemented |
 | UI-B05 | Whole-site language selection: Czech, Russian and English. | A later language selector changes the whole site's interface and displayed content to the selected language. This is separate from the existing per-article Czech/original switch. Resolve three-language controls and content availability in that future phase; UI-B02 does not implement this feature. | Future feature; not implemented |
 
 These requests do not authorize desktop work. Additional owner UI feedback can be added here before implementation.
+
+### T-208 Mobile homepage and header cleanup
+
+Under [D-060](DECISIONS.md), remove the gray homepage label and its space. Preserve the accessible heading and the sample-content notice in demo fixtures. Remove the mobile header slogan and render `Dobrovinky` in red with black `in`. Verify the header and homepage at the five supported mobile widths.
 
 ### G2 owner approval — 2026-11-29
 

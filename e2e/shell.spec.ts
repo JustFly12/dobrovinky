@@ -11,7 +11,11 @@ for (const width of [360, 375, 390, 412, 430]) {
     await expect(header).toHaveCSS('height', '56px');
     expect(await header.boundingBox()).toMatchObject({ x: 0, y: 0, width, height: 56 });
     expect(await menu.boundingBox()).toMatchObject({ x: 8, y: 12, width: 32, height: 32 });
-    expect(await page.getByRole('link', { name: 'Dobrovinky — úvod' }).boundingBox()).toMatchObject({ x: 48, y: 16, width: 126, height: 24 });
+    const brand = header.getByRole('link', { name: 'Dobrovinky — úvod' });
+    expect(await brand.boundingBox()).toMatchObject({ x: 48, y: 16, width: 126, height: 24 });
+    await expect(header).toHaveText('Dobrovinky');
+    await expect(brand).toHaveCSS('color', 'rgb(204, 0, 0)');
+    await expect(brand.getByText('in', { exact: true })).toHaveCSS('color', 'rgb(0, 0, 0)');
     await expect(header).toHaveCSS('background-color', 'rgb(255, 255, 255)');
     await page.screenshot({ path: testInfo.outputPath('home.png') });
     await menu.click();
@@ -146,6 +150,6 @@ for (const width of [360, 375, 390, 412, 430]) {
   await page.getByRole('button', { name: 'Otevřít hlavní menu' }).click();
   await page.getByRole('link', { name: 'Dobrovinky — úvod' }).click();
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', {name: 'Dobrovinky'})).toBeVisible();
+  await expect(page.locator('[data-story]').first()).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Hlavní menu' })).toBeHidden();
  });

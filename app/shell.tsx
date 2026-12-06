@@ -59,8 +59,9 @@ export function Header({ categories }: { categories: NavTopic[] }) {
         <span aria-hidden="true" className={open ? styles.closeIcon : styles.menuIcon} />
       </button>
       {/* A document navigation rechecks publication state. */}
-      <a ref={brand} className={styles.brand} href={readerPath('/')} aria-label="Dobrovinky — úvod" onClick={() => setOpen(false)}><span>Dobrovinky</span></a>
-      <span className={styles.tagline}>Dobré zprávy.<br />Lepší den.</span>
+      <a ref={brand} className={styles.brand} href={readerPath('/')} aria-label="Dobrovinky — úvod" onClick={() => setOpen(false)}>
+        <span>Dobrov<span className={styles.brandAccent}>in</span>ky</span>
+      </a>
     </header>
     <nav ref={panel} id="main-menu" aria-label="Hlavní menu" className={styles.panel} hidden={!open}>
       <ul className={styles.menuList}>

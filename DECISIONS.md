@@ -92,4 +92,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-059 | 2026-12-06 | Apply publisher republication terms to the opening reader. Keep complete source text for private verification. If the reader cannot meet the terms for displaying an original, show the independently phrased verified Czech reporting with a direct publisher link. The MIT News originals use this presentation because the reader cannot render the required linked reprint notice. | [Nine-story cutover](docs/tasks/T-504-hetzner-readiness.md#d-057-nine-verified-stories--2026-12-06) |
 
+| D-060 | 2026-12-06 | Remove the visible gray `Dobrovinky` label from the mobile homepage and remove the slogan from the mobile header. Keep the existing `Dobrovinky` wordmark with black `in` and red surrounding letters. Supersedes the wordmark and slogan entries in D-005. | [T-208 mobile homepage and header](Dobrovinky_implementation_plan_v2.md#t-208-mobile-homepage-and-header-cleanup) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

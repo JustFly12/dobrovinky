@@ -100,7 +100,8 @@ export function HomeFeed({ page, catalog }: { page: FeedPage; catalog: PublicCat
   const at = (article: PublicCard) => offset + items.indexOf(article);
   const first = segment(0, 8), timeline = segment(8, 14), tiles = segment(34, 37), suggested = segment(37, 43), older = segment(43);
   return <main className={styles.feed}>
-    <div className={styles.strip}><h1>Dobrovinky</h1>{fixture && <strong>Ukázkový obsah</strong>}</div>
+    <h1 className={styles.srOnly}>Dobrovinky</h1>
+    {fixture && <p className={styles.fixtureNotice}>Ukázkový obsah</p>}
     {!items.length && !page.nextCursor && <p className={styles.empty}>Zatím tu nejsou žádné články.</p>}
     {first.map(article => story(article, at(article), at(article) === 0 ? 'lead' : at(article) === 7 ? 'opinion' : 'right'))}
     {timeline.length > 0 && <section className={styles.timelineGroup} data-timeline><h2>{fixture ? 'Další ukázky' : 'Další zprávy'}</h2>{timeline.map(article => {

@@ -6,7 +6,7 @@
 .closeIcon::before, .closeIcon::after { content: ''; position: absolute; top: 6px; left: 0; width: 14px; border-top: 2px solid #000; transform: rotate(45deg); }
 .closeIcon::after { transform: rotate(-45deg); }
 .brand { width: 126px; height: 24px; display: flex; align-items: center; color: #c00; text-decoration: none; font: 700 21px/24px 'Arimo', Arial, sans-serif; letter-spacing: -1px; }
-.tagline { margin-left: 16px; color: #666; font: 400 10px/12px 'Arimo', Arial, sans-serif; }
+.brandAccent { color: var(--text-color); }
 .panel { position: fixed; inset: var(--header-height) 0 0; overflow-y: auto; background: #fafafa; overscroll-behavior: contain; z-index: 9; font: 400 16px/var(--menu-row-line) 'Arimo', Arial, sans-serif; }
 .panel[hidden] { display: none; }
 .menuList, .submenu { list-style: none; padding: 0; margin: 16px var(--menu-inset); }
