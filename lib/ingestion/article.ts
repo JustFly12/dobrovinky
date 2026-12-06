@@ -4371,9 +4371,17 @@ function wallpaperCrossingArchiveRelease(bytes: Buffer, raw: string, html: Eleme
 
 type IrozhlasCivicArchive = {
   paragraphs: number; byline: string; schemaAuthor?: string; related: string[]; gallery?: number; inlineCaption?: true;
+  withoutRegionsBanner?: true;
 };
-type IrozhlasArchive = { digest: string; civic?: IrozhlasCivicArchive };
+type IrozhlasArchive = { digest: string; civic?: IrozhlasCivicArchive; jilekResults?: true };
 const irozhlasNewsArchives = new Map<string, IrozhlasArchive>([
+  ["https://www.irozhlas.cz/zpravy-domov/z-vanocniho-stromu-vyrezal-certa-a-andela-petronel-a-urias-ozdobi-adventni_2612050800_med", {
+    digest: "0c3e7af2ffc5c00fbabd4b2c3466e7893a1e4b39af822a1a7887e43f9fad152e",
+    civic: { paragraphs: 11, byline: "Jitka Cibulová Vokatá", inlineCaption: true, withoutRegionsBanner: true,
+      related: ["/zpravy-domov/na-ceskobudejovickem-sidlisti-otevreli-setkavarnu-komunitni-prostor-obsluhuji_2611231145_raf"] },
+  }],
+  ["https://www.irozhlas.cz/sport/ostatni-sporty/svetovy-rekord-a-triumf-rychlobruslar-jilek-v-heerenveenu-zazaril-v-zavode-na-10_2612051602_rej",
+    { digest: "6cbbcd02c07d8fe8d6aa62b0aaf64ea4c5e2ac5ea1ec1cacd8ad80ac07903169", jilekResults: true }],
   ["https://www.irozhlas.cz/zpravy-domov/betlem-v-kokosovem-orechu-i-trimetrovy-z-papiru-klaster-ve-voticich-laka-na_2612060840_med",
     { digest: "c2bbf143fa578e213ac61c04e9bf2966e7828095c9aacc6038a481992b9a005b" }],
   ["https://www.irozhlas.cz/sport/ostatni-sporty/plavani-mistrovstvi-sveta-kratky-bazen-stribro-cejka-200-metru-znak_2612061200_lbk",
@@ -4411,10 +4419,10 @@ function irozhlasCivicCaptions(layout: IrozhlasCivicArchive, extras: Element[], 
   const figures = extras.filter(node => node.name === "figure");
   if (!audioWidget || otherWidget || !hasClass(audioWidget, "b-inline") || !audio || otherAudio ||
       !media || otherMedia || media.attribs.type !== "audio/mpeg" || !closed(audio, raw) ||
-      !regions || otherRegions || firstText(regions) || extras.at(-1) !== regions ||
+      otherRegions || (layout.withoutRegionsBanner ? !!regions : !regions || firstText(regions) || extras.at(-1) !== regions) ||
       links.length !== layout.related.length || links.some((node, index) => node.attribs.href !== layout.related[index] ||
         !firstText(node)?.endsWith("Číst článek")) || figures.length !== Number(!!layout.inlineCaption) ||
-      extras.length !== 2 + links.length + figures.length ||
+      extras.length !== (layout.withoutRegionsBanner ? 1 : 2) + links.length + figures.length ||
       !extras.every(node => visible.includes(node) && closed(node, raw))) return undefined;
 
   const gallery = elements(header, node => hasClass(node, "b-detail__head-gallery"));
@@ -4433,6 +4441,36 @@ function irozhlasCivicCaptions(layout: IrozhlasCivicArchive, extras: Element[], 
     captions.push(text);
   }
   return captions;
+}
+
+function irozhlasJilekResults(extras: Element[], paragraphs: string[], raw: string, visible: Element[]) {
+  const [video, twitter, instagram, results, unexpected] = extras;
+  if (!video || !twitter || !instagram || !results || unexpected ||
+      !extras.every(node => node.name === "div" && visible.includes(node) && closed(node, raw)) ||
+      !hasClass(video, "embed") || !hasClass(video, "embed--video") || firstText(video) ||
+      !hasClass(twitter, "embed") || !hasClass(instagram, "embed") || !hasClass(results, "b-inline")) return undefined;
+
+  const [iframe, otherIframe] = elements(video, node => node.name === "iframe");
+  const [tweet, otherTweet] = elements(twitter, node => node.name === "blockquote" && hasClass(node, "twitter-tweet"));
+  const [quote, otherQuote] = tweet ? elements(tweet, node => node.name === "p") : [];
+  const [post, otherPost] = elements(instagram, node => node.name === "blockquote" && hasClass(node, "instagram-media"));
+  const quoteText = firstText(quote);
+  if (!iframe || otherIframe || !iframe.attribs.src?.startsWith("https://www.facebook.com/plugins/video.php?") ||
+      !tweet || otherTweet || !quote || otherQuote || !quoteText || !paragraphs[7]?.includes(quoteText) ||
+      !post || otherPost || !post.attribs["data-instgrm-permalink"]?.startsWith("https://www.instagram.com/p/DgkiCDSI6yf/") ||
+      ![iframe, tweet, quote, post].every(node => closed(node, raw))) return undefined;
+
+  const [wrap, otherWrap] = results.children.filter(isElement);
+  const [content, otherContent] = wrap ? wrap.children.filter(isElement) : [];
+  const blocks = content ? content.children.filter(isElement) : [];
+  if (!wrap || !hasClass(wrap, "b-inline__wrap") || otherWrap ||
+      !content || !hasClass(content, "b-inline__content--wswg") || otherContent ||
+      ![results, wrap, content].every(node => !hasDirectText(node) && closed(node, raw)) ||
+      blocks.length !== 4 || !blocks.every(node => node.name === "p" && visible.includes(node) && closed(node, raw)) ||
+      firstText(blocks[0]) !== "Výsledky Světového poháru v rychlobruslení v Heerenveenu (Nizozemsko):" ||
+      firstText(blocks[1]) !== "Muži:") return undefined;
+  const lines = blocks.map(firstText);
+  return lines.every((line): line is string => !!line) ? lines : undefined;
 }
 
 function irozhlasNewsArchive(bytes: Buffer, archive: IrozhlasArchive, raw: string, url: URL, html: Element | undefined,
@@ -4490,13 +4528,20 @@ function irozhlasNewsArchive(bytes: Buffer, archive: IrozhlasArchive, raw: strin
   const caption = firstText(captionNode);
   if (!paragraphs.length || !captionNode || otherCaption || !caption || !closed(captionNode, raw)) return undefined;
   const captions = [caption];
+  const extras = children.slice(1, -1).filter(node => !blocks.includes(node));
   if (archive.civic) {
     const { civic } = archive;
-    const extras = children.slice(1, -1).filter(node => !blocks.includes(node));
     const inline = irozhlasCivicCaptions(civic, extras, header, raw, visible);
     if (!inline || paragraphs.length !== civic.paragraphs || byline !== civic.byline ||
         authorList(schema.author) !== (civic.schemaAuthor ?? civic.byline)) return undefined;
     captions.push(...inline);
+  }
+  if (archive.jilekResults) {
+    if (paragraphs.length !== 8 || byline !== "pka, ČTK" || authorList(schema.author) !== "Petr Kadeřábek, ČTK" ||
+        schema.dateModified !== "2026-12-05T18:33:00+01:00") return undefined;
+    const results = irozhlasJilekResults(extras, paragraphs, raw, visible);
+    if (!results) return undefined;
+    paragraphs.push(...results);
   }
 
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(),
