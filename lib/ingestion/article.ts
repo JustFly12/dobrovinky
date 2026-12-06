@@ -1631,6 +1631,59 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const regionPrahaPuppetsUrl = "https://www.regionpraha.cz/zpravodajstvi/ceske-loutkarstvi-ma-svetovy-vyznam-vys-309106/";
+const regionPrahaPuppetsArchive = "a742759262695f4e6300137953f3a1c8829aa980dc5eba22072ed542d58e41ed";
+
+function regionPrahaPuppetsArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  // Only this response has a verified complete editorial body and accompanying visitor information.
+  if (createHash("sha256").update(bytes).digest("hex") !== regionPrahaPuppetsArchive || html?.attribs.lang !== "cs") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const headMeta = (key: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && (node.attribs.property === key || node.attribs.name === key));
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== regionPrahaPuppetsUrl ||
+      headMeta("og:url") !== regionPrahaPuppetsUrl || headMeta("og:type") !== "article") return undefined;
+
+  const [region, otherRegion] = visible.filter(node => node.name === "div" && hasClass(node, "news-detail-container"));
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && hasClass(node, "content_detail"));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  const [deck, otherDeck] = visible.filter(node => node.name === "p" && hasClass(node, "news-perex"));
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && node.attribs.rel === "author");
+  const [date, otherDate] = visible.filter(node => node.name === "time" && within(node, parent => parent === region));
+  if (!region || otherRegion || !root || otherRoot || !title || otherTitle || !deck || otherDeck || !author || otherAuthor ||
+      !date || otherDate || deck.parent !== title.parent ||
+      ![root, title, deck, author, date].every(node => within(node, parent => parent === region) && closed(node, raw)) ||
+      !closed(region, raw) || hasDirectText(root)) return undefined;
+
+  const [schema, otherSchema] = schemas;
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const byline = firstText(author);
+  const publishedAt = feedDate(date.attribs.datetime ?? "");
+  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || schema.url !== regionPrahaPuppetsUrl ||
+      pageIdentity(schema.mainEntityOfPage) !== regionPrahaPuppetsUrl || schema.inLanguage !== "cs-CZ" ||
+      !headline || headline !== schema.headline || headline !== headMeta("og:title") ||
+      !perex || perex !== schema.description || perex !== headMeta("og:description") ||
+      !byline || byline !== authorList(schema.author) || byline !== headMeta("author") ||
+      publishedAt === undefined || date.attribs.datetime !== schema.datePublished) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const info = blocks.pop();
+  if (!info || info.name !== "div" || !hasClass(info, "alert") || !hasClass(info, "alert-secondary") || hasDirectText(info) ||
+      blocks.length !== 15 || blocks.filter(node => node.name === "p").length !== 12 ||
+      blocks.filter(node => node.name === "h2").length !== 3) return undefined;
+  const [heading, list, extra] = info.children.filter(isElement);
+  if (heading?.name !== "h3" || list?.name !== "ul" || extra || hasDirectText(list)) return undefined;
+  const items = list.children.filter(isElement);
+  if (items.length !== 7 || items.some(node => node.name !== "li") ||
+      ![...blocks, info, heading, list, ...items].every(node => visible.includes(node) && closed(node, raw) && firstText(node))) return undefined;
+
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>() };
+}
+
 const fox5HorsesUrl = "https://fox5sandiego.com/news/local-news/san-diego/horses-rescued-tijuana-river-floods-return-home/";
 const fox5HorsesArchive = "8e7c8d2e88bb74b51da5d8d05edd3bf69cf6001c306a4307157a7f5b090f037d";
 
@@ -2099,6 +2152,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const regionPrahaTemplate = discovered && url.href === regionPrahaPuppetsUrl;
+  const regionPraha = regionPrahaTemplate ? regionPrahaPuppetsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (regionPrahaTemplate && !regionPraha) return hold("partial-extraction");
   const fox5Template = discovered && url.href === fox5HorsesUrl;
   const fox5 = fox5Template ? fox5HorsesArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (fox5Template && !fox5) return hold("partial-extraction");
@@ -2140,7 +2196,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ?? regionPraha;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2262,7 +2318,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
