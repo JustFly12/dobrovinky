@@ -1631,6 +1631,117 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const firstAlertForestUrl = "https://www.firstalert4.com/2026/12/03/ice-skating-returns-forest-park-glade-opens/";
+const govUkCrayfishUrl = "https://www.gov.uk/government/news/lifeline-for-native-crayfish-as-facility-helps-expand-populations";
+
+function decemberPublicWorksMetadata(bytes: Buffer, html: Element | undefined, nodes: Element[], url: string, digest: string) {
+  if (createHash("sha256").update(bytes).digest("hex") !== digest || html?.attribs.lang !== "en") return undefined;
+  const [head, extraHead] = nodes.filter(node => node.name === "head" && node.parent === html);
+  const [canonical, extraCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  const meta = (key: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && (node.attribs.property === key || node.attribs.name === key));
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || extraHead || !canonical || extraCanonical || canonical.parent !== head || canonical.attribs.href !== url ||
+      meta("og:url") !== url || meta("og:type") !== "article") return undefined;
+  return meta;
+}
+
+function firstAlertForestArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = decemberPublicWorksMetadata(bytes, html, nodes, firstAlertForestUrl,
+    "4399a39563a9b052d7d9297c8f27b2a4cf0dfa7d5f6a23c7f8f0f4e59004be58");
+  if (!meta || meta("og:site_name") !== "https://www.firstalert4.com") return undefined;
+
+  const [title, extraTitle] = visible.filter(node => node.name === "h1" && hasClass(node, "headline"));
+  const [deck, extraDeck] = visible.filter(node => node.name === "h5" && hasClass(node, "subheadline"));
+  const [root, extraRoot] = visible.filter(node => node.name === "section" && hasClass(node, "article-body"));
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  if (!title || extraTitle || !deck || extraDeck || title.parent !== deck.parent || !headline || headline !== meta("og:title") ||
+      !perex || !root || extraRoot || hasDirectText(root) || !root.parent || !isElement(root.parent) ||
+      !hasClass(root.parent, "article-body") || ![title, deck, root, root.parent].every(node => closed(node, raw))) return undefined;
+
+  const [post, extraPost] = visible.filter(node => node.name === "article" && within(root, parent => parent === node));
+  if (!post || extraPost || !within(title, node => node === post) || !closed(post, raw)) return undefined;
+  const [printedByline, extraByline] = visible.filter(node => hasClass(node, "byline") && within(node, parent => parent === post));
+  const [printedDate, extraDate] = visible.filter(node => hasClass(node, "published-date-time") && within(node, parent => parent === post));
+  const [schema, extraSchema] = schemas;
+  const byline = authorList(schema?.author);
+  const posted = meta("article:published_time");
+  const publishedAt = feedDate(posted ?? "");
+  if (!schema || extraSchema || schema["@type"] !== "NewsArticle" || schema.url !== firstAlertForestUrl ||
+      pageIdentity(schema.mainEntityOfPage) !== firstAlertForestUrl || schema.headline !== headline ||
+      !byline || !printedByline || extraByline || firstText(printedByline) !== `By ${byline}` || meta("authors") !== byline ||
+      !printedDate || extraDate || firstText(printedDate) !== "Published: Dec. 2, 2026 at 7:05 PM CST" ||
+      publishedAt === undefined || posted !== schema.datePublished || ![printedByline, printedDate].every(node => closed(node, raw))) return undefined;
+
+  const [actions, report, attribution, extraBody] = root.parent.children.filter(isElement);
+  const reportBlocks = root.children.filter(isElement);
+  if (!actions || !hasClass(actions, "action-bar") || report !== root || !attribution || extraBody ||
+      attribution.name !== "p" || !hasClass(attribution, "copyright") ||
+      firstText(attribution) !== "Copyright 2026 KMOV. All rights reserved." || !closed(attribution, raw) ||
+      reportBlocks.length !== 5 || reportBlocks.some(node => node.name !== "p" || !hasClass(node, "article-text") ||
+        !visible.includes(node) || !closed(node, raw) || !firstText(node))) return undefined;
+
+  const [caption, otherCaption] = visible.filter(node => node.name === "figcaption" &&
+    within(node, parent => hasClass(parent, "lead-art") && !!within(parent, node => node === post)));
+  if (!caption || otherCaption || !firstText(caption) || !closed(caption, raw)) return undefined;
+  const body = contentOf([root, attribution, caption]);
+  const description = meta("og:description");
+  if (body.paragraphs.length !== 6 || body.captions.length !== 1 || !description || schema.description !== description ||
+      !body.paragraphs[1].startsWith(description + " ")) return undefined;
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
+}
+
+function govUkCrayfishArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = decemberPublicWorksMetadata(bytes, html, nodes, govUkCrayfishUrl,
+    "072aa77fd4cbe78c3910c44a3ea62c8b74b8716e2db929478d53e536b8a1b3ae");
+  if (!meta || meta("og:site_name") !== "GOV.UK" || meta("govuk:publishing-app") !== "whitehall") return undefined;
+  const [main, extraMain] = visible.filter(node => node.name === "main" && node.attribs.id === "content");
+  const [title, extraTitle] = visible.filter(node => node.name === "h1");
+  const [deck, extraDeck] = visible.filter(node => node.name === "p" && hasClass(node, "gem-c-lead-paragraph"));
+  const [context, extraContext] = visible.filter(node => hasClass(node, "gem-c-heading__context"));
+  const [metadata, extraMetadata] = visible.filter(node => node.attribs["data-module"] === "metadata");
+  const [root, extraRoot] = visible.filter(node => node.name === "div" && hasClass(node, "govspeak"));
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  if (!main || extraMain || !title || extraTitle || !headline || headline !== meta("og:title") ||
+      !deck || extraDeck || !perex || perex !== meta("og:description") || !metadata || extraMetadata ||
+      !context || extraContext || context.parent !== title.parent || firstText(context) !== "Press release" ||
+      !root || extraRoot || !root.parent || !isElement(root.parent) || root.parent.attribs["data-module"] !== "govspeak" ||
+      ![title, deck, metadata, root].every(node => closed(node, raw) && within(node, parent => parent === main))) return undefined;
+
+  const [schema, extraSchema] = schemas;
+  const posted = meta("govuk:first-published-at");
+  const publishedAt = feedDate(posted ?? "");
+  const primary = meta("govuk:primary-publishing-organisation");
+  const byline = "Environment Agency and Natural England";
+  const terms = visible.filter(node => node.name === "dt" && within(node, parent => parent === metadata)).map(firstText);
+  const details = visible.filter(node => node.name === "dd" && within(node, parent => parent === metadata)).map(firstText);
+  if (!schema || extraSchema || schema["@type"] !== "NewsArticle" || schema.headLine !== headline || schema.name !== headline ||
+      pageIdentity(schema.mainEntityOfPage) !== govUkCrayfishUrl || schema.description !== perex || schema.text !== perex ||
+      typeof schema.articleBody !== "string" || publishedAt === undefined || posted !== schema.datePublished ||
+      primary !== "Environment Agency" || authorList(schema.author) !== primary ||
+      terms.length !== 2 || terms[0] !== "From:" || terms[1] !== "Published:" ||
+      details.length !== 2 || details[0] !== byline || details[1] !== "3 December 2026") return undefined;
+
+  const [leadCaption, extraLeadCaption] = visible.filter(node => node.name === "figcaption" &&
+    hasClass(node, "gem-c-figure__figcaption") && node.parent?.parent === root.parent?.parent);
+  const leadText = firstText(leadCaption);
+  if (!leadCaption || extraLeadCaption || !leadText || !closed(leadCaption, raw)) return undefined;
+  const structured = elements(parseHtml(schema.articleBody), node => node.name === "div" && hasClass(node, "govspeak"));
+  if (structured.length !== 1 || !closed(structured[0], schema.articleBody)) return undefined;
+  const body = contentOf([root]);
+  const corroborated = contentOf(structured);
+  if (body.incomplete || corroborated.incomplete || body.paragraphs.length !== 37 || body.captions.length !== 1 ||
+      corroborated.paragraphs.length !== body.paragraphs.length || corroborated.captions.length !== 1 ||
+      body.captions[0] !== corroborated.captions[0] || body.paragraphs.some((text, index) => text !== corroborated.paragraphs[index])) return undefined;
+  body.captions.unshift(leadText);
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
+}
+
 const unionCountySummitUrl = "https://www.unioncountylife.com/news/2026/11/summit-s-fountain-baptist-church-erases-1-5m-in-medical-debt";
 const unionCountySummitArchive = "8438baa5288d88cc8eef84e33fecab359e58514d3a5bd33201926e8ba19ab587";
 
@@ -2612,6 +2723,12 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const firstAlertForestTemplate = discovered && url.href === firstAlertForestUrl;
+  const firstAlertForest = firstAlertForestTemplate ? firstAlertForestArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (firstAlertForestTemplate && !firstAlertForest) return hold("partial-extraction");
+  const govUkCrayfishTemplate = discovered && url.href === govUkCrayfishUrl;
+  const govUkCrayfish = govUkCrayfishTemplate ? govUkCrayfishArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (govUkCrayfishTemplate && !govUkCrayfish) return hold("partial-extraction");
   const unionCountyTemplate = discovered && url.href === unionCountySummitUrl;
   const unionCounty = unionCountyTemplate ? unionCountySummitArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (unionCountyTemplate && !unionCounty) return hold("partial-extraction");
@@ -2675,7 +2792,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2745,7 +2862,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -2797,7 +2914,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
