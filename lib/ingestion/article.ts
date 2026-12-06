@@ -61,6 +61,64 @@ function ktarFurniture(element: Element, url: URL) {
     firstText(node) === "Subscribe to the KTAR Daily Connect newsletter").length > 0;
 }
 
+function the74GooglePrompt(node: Element) {
+  const [title, detail, extra] = node.children.filter(isElement);
+  return node.name === "span" && hasClass(node, "cta_snippet") && hasClass(node, "ft") &&
+    title?.name === "strong" && detail?.name === "p" && !extra &&
+    firstText(title) === "Add The 74 as a Preferred Source on Google." &&
+    firstText(detail) === "Click the button below to ensure that our stories are included in your search results." &&
+    plainText(node) === firstText(title) + " " + firstText(detail);
+}
+
+function the74DuplicatePullQuote(node: Element, prose: string[], raw: string) {
+  if (node.name !== "figure" || !hasClass(node, "wp-block-pullquote")) return false;
+  const [quote, extra] = node.children.filter(isElement);
+  if (quote?.name !== "blockquote" || extra) return false;
+  const [line, cite, extraQuote] = quote.children.filter(isElement);
+  if (line?.name !== "p" || cite?.name !== "cite" || extraQuote ||
+      ![node, quote, line, cite].every(part => !excluded(part) && closed(part, raw)) ||
+      [line, cite].some(part => part.children.some(isElement))) return false;
+  const text = firstText(line);
+  const credit = firstText(cite);
+  return !!text && !!credit && !plainText(node, part => part === line || part === cite || hidden(part)) &&
+    prose.some(paragraph => paragraph.includes(text)) && prose.some(paragraph => paragraph.includes(credit));
+}
+
+function the74CaptionCredit(caption?: string) {
+  return clean(caption?.match(/[.!?] \(([^()]+)\)$/)?.[1]);
+}
+
+function the74Feature(root: Element, raw: string, url: URL, route: ArticleRoute) {
+  const wrapper = root.parent;
+  const article = wrapper?.parent;
+  if (root.name !== "div" || !hasClass(root, "article_body") ||
+      !wrapper || !isElement(wrapper) || !hasClass(wrapper, "wrap") ||
+      !article || !isElement(article) || article.name !== "article" || !hasClass(article, "feature")) return undefined;
+  const [content, extra] = visibleChildren(root);
+  if (content?.name !== "div" || !hasClass(content, "article_content") || extra ||
+      ![article, wrapper, content].every(node => closed(node, raw))) return undefined;
+  const blocks = visibleChildren(content);
+  const prose = blocks.filter(node => node.name === "p").flatMap(node => firstText(node) ?? []);
+  const terminal = content.children.filter(node =>
+    isElement(node) ? !excluded(node) : node.type === "text" && whitespace(node.data)).at(-1);
+  const omit = new Set(blocks.filter(node => the74DuplicatePullQuote(node, prose, raw)));
+  if (terminal && isElement(terminal) && the74GooglePrompt(terminal) && closed(terminal, raw)) omit.add(terminal);
+
+  // The feature renders its credited photo as a background rather than an inline image.
+  const [header, captionNode, story] = visibleChildren(article);
+  const [image] = header ? visibleChildren(header) : [];
+  const caption = firstText(captionNode);
+  const credit = the74CaptionCredit(caption);
+  const background = image?.attribs.style?.match(/(?:^|;)\s*background-image\s*:\s*url\(['"]?([^'")]+)['"]?\)/i)?.[1];
+  const urlHint = imageHint(background, url, route);
+  const lead = story === wrapper && header?.name === "div" && header.attribs.id === "feature_header" &&
+    image?.name === "div" && image.attribs.id === "featured_story_image" && captionNode?.name === "figcaption" &&
+    closed(captionNode, raw) && urlHint && caption && credit
+    ? { url: urlHint, caption, credit, lead: true }
+    : undefined;
+  return { omit, lead };
+}
+
 const continuationNotice = /(?:unlock|(?:create|register for) (?:a |an )?(?:free )?account to (?:access|read|unlock)) (?:the |this )?(?:full|rest of (?:this|the)) (?:story|article|report)|(?:continue(?: reading)? (?:on |to )?(?:the )?(?:next page|page \d+)|read (?:the )?(?:rest|remainder) (?:of (?:this|the) (?:story|article))?\s*(?:on|at))/i;
 
 function accessNotice(region: Element) {
@@ -716,7 +774,7 @@ function semanticFigureCaption(node: Element) {
 }
 
 function candidates(nodes: Element[], inline: Element[], url: URL, route: ArticleRoute, metaImage?: string,
-  pensoft = false): ExtractionMedia[] {
+  pensoft = false, the74?: ReturnType<typeof the74Feature>): ExtractionMedia[] {
   const figures: ExtractionMedia[] = [];
   const add = (image: ExtractionMedia) => {
     if (figures.length < 40 && !figures.some(other => other.url === image.url &&
@@ -744,7 +802,8 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
       : firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit") ?? radioCredit ?? (citedCredit || undefined);
     const pensoftCredit = /(?:^|[.!?] )(?:(?:photo|image|source) credit(?::\s*| to )|credit to )((?:[^.!?]|\.(?=,))+?)\.?$/i;
     const credit = pensoft ? creditLabel(caption?.match(pensoftCredit)?.[1])
-      : creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]);
+      : creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]) ??
+        (the74 && captionNode && hasClass(captionNode, "wp-element-caption") ? the74CaptionCredit(caption) : undefined);
     const links = creditNode ? elements(creditNode, node => node.name === "a") : [];
     const creditUrls = [...new Set(links.flatMap(link => attrUrl(link.attribs.href, url) ?? []))].slice(0, 10);
     if (imageUrl || caption) add({ url: imageUrl, caption, credit, creditUrl: creditUrls.length === 1 ? creditUrls[0] : undefined,
@@ -808,9 +867,10 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
     }
   }
   if ("kind" in route) {
+    if (the74?.lead) add(the74.lead);
     for (const item of inline) {
       const img = elements(item, node => node.name === "img" && !excluded(node) && !within(node, excluded))[0];
-      figure(item, !!metaImage && extractImage(img) === metaImage);
+      figure(item, !the74?.lead && !!metaImage && extractImage(img) === metaImage);
     }
   }
   if (!figures.some(image => image.lead && image.url) && metaImage) add({ url: metaImage, lead: true });
@@ -898,8 +958,12 @@ export function extractArticle(
     }
     if (accessNotice(html)) return hold("partial-extraction");
   }
+  const the74 = discovered && url.origin === "https://www.the74million.org" && /^\/article\/[a-z\d-]+\/$/.test(url.pathname)
+    ? the74Feature(roots[0], raw, url, route)
+    : undefined;
   const omitDiscovered = pensoft ? (node: Element) => hidden(node) || pensoft.omit.has(node)
     : release ? (node: Element) => discoveredFurniture(node) || release.omit.has(node)
+    : the74 ? (node: Element) => discoveredFurniture(node) || the74.omit.has(node)
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
@@ -943,7 +1007,8 @@ export function extractArticle(
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
   const publishedAt = release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
-  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, imageHint(meta("og:image"), url, route), !!pensoft);
+  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route,
+    imageHint(meta("og:image"), url, route), !!pensoft, the74);
   const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
