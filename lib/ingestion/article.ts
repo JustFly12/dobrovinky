@@ -52,6 +52,15 @@ function discoveredFurniture(element: Element) {
       /(?:^|[-_])(?:ad|ads|advertisement)(?:$|[-_])/.test(value));
 }
 
+function ktarFurniture(element: Element, url: URL) {
+  if (!within(element, parent => hasClass(parent, "story_body"))) return false;
+  if (hasClass(element, "related-row")) return true;
+  if (element.name !== "p") return false;
+  return elements(element, node => node.name === "a" &&
+    attrUrl(node.attribs.href, url) === "https://ktar.com/newsletters/" &&
+    firstText(node) === "Subscribe to the KTAR Daily Connect newsletter").length > 0;
+}
+
 const continuationNotice = /(?:unlock|(?:create|register for) (?:a |an )?(?:free )?account to (?:access|read|unlock)) (?:the |this )?(?:full|rest of (?:this|the)) (?:story|article|report)|(?:continue(?: reading)? (?:on |to )?(?:the )?(?:next page|page \d+)|read (?:the )?(?:rest|remainder) (?:of (?:this|the) (?:story|article))?\s*(?:on|at))/i;
 
 function accessNotice(region: Element) {
@@ -410,7 +419,10 @@ export function extractArticle(
     }
     if (accessNotice(html)) return hold("partial-extraction");
   }
-  const body = contentOf(roots, discovered ? discoveredFurniture : excluded);
+  const omitDiscovered = url.hostname === "ktar.com"
+    ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
+    : discoveredFurniture;
+  const body = contentOf(roots, discovered ? omitDiscovered : excluded);
   if (body.incomplete) return hold("partial-extraction");
   const paragraphs = id === "the-optimist-daily"
     ? body.paragraphs.filter(text => !/^BY THE OPTIMIST DAILY EDITORIAL TEAM$/i.test(text) &&

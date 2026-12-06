@@ -55,6 +55,18 @@ describe("articles from newly discovered publishers", () => {
     } });
   });
 
+  it("omits KTAR's subscription prompt and related links but keeps reporting about aid", () => {
+    const ktarUrl = new URL("https://ktar.com/news/library-garden");
+    const ktarRoute = { ...route, canonicalUrl: ktarUrl.href, publisher: { ...route.publisher, domain: ktarUrl.hostname } };
+    const attributed = "A volunteer said readers interested in helping could contact the local food bank.";
+    const newsletter = '<p><em><a href="/newsletters/">Subscribe to the KTAR Daily Connect newsletter</a> for updates.</em></p>';
+    const related = '<div class="related-row"><p>Other headlines unrelated to the library.</p></div>';
+    const page = article(`<article><div class="story_body">${markup}${newsletter}<p>${attributed}</p>${related}</div></article>`, "", ktarUrl.href);
+    expect(extractArticle(page, ktarUrl, ktarRoute)).toMatchObject({
+      kind: "whole", original: { paragraphs: [...paragraphs, attributed] },
+    });
+  });
+
   it.each([
     article(`<div itemprop="articleBody">${markup}</div>`, '<meta property="og:type" content="video.other">'),
     article(`<div itemprop="articleBody">${markup}</div>`, schema({ mainEntityOfPage: { "@id": "/a-different-story" } })),
