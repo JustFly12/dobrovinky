@@ -1631,6 +1631,51 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const dvidsToyRuckUrl = "https://www.dvidshub.net/news/580800/carrying-more-than-toys-dc-national-guard-and-partners-march-bring-holiday-hope-hospitalized-children";
+const dvidsToyRuckArchive = "0efbc5319e7130ebdea5bbdfecad79c7da81f692e58687b8c48a0bef20a82e0f";
+// The linked author and unit RSS feeds agree on the offset and seconds absent from the HTML display.
+const dvidsToyRuckPublishedAt = Date.parse("2026-12-05T16:50:49-05:00");
+
+function dvidsToyRuckArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !== dvidsToyRuckArchive || html?.attribs["xml:lang"] !== "en") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const og = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || og("og:url") !== dvidsToyRuckUrl || og("og:type") !== "article" || og("og:site_name") !== "DVIDS") return undefined;
+
+  const [detail, otherDetail] = visible.filter(node => node.name === "div" && hasClass(node, "asset_detail"));
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && hasClass(node, "news-body"));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  const headline = firstText(title);
+  if (!detail || otherDetail || !root || otherRoot || !title || otherTitle || !hasClass(title, "asset-title") ||
+      !headline || headline !== og("og:title") || ![root, title].every(node => within(node, parent => parent === detail) && closed(node, raw)) ||
+      !closed(detail, raw) || hasDirectText(root)) return undefined;
+
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && node.attribs.href === "/portfolio/1580278/gauret-stearns" &&
+    within(node, parent => hasClass(parent, "asset_information")));
+  const [unit, otherUnit] = visible.filter(node => node.name === "a" && node.attribs.href === "/unit/jtfdc" &&
+    within(node, parent => hasClass(parent, "the_unit")));
+  const byline = firstText(author);
+  if (!author || otherAuthor || byline !== "Staff Sgt. Gauret Stearns" || !unit || otherUnit || firstText(unit) !== "Joint Task Force DC" ||
+      ![author, unit].every(node => within(node, parent => parent === detail) && closed(node, raw))) return undefined;
+
+  const [info, otherInfo] = visible.filter(node => node.name === "table" && hasClass(node, "news_info_table"));
+  if (!info || otherInfo || !within(info, parent => parent === detail) || !closed(info, raw)) return undefined;
+  const rows = elements(info, node => node.name === "tr").map(row => visibleChildren(row).map(firstText));
+  const [taken, posted, storyId] = rows;
+  if (taken?.join(" ") !== "Date Taken: 12.05.2026" || posted?.join(" ") !== "Date Posted: 12.05.2026 16:50" ||
+      storyId?.join(" ") !== "Story ID: 580800") return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const perex = firstText(blocks[0]);
+  if (!perex || blocks.length !== 17 || blocks.some(node => node.name !== "p" || !visible.includes(node) ||
+      !closed(node, raw) || !firstText(node))) return undefined;
+  return { root, headline, perex, byline, publishedAt: dvidsToyRuckPublishedAt, omit: new Set<Element>() };
+}
+
 const wralOrchardsUrl = "https://www.wral.com/news/ap/0a1a3-in-cincinnati-community-orchards-grow-not-just-food-but-connection-between-neighbors-and-nature/";
 const wralOrchardsArchive = "29872cdf1069f3b54d7aa2db5485e2e4508d3b7f87c89f6da3c754d2baea887b";
 
@@ -2208,6 +2253,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const dvidsTemplate = discovered && url.href === dvidsToyRuckUrl;
+  const dvids = dvidsTemplate ? dvidsToyRuckArchiveRelease(bytes, raw, html, nodes, visible) : undefined;
+  if (dvidsTemplate && !dvids) return hold("partial-extraction");
   const wralTemplate = discovered && url.href === wralOrchardsUrl;
   const wral = wralTemplate ? wralOrchardsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (wralTemplate && !wral) return hold("partial-extraction");
@@ -2256,7 +2304,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ??
-    regionPraha ?? wral;
+    regionPraha ?? wral ?? dvids;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2293,7 +2341,7 @@ export function extractArticle(
       (!e.attribs.href || normalizeArticleUrl(e.attribs.href, route, url)?.href !== actual.href))) {
     return hold("article-canonical");
   }
-  const language = clean(html.attribs.lang)?.split("-")[0].toLowerCase();
+  const language = clean(dvids ? html.attribs["xml:lang"] : html.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (fda && language !== "en") || (!("kind" in route) && language !== route.source.language)) return hold("article-language");
   const ogUrl = mongabay ? mongabayIguanaResponse : docReleaseBody?.ogUrl ?? meta("og:url");
@@ -2378,7 +2426,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha || wral ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha || wral || dvids ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
