@@ -1684,7 +1684,8 @@ const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e
 const firstAlertForestUrl = "https://www.firstalert4.com/2026/12/03/ice-skating-returns-forest-park-glade-opens/";
 const govUkCrayfishUrl = "https://www.gov.uk/government/news/lifeline-for-native-crayfish-as-facility-helps-expand-populations";
 
-function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: Element[], url: string, digest: string, language = "en") {
+function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: Element[], url: string, digest: string,
+  { language = "en", ogType = "article", relativeOgPath }: { language?: string; ogType?: string; relativeOgPath?: string } = {}) {
   if (createHash("sha256").update(bytes).digest("hex") !== digest || html?.attribs.lang !== language) return undefined;
   const [head, extraHead] = nodes.filter(node => node.name === "head" && node.parent === html);
   const [canonical, extraCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
@@ -1692,8 +1693,9 @@ function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: E
     const [match, other] = nodes.filter(node => node.name === "meta" && (node.attribs.property === key || node.attribs.name === key));
     return match?.parent === head && !other ? match?.attribs.content : undefined;
   };
-  if (!head || extraHead || !canonical || extraCanonical || canonical.parent !== head || canonical.attribs.href !== url ||
-      meta("og:url") !== url || meta("og:type") !== "article") return undefined;
+  const matchingCanonical = relativeOgPath ? !canonical : canonical?.parent === head && canonical?.attribs.href === url;
+  if (!head || extraHead || extraCanonical || !matchingCanonical ||
+      meta("og:url") !== (relativeOgPath ?? url) || meta("og:type") !== ogType) return undefined;
   return meta;
 }
 
@@ -1792,6 +1794,122 @@ function govUkCrayfishArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const londonMuseumSmithfieldUrl = "https://www.londonmuseum.org.uk/about/press/press-releases/london-museum-unveils-new-home-smithfield/";
+const museumSmithfieldBlocks = ["image", "richtext", "h3", "image", "richtext", "h3", "image", "richtext", "h3",
+  "richtext", "h3", "image", "richtext", "image", "h3", "richtext", "h3", "richtext", "h2", "richtext", "h2", "richtext", "h2", "richtext"];
+
+function londonMuseumSmithfieldArchive(bytes: Buffer, raw: string, url: URL, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, londonMuseumSmithfieldUrl,
+    "35c66a6c284cc0a8985e3b2b22b1a309fc392f14b76057e6b157d98df1179b5d",
+    { language: "en-gb", ogType: "website", relativeOgPath: url.pathname });
+  const byline = "London Museum";
+  if (!meta || meta("og:site_name") !== byline || meta("author") !== undefined || schemas.length) return undefined;
+
+  const [main, extraMain] = visible.filter(node => node.name === "main" && node.attribs.id === "main-content");
+  const [page, extraPage] = visible.filter(node => node.parent === main && hasClass(node, "page"));
+  const [header, container, extraContainer] = page?.children.filter(isElement) ?? [];
+  const [title, dateWrapper, extraHeader] = header?.children.filter(isElement) ?? [];
+  const column = onlyDocChild(container);
+  const root = onlyDocChild(column);
+  const headline = firstText(title);
+  if (!main || extraMain || !page || extraPage || !header || !container || extraContainer || extraHeader ||
+      !hasClass(header, "page__header") || !hasClass(container, "page__content") || !column || !hasClass(column, "page__primary-col--full") ||
+      title?.name !== "h1" || !headline || headline !== meta("og:title") || !dateWrapper || !root || !hasClass(root, "sf") ||
+      ![page, header, title, dateWrapper, container, column, root].every(node => visible.includes(node) && closed(node, raw)) ||
+      [page, header, root].some(hasDirectText)) return undefined;
+
+  const [pageTitle, extraTitle] = nodes.filter(node => node.name === "title" && node.parent && isElement(node.parent) && node.parent.name === "head");
+  const dateNode = onlyDocChild(onlyDocChild(dateWrapper));
+  if (!pageTitle || extraTitle || !closed(pageTitle, raw) || firstText(pageTitle) !== headline + " | " + byline ||
+      dateNode?.name !== "p" || !closed(dateNode, raw) || firstText(dateNode) !== "Tue 24 Nov 2026") return undefined;
+  const publishedAt = Date.UTC(2026, 10, 24);
+
+  const sections = root.children.filter(isElement);
+  if (sections.length !== museumSmithfieldBlocks.length || sections.some((node, index) => node.name !== "div" ||
+      !hasClass(node, "sf__block") || !hasClass(node, "sf__block--" + museumSmithfieldBlocks[index]) ||
+      !visible.includes(node) || !closed(node, raw) || hasDirectText(node)) ||
+      firstText(sections[18]) !== "Notes to Editors" || firstText(sections[20]) !== "About London Museum" ||
+      firstText(sections[22]) !== "About City of London Corporation") return undefined;
+
+  const press = sections.slice(0, 18);
+  const paragraphs: string[] = [];
+  const captions: string[] = [];
+  for (const [index, section] of press.entries()) {
+    if (museumSmithfieldBlocks[index] === "image") {
+      const [caption, otherCaption] = elements(section, node => hasClass(node, "image__caption"));
+      const [copyright, otherCopyright] = elements(section, node => hasClass(node, "image__copyright"));
+      const [creditButton, otherButton] = copyright?.children.filter(isElement) ?? [];
+      const copyrightText = "London Museum Smithfield, November 2026. External Copyright. ©Hufton+Crow";
+      const text = firstText(caption);
+      if (!caption || otherCaption || !copyright || otherCopyright || !text?.endsWith("Photo by Hufton + Crow.") ||
+          ![caption, copyright].every(node => visible.includes(node) && closed(node, raw)) ||
+          creditButton?.name !== "button" || otherButton || !closed(creditButton, raw) ||
+          creditButton.attribs["data-tippy-content"] !== copyrightText ||
+          plainText(creditButton, excluded) !== copyrightText) return undefined;
+      captions.push(text);
+      continue;
+    }
+    const items = elements(section, node => ["p", "li", "h3"].includes(node.name));
+    for (const node of items) {
+      const text = firstText(node);
+      if (!text || !visible.includes(node) || !closed(node, raw)) return undefined;
+      paragraphs.push(text);
+    }
+  }
+  // The press release closes before the separately headed notes and institutional profiles.
+  if (paragraphs.pop() !== "ENDS" || paragraphs.length !== 42 || captions.length !== 5) return undefined;
+  const perex = paragraphs[6];
+  if (!perex.startsWith("24 November, London:") || !perex.includes("Saturday 28 November")) return undefined;
+  const body: Content = { paragraphs, captions, inline: [], incomplete: contentOf(press).incomplete };
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
+}
+
+const edinburghLibertonUrl = "https://www.edinburgh.gov.uk/news/article/14543/new-liberton-library-opens-doors-to-the-community";
+
+function edinburghLibertonArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[], visible: Element[],
+  schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, edinburghLibertonUrl,
+    "86355db5e584861539eeaa9fef1f0fd29ec4b193fac994c8dd1da637f07c1ecc", { ogType: "website" });
+  const byline = "The City of Edinburgh Council";
+  if (!meta || meta("og:site_name") !== byline || meta("author") !== byline || meta("dcterms:publisher") !== byline ||
+      schemas.length) return undefined;
+  const [section, extraSection] = visible.filter(node => node.name === "section" && node.attribs.id === "content" && hasClass(node, "site-content"));
+  const [title, root, share, extraPage] = section?.children.filter(isElement) ?? [];
+  const headline = firstText(title);
+  if (!section || extraSection || extraPage || title?.name !== "h1" || !hasClass(title, "page-heading") ||
+      !headline || headline !== meta("og:title") || !root || !hasClass(root, "page-content") ||
+      !share || !hasClass(share, "aside--sidebar") ||
+      ![section, title, root].every(node => visible.includes(node) && closed(node, raw)) || [section, root].some(hasDirectText)) return undefined;
+
+  const [image, summary, editor, dateBox, extraBlock] = root.children.filter(isElement);
+  const perex = firstText(summary);
+  if (extraBlock || image?.name !== "img" || !hasClass(image, "image--feature") || image.attribs.alt !== "liberton" ||
+      image.attribs.src !== "/images/Liberton_1.jpg" || meta("og:image") !== "https://www.edinburgh.gov.uk/images/Liberton_1.jpg" ||
+      summary?.name !== "p" || !hasClass(summary, "summary") || !perex || perex !== meta("description") || perex !== meta("dcterms:description") ||
+      editor?.name !== "div" || !hasClass(editor, "editor") || dateBox?.name !== "div" || !hasClass(dateBox, "page-meta") ||
+      ![summary, editor, dateBox].every(node => visible.includes(node) && closed(node, raw)) || [editor, dateBox].some(hasDirectText)) return undefined;
+
+  const dateNode = onlyDocChild(dateBox);
+  const [label, extraLabel] = dateNode?.children.filter(isElement) ?? [];
+  const date = firstText(dateNode)?.match(/^Published: ([A-Za-z]+) (\d{1,2})(?:st|nd|rd|th) (\d{4})$/);
+  if (!dateNode || !closed(dateNode, raw) || !hasClass(dateNode, "meta--date") || extraLabel || label?.name !== "strong" ||
+      !closed(label, raw) || firstText(label) !== "Published:" || !date) return undefined;
+  const publishedAt = englishDateOnly(date[3], date[1], date[2]);
+  if (publishedAt === undefined || meta("dcterms:modified") !== new Date(publishedAt).toISOString().slice(0, 10)) return undefined;
+
+  const blocks = editor.children.filter(isElement);
+  const quote = blocks[6];
+  const quoteBlocks = quote?.children.filter(isElement);
+  if (blocks.length !== 8 || quote?.name !== "blockquote" || quoteBlocks.length !== 3 || hasDirectText(quote) ||
+      blocks.some((node, index) => !visible.includes(node) || !closed(node, raw) || (index !== 6 && node.name !== "p")) ||
+      quoteBlocks.some(node => node.name !== "p" || !visible.includes(node) || !closed(node, raw) || !firstText(node))) return undefined;
+
+  const body = contentOf([summary, editor]);
+  if (body.incomplete || body.paragraphs.length !== 11 || body.captions.length) return undefined;
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
+}
+
 type BbcArchive = {
   id: string; digest: string; blocks: string[]; dateLabel: string; paragraphs: number;
   imageSource: string; promotion: string;
@@ -1856,7 +1974,7 @@ function bbcArchiveState(nodes: Element[], raw: string, archive: BbcArchive) {
 
 function bbcArchiveRelease(bytes: Buffer, raw: string, url: string, archive: BbcArchive, html: Element | undefined,
   nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
-  const meta = exactArchiveMetadata(bytes, html, nodes, url, archive.digest, "en-GB");
+  const meta = exactArchiveMetadata(bytes, html, nodes, url, archive.digest, { language: "en-GB" });
   if (!meta || meta("og:site_name") !== "BBC News") return undefined;
   const state = bbcArchiveState(nodes, raw, archive);
   const [post, extraPost] = visible.filter(node => node.name === "article");
@@ -2913,6 +3031,12 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const londonMuseumSmithfieldTemplate = discovered && url.href === londonMuseumSmithfieldUrl;
+  const londonMuseumSmithfield = londonMuseumSmithfieldTemplate ? londonMuseumSmithfieldArchive(bytes, raw, url, html, nodes, visible, schemas) : undefined;
+  if (londonMuseumSmithfieldTemplate && !londonMuseumSmithfield) return hold("article-template");
+  const edinburghLibertonTemplate = discovered && url.href === edinburghLibertonUrl;
+  const edinburghLiberton = edinburghLibertonTemplate ? edinburghLibertonArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (edinburghLibertonTemplate && !edinburghLiberton) return hold("article-template");
   const bbcArchive = discovered ? bbcArchives.get(url.href) : undefined;
   const bbc = bbcArchive ? bbcArchiveRelease(bytes, raw, url.href, bbcArchive, html, nodes, visible, schemas) : undefined;
   if (bbcArchive && !bbc) return hold("partial-extraction");
@@ -2988,7 +3112,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? edinburghLiberton ?? londonMuseumSmithfield;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -3058,7 +3182,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = londonMuseumSmithfield?.body ?? edinburghLiberton?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -3110,7 +3234,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || npsBlueRidgeTemplate ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || npsBlueRidgeTemplate || edinburghLiberton || londonMuseumSmithfield ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
