@@ -56,6 +56,20 @@ function run(html = page(), address = url) {
   return extractArticle(Buffer.from(html), address, linkPublisher(address.href)!.route);
 }
 
+function twoCharts() {
+  const secondId = "classrooms-with-backup-lighting-2025";
+  const secondTitle = "Classrooms with backup lighting, 2025";
+  const html = page();
+  const start = html.indexOf('<div class="container" data-component="blocks:charts:full:1">');
+  const end = html.indexOf('</div>\n  <footer', start);
+  const secondChart = html.slice(start, end)
+    .replaceAll("classrooms-without-electricity-2025", secondId)
+    .replace(chart, secondTitle)
+    .replace("2025;10", "2025;7")
+    .replaceAll("notes-123", "notes-456");
+  return { html: html.slice(0, end) + secondChart + html.slice(end), secondId, secondTitle };
+}
+
 describe("IEA commentary extraction", () => {
   it("keeps narrative, exact attribution and a source-matched chart caption", () => {
     expect(run()).toMatchObject({ kind: "whole", original: {
@@ -98,6 +112,13 @@ describe("IEA commentary extraction", () => {
     ["conflicting HTML title", page().replace(`<title>${headline} - IEA</title>`, "<title>Contradictory report - IEA</title>"), "article-metadata"],
     ["duplicate HTML title", page().replace("</title>", "</title><title>Another report</title>"), "article-metadata"],
     ["conflicting author", page().replace('"name":"Robin Field"', '"name":"Unrelated Writer"'), "article-metadata"],
+    ["unlinked byline text", page().replace('</a></span>\n  <span>Commentary', '</a> and Unlinked Writer</span>\n  <span>Commentary'), "article-metadata"],
+    ["nested unlinked byline text", page().replace('</a></span>\n  <span>Commentary',
+      '</a><span><span>Unlinked Writer, Researcher</span></span></span>\n  <span>Commentary'), "article-metadata"],
+    ["extra text within a contributor link", page().replace(`<span>${byline}, Analyst</span>`,
+      `<span>${byline}, Analyst</span><span class="ad">Unlinked Writer</span>`), "article-metadata"],
+    ["competing chart data file", page().replace('data-chart-csv="', 'data-chart-csvfile="/data/other.csv" data-chart-csv="'), "article-template"],
+    ["conflicting chart link label", page().replace(`href="${chartPath}"`, `href="${chartPath}" data-track-eventlabel="Another report"`), "article-template"],
     ["conflicting published timestamp", page().replace(date, "2022-11-12T14:46:38Z"), "article-metadata"],
     ["invalid displayed calendar day", page().replace("12 November 2026", "31 February 2026"), "article-metadata"],
     ["conflicting Open Graph publication metadata", page().replace("<head>", '<head><meta property="article:published_time" content="2022-11-12T14:46:38Z">'), "article-metadata"],
@@ -119,6 +140,28 @@ describe("IEA commentary extraction", () => {
     expect(run(html)).toMatchObject({ kind: "whole", original: { paragraphs: [subheading, first, last] } });
   });
 
+  it("allows linked contributor labels, punctuation, and the publisher's line breaks", () => {
+    let html = page().replace('"jobTitle":"Analyst","url":"https://www.iea.org/contributors/robin-field"}',
+      '"jobTitle":"Analyst","url":"https://www.iea.org/contributors/robin-field"},' +
+      '{"@type":"Person","name":"Sam Brook","jobTitle":"Researcher","url":"https://www.iea.org/contributors/sam-brook"}');
+    html = html.replace('</a></span>\n  <span>Commentary',
+      '</a>, <br><a href="/contributors/sam-brook"><span>Sam Brook, Researcher</span></a></span>\n  <span>Commentary');
+    expect(run(html)).toMatchObject({ kind: "whole", original: { byline: "Robin Field, Sam Brook" } });
+  });
+
+  it("accepts distinct chart bindings and holds when a second chart claims the same canonical identity", () => {
+    const { html, secondId, secondTitle } = twoCharts();
+    expect(run(html)).toMatchObject({ kind: "whole", original: {
+      captions: [`${chart} (classrooms)\n${note}`, `${secondTitle} (classrooms)\n${note}`],
+    } });
+    const reassigned = html.replaceAll(secondId, "classrooms-without-electricity-2025");
+    expect(run(reassigned)).toEqual({ kind: "hold", reason: "article-template" });
+    expect(run(html.replaceAll("notes-456", "notes-123"))).toEqual({ kind: "hold", reason: "article-template" });
+    const duplicateBinding = html.replace("</footer>",
+      '<div hidden class="m-chart-block" data-behavior="chart" data-chart-identifier="classrooms-without-electricity-2025"></div></footer>');
+    expect(run(duplicateBinding)).toEqual({ kind: "hold", reason: "article-template" });
+  });
+
   it("keeps this extraction off a different origin", () => {
     const otherOrigin = new URL(url.pathname, "https://journal.example.org");
     expect(run(page(otherOrigin), otherOrigin)).toEqual({ kind: "hold", reason: "article-template" });
@@ -134,5 +177,7 @@ describe("IEA commentary extraction", () => {
       paragraphs: [subheading, first, last], captions: [`${chart} (classrooms)\n${note}`, "Worldwide nighttime lights, 2013-2025"], figures: [],
     } });
     expect(run(html.replace("nighttime-lights-africa", "another-widget"))).toEqual({ kind: "hold", reason: "article-template" });
+    const duplicateMap = html.replace("</footer>", '<div id="nighttime-lights-africa"></div></footer>');
+    expect(run(duplicateMap)).toEqual({ kind: "hold", reason: "article-template" });
   });
 });
