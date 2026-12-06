@@ -22,10 +22,11 @@ import { copyForMobileTest, nextProcess, processExit, startMobileTestServer } fr
 it.each([
   { name: "publishes a story with its publisher lead" },
   { name: "reuses the publisher lead after a translation budget pause", pauseTranslation: true },
+  { name: "replays a saved repair after a final factual review budget pause", pauseRepairReview: true },
   { name: "holds a story with an undersized publisher lead and no index", undersizedLead: true },
   { name: "publishes with a credited indexed fallback after the publisher lead fails", undersizedLead: true, useIndex: true },
   { name: "prefers a suitable publisher lead over indexed media", useIndex: true },
-])("news worker $name", { timeout: 180_000 }, async ({ pauseTranslation = false, undersizedLead, useIndex }) => {
+])("news worker $name", { timeout: 180_000 }, async ({ pauseTranslation = false, pauseRepairReview = false, undersizedLead, useIndex }) => {
   const dir = mkdtempSync(join(tmpdir(), "dobrovinky-news-e2e-"));
   const initial = Date.parse("2026-11-29T09:00:00Z");
   const publisherDate = "2026-11-17T15:00:00.000Z";
@@ -36,10 +37,12 @@ it.each([
   await migrator.migrate(); migrator.close();
   const writer = createWriter(target, { clock: clock.now, mediaDeliveryOrigin: "https://delivery.example.org" });
   const reader = createReader(target, { clock: clock.now, cursorKey: Buffer.alloc(32, 1) });
+  const schemas: string[] = [];
   let budgetPaused = false;
   const reserveEditorialUsage = writer.reserveEditorialUsage;
   writer.reserveEditorialUsage = async (...args) => {
-    if (pauseTranslation && !budgetPaused && args[1].purpose === "translation") {
+    if (!budgetPaused && (pauseTranslation && args[1].purpose === "translation" ||
+        pauseRepairReview && args[1].purpose === "fidelity" && schemas.includes("article_editionrepair_v1"))) {
       budgetPaused = true;
       throw new Error("Current cost budget cannot authorize this attempt");
     }
@@ -95,7 +98,6 @@ it.each([
       return { status: 200, headers: { "content-type": type }, body: (async function* () { yield body; })() };
     };
     const network = { dispatch, resolve: async () => ["93.184.216.34"] };
-    const schemas: string[] = [];
     const fullLanguages: string[] = [];
     const model = createEditorialModel({ writer, apiKey: "fixture-key", projectId: "proj_fixture", journalPath: join(dir, "attempts.ndjson"), now: clock.now,
       primary: { model: "recorded", priceVersion: "fixture", expiresAt: initial + 86400_000, contextTokens: 100_000, maxOutputTokens: 2_000, inputMicroUsdPerMillion: 100, outputMicroUsdPerMillion: 100 },
@@ -111,12 +113,19 @@ it.each([
         else if (schema === "editorial_image") output = { binding: input.binding, safe: true, relevant: true, credited: true,
           depicts: input.provenance.origin === "commons" ? "contextual-illustration" : "actual-subject",
           alt: "Komunitní dalekohled", crops: Object.fromEntries(input.cropOrder.map((role: string) => [role, true])) };
-        else if (schema === "article_edition_v2") {
+        else if (schema === "article_edition_v2" || schema === "article_editionrevise_v2") {
           expect(payload.text.format.schema.properties.scope.enum).toEqual(["full", "shortened"]);
-          const text: Record<string, string> = { headline: "Knihovna sestavila komunitní dalekohled", perex: "Dobrovolníci knihovny zaznamenali, jak sestavili nový pozorovací přístroj.", p0: translated[0], p1: translated[1], c0: "Foto: Fixture Photographer" };
+          const text = { headline: pauseRepairReview ? "Knihovníci sestavili komunitní dalekohled" : "Knihovna sestavila komunitní dalekohled",
+            perex: "Dobrovolníci knihovny zaznamenali, jak sestavili nový pozorovací přístroj.", c0: "Foto: Fixture Photographer" };
           output = { snapshot: input.snapshot, headline: text.headline, perex: text.perex, paragraphs: condensed, captions: [text.c0], scope: "shortened" };
-        } else if (schema === "article_editioncheck_v2") output = { snapshot: input.snapshot, decision: "pass", issues: [] };
-        else throw new Error("Unexpected schema: " + schema);
+        } else if (schema === "article_editionrepair_v1") {
+          expect(input.feedback.issues).toEqual(["Attribute construction to the observers."]);
+          output = { snapshot: input.snapshot, edits: [{ section: "headline", index: 0, text: "Pozorovatelé sestavili komunitní dalekohled" }] };
+        } else if (schema === "article_editioncheck_v2") {
+          const hold = pauseRepairReview && !schemas.includes("article_editionrepair_v1");
+          if (pauseRepairReview && !hold) expect(input.edition.headline).toBe("Pozorovatelé sestavili komunitní dalekohled");
+          output = { snapshot: input.snapshot, decision: hold ? "hold" : "pass", issues: hold ? ["Attribute construction to the observers."] : [] };
+        } else throw new Error("Unexpected schema: " + schema);
         return new Response(JSON.stringify({ id: "receipt-" + schemas.length, model: "recorded", status: "completed", usage: { input_tokens: 100, output_tokens: 100 }, output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }] }), { status: 200 });
       } });
     const memory = new Map<string, Buffer>();
@@ -131,22 +140,24 @@ it.each([
     for (let slot = 0; slot < 6; slot++) {
       const result = await worker.tick();
       if (result.status === "ran" && result.paused) {
-        expect(pauseTranslation).toBe(true);
+        expect(pauseTranslation || pauseRepairReview).toBe(true);
         expect(budgetPaused).toBe(true);
         expect(requests.filter(value => value === imageUrl)).toHaveLength(1);
         expect(schemas).toContain("editorial_image");
-        expect(schemas).not.toContain("article_edition_v2");
+        if (pauseTranslation) expect(schemas).not.toContain("article_edition_v2");
+        if (pauseRepairReview) expect(schemas.at(-1)).toBe("article_editionrepair_v1");
         expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(0);
         const pausedDb = new DatabaseSync(target.filename, { readOnly: true });
         try {
           expect(pausedDb.prepare("SELECT count(*) AS n FROM editorial_image_selection").get()?.n).toBe(1);
-          expect(pausedDb.prepare("SELECT count(*) AS n FROM llm_usage WHERE purpose='translation'").get()?.n).toBe(0);
+          expect(pausedDb.prepare("SELECT count(*) AS n FROM llm_usage WHERE purpose='translation'").get()?.n).toBe(pauseRepairReview ? 3 : 0);
+          expect(pausedDb.prepare("SELECT stage FROM source_item WHERE external_id='t3_fixture1'").get()?.stage).toBe("full-passed");
         } finally { pausedDb.close(); }
         observedPause = true;
       }
       now += 900_000;
     }
-    expect(observedPause).toBe(pauseTranslation);
+    expect(observedPause).toBe(pauseTranslation || pauseRepairReview);
     const cards = await reader.scanCards({ limit: 10 });
     const usedFallback = undersizedLead && useIndex;
     expect(requests.filter(value => value === imageUrl || value === fallback.assetUrl))
@@ -178,10 +189,17 @@ it.each([
     expect(requests).not.toContain("https://news.mit.edu/2026/community-celebration-1102");
     expect(JSON.stringify(cards.cards)).not.toContain("community celebration");
     expect(schemas).toEqual(expect.arrayContaining(["editorial_summary_v2", "editorial_full_v2", "editorial_image", "article_edition_v2", "article_editioncheck_v2"]));
+    if (pauseRepairReview) {
+      expect(schemas.filter(name => name.startsWith("article_edition"))).toEqual([
+        "article_edition_v2", "article_editioncheck_v2", "article_editionrevise_v2", "article_editioncheck_v2",
+        "article_editionrepair_v1", "article_editioncheck_v2",
+      ]);
+      expect(article?.czech?.headline).toBe("Pozorovatelé sestavili komunitní dalekohled");
+    }
     expect(await worker.tick()).toMatchObject({ status: "ran" });
     expect(await worker.tick()).toMatchObject({ status: "coalesced" });
     expect((await reader.scanCards({ limit: 10 })).cards).toHaveLength(1);
-    if ((usedFallback || (!pauseTranslation && !undersizedLead && !useIndex)) && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
+    if ((usedFallback || (!pauseTranslation && !pauseRepairReview && !undersizedLead && !useIndex)) && process.env.DOBROVINKY_NEWS_HTTP_TEST === "1") {
       const workspace = await copyForMobileTest();
       try {
         expect(await processExit(nextProcess(workspace.app, ["build", "--webpack"]))).toBe(0);
@@ -237,7 +255,7 @@ it.each([
     }
     const db = new DatabaseSync(target.filename, { readOnly: true });
     try {
-      expect(db.prepare("SELECT count(*) AS n FROM llm_usage WHERE status='confirmed'").get()?.n).toBe(6);
+      expect(db.prepare("SELECT count(*) AS n FROM llm_usage WHERE status='confirmed'").get()?.n).toBe(pauseRepairReview ? 10 : 6);
       expect(db.prepare("SELECT stage FROM source_item WHERE external_id='t3_rejected'").get()?.stage).toBe("rejected");
       expect(db.prepare(`SELECT decision,raw_decision,flags FROM review WHERE stage='summary' AND decision='hold'`).get())
         .toEqual({ decision: "hold", raw_decision: "hold", flags: '["needs_context"]' });

@@ -31,6 +31,8 @@ const body = `<html lang="en"><head><link rel="canonical" href="${url}"></head><
 <h1>Neighbors expand a garden</h1><p class="subcaption">Visitors can use the shared tools.</p>
 <div class="article-text">${paragraphs.map(p => "<p>" + p + "</p>").join("")}<figure><img src="https://reasonstobecheerful.world/community-garden.jpg"><figcaption>Hope Evans carries a shovel. Credit: Sam Lake</figcaption></figure></div></body></html>`;
 const capture = Buffer.from(body);
+const repairedParagraph = "Čtenáři najdou v knihovně společný sešit, do něhož pořadatelé zapisují každou výsadbu. Podle poznámek mohou naplánovat příští pěstitelskou sezónu a vyhnout se dřívějším chybám.";
+const repairStages = ["summary", "full", "edition", "editioncheck", "editionrevise", "editioncheck", "editionrepair", "editioncheck"];
 
 it("requires zero captions in both drafts when the source has none", async () => {
   const stages: string[] = [];
@@ -143,7 +145,11 @@ it.each([
   { scenario: "thin summary", summary: "uncertain", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
   { scenario: "full-text rejection", summary: "publish", full: "reject", status: "reject", purposes: ["summary", "full"] },
   { scenario: "provider failure", summary: "unavailable", full: "publish", status: "hold", purposes: ["summary"] },
-  { scenario: "fidelity hold", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editioncheck", "editionrevise", "editioncheck"] },
+  { scenario: "fidelity hold", summary: "publish", full: "publish", status: "hold", purposes: repairStages },
+  { scenario: "fidelity repair", summary: "publish", full: "publish", status: "pass", purposes: repairStages },
+  { scenario: "duplicate passage repair", summary: "publish", full: "publish", status: "hold", purposes: repairStages.slice(0, -1) },
+  { scenario: "unbound passage repair", summary: "publish", full: "publish", status: "hold", purposes: repairStages.slice(0, -1) },
+  { scenario: "unsupported figure in passage repair", summary: "publish", full: "publish", status: "hold", purposes: repairStages.slice(0, -1) },
   { scenario: "unnecessary shortening", summary: "publish", full: "publish", status: "hold", purposes: ["summary", "full", "edition", "editionrevise"] },
   { scenario: "blank separators", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
   { scenario: "empty body", summary: "publish", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editionrevise", "editioncheck"] },
@@ -184,10 +190,12 @@ it.each([
       profile = buildProfile(ratings.revisions());
     } finally { ratings.close(); }
     const sent: string[] = [];
+    const repair = purposes.includes("editionrepair");
+    let revisionCheckSnapshot: string | undefined;
     const primary = { model: "fixture", priceVersion: "fixture", expiresAt: at + 180_000, contextTokens: 100_000,
       maxOutputTokens: 4096, inputMicroUsdPerMillion: 750_000, outputMicroUsdPerMillion: 4_500_000 };
     const model = createEditorialModel({ writer, apiKey: "fixture", projectId: "proj_fixture", journalPath, primary,
-      stronger: scenario === "fidelity revision" ? { ...primary, model: "fixture-stronger" } : undefined,
+      stronger: scenario === "fidelity revision" || repair ? { ...primary, model: "fixture-stronger" } : undefined,
       now: () => at,
       transport: async (_, init) => {
         const payload = JSON.parse(String(init?.body));
@@ -226,7 +234,7 @@ it.each([
           } else {
             expect(input.original.paragraphs).toEqual(paragraphs);
             expect(input.previousDraft.snapshot).not.toBe(snapshot);
-            if (scenario === "fidelity revision" || scenario === "fidelity hold") {
+            if (scenario === "fidelity revision" || repair) {
               expect(input.feedback).toEqual({ issues: ["A material source fact changed."] });
             } else {
               expect(input.feedback.category).toBe(scenario === "empty body" ? "invalid-body"
@@ -234,12 +242,34 @@ it.each([
             }
           }
         }
+        if (purpose === "editionrepair") {
+          expect(payload.model).toBe("fixture");
+          expect(payload.text.format.schema.properties.snapshot.enum).toEqual([snapshot]);
+          expect(input.original.paragraphs).toEqual(paragraphs);
+          expect(input.previousDraft).toMatchObject({ paragraphs: [translated.p0, translated.p1], captions: ["Foto: Sam Lake"] });
+          expect(input.feedback).toEqual({ issues: ["The second paragraph changes where the notebook is kept."] });
+          const edit = { section: "paragraph", index: 1,
+            text: scenario === "unsupported figure in passage repair" ? repairedParagraph + " Sešit má 527 stran." : repairedParagraph };
+          output = { snapshot: scenario === "unbound passage repair" ? revisionCheckSnapshot : snapshot,
+            edits: scenario === "duplicate passage repair" ? [edit, { ...edit, text: translated.p1 }] : [edit] };
+        }
         if (purpose === "editioncheck") {
           if (scenario === "fidelity unavailable") return new Response(null, { status: 503 });
-          if (scenario === "fidelity revision" && sent.includes("editionrevise")) expect(payload.model).toBe("fixture-stronger");
-          const hold = scenario === "fidelity hold" || scenario === "fidelity revision" && !sent.includes("editionrevise");
-          output = hold ? { snapshot, decision: "hold", issues: ["A material source fact changed."] }
-            : { snapshot, decision: "pass", issues: [] };
+          const afterRevision = sent.includes("editionrevise");
+          const afterRepair = sent.includes("editionrepair");
+          if ((scenario === "fidelity revision" || repair) && afterRevision) expect(payload.model).toBe("fixture-stronger");
+          if (repair && afterRevision && !afterRepair) revisionCheckSnapshot = snapshot;
+          if (afterRepair) {
+            expect(snapshot).not.toBe(revisionCheckSnapshot);
+            expect(input.original.paragraphs).toEqual(paragraphs);
+            expect(input.edition).toEqual({ language: "cs", headline: translated.headline, perex: translated.perex,
+              paragraphs: [translated.p0, repairedParagraph], captions: ["Foto: Sam Lake"], scope: "full" });
+            expect(input.feedback).toBeUndefined();
+          }
+          const issues = repair && afterRevision && !afterRepair ? ["The second paragraph changes where the notebook is kept."]
+            : repair && !afterRevision || scenario === "fidelity revision" && !afterRevision || scenario === "fidelity hold"
+              ? ["A material source fact changed."] : [];
+          output = { snapshot, decision: issues.length ? "hold" : "pass", issues };
         }
         return Response.json({ id: "fixture-" + purpose, model: payload.model, status: "completed",
           output: [{ type: "message", content: [{ type: "output_text", text: JSON.stringify(output) }] }],
@@ -269,11 +299,12 @@ it.each([
     }
     if (summary === "unavailable") expect(result.reason).toBe("summary-unavailable");
     expect(result.original.paragraphs).toEqual(paragraphs);
-    expect(result.czech?.paragraphs).toEqual(status === "pass" ? [translated.p0, translated.p1] : undefined);
+    expect(result.czech?.paragraphs).toEqual(status === "pass"
+      ? [translated.p0, scenario === "fidelity repair" ? repairedParagraph : translated.p1] : undefined);
     expect(JSON.parse(readFileSync(artifactPath, "utf8"))).toEqual(result);
     expect(statSync(artifactPath).mode & 0o777).toBe(0o600);
     await expect(reviewOne(args)).rejects.toThrow("exists");
-    if (scenario === "fidelity revision") {
+    if (scenario === "fidelity revision" || scenario === "fidelity repair") {
       now += 1_000;
       const replay = await reviewOne({ ...args, artifactPath: join(root, "replay.json") });
       expect(replay.czech).toEqual(result.czech);
