@@ -2362,6 +2362,63 @@ function divernetMantaArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const manchesterWattersUrl = "https://themanchestermirror.com/2026/10/26/manchester-township-family-permanently-protects-wetlands-on-their-property/";
+
+function manchesterWattersArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[], visible: Element[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, manchesterWattersUrl,
+    "b196e5008a4839f9535bd098a8a2c5e871c628b01bc3d4e3a805faab108bbb02", { language: "en-US" });
+  const timestamp = "2026-10-26T12:49:17+00:00";
+  if (!meta || meta("og:site_name") !== "The Manchester Mirror" || meta("og:locale") !== "en_US" ||
+      meta("article:published_time") !== timestamp) return undefined;
+  const [cms, otherCms] = nodes.filter(node => node.name === "link" && node.attribs.rel === "alternate" &&
+    node.attribs.type === "application/json");
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && node.attribs.id === "post-111234");
+  if (!cms || otherCms || cms.attribs.href !== "https://themanchestermirror.com/wp-json/wp/v2/posts/111234" ||
+      !root || otherRoot || !hasClass(root, "entry") || !hasClass(root, "status-publish") ||
+      !closed(root, raw) || hasDirectText(root)) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const [metadata, title, tools, lead, credit] = blocks;
+  const [date, author, otherMeta] = metadata ? metadata.children.filter(isElement) : [];
+  const [map, ...tail] = blocks.slice(18);
+  const [share, blank, patron, bio] = tail.slice(6);
+  const headline = firstText(title);
+  const byline = firstText(author);
+  const reporting = blocks.slice(5, 18);
+  if (blocks.length !== 29 || !metadata || !hasClass(metadata, "post_topmeta") ||
+      title?.name !== "h1" || !hasClass(title, "entry-title") || !headline || headline !== meta("og:title") ||
+      !date || !hasClass(date, "entrydate") || firstText(date) !== "Added on October 26, 2026" ||
+      !author || !hasClass(author, "entryby") || byline !== "Sara Swanson" || otherMeta ||
+      credit?.name !== "p" || firstText(credit) !== `by ${byline}` || !tools || !hasClass(tools, "post_tools") ||
+      map?.name !== "p" || firstText(map) || map.children.filter(isElement).length !== 1 ||
+      !elements(map, node => node.name === "img" && hasClass(node, "wp-image-111239")).length ||
+      !share || !hasClass(share, "sharedaddy") || !blank || !hasClass(blank, "clearfix") || firstText(blank) ||
+      patron?.attribs.id !== "custom_html-3" || !hasClass(patron, "widget_custom_html") ||
+      !bio || !hasClass(bio, "post-author") || !firstText(bio)?.startsWith(`by ${byline} `) ||
+      !blocks.every(node => closed(node, raw)) ||
+      !reporting.every(node => node.name === "p" && visible.includes(node))) return undefined;
+
+  const captionNodes: Element[] = [];
+  for (const [imageBox, id] of [lead, ...tail.slice(0, 6)].map((box, index) =>
+    [box, [111237, 111240, 111241, 111242, 111243, 111244, 111245][index]] as const)) {
+    if (!imageBox || imageBox.name !== "div" || imageBox.attribs.id !== `attachment_${id}` ||
+        !hasClass(imageBox, "wp-caption")) return undefined;
+    const [image, caption, extra] = imageBox.children.filter(isElement);
+    if (image?.name !== "img" || caption?.name !== "p" || !hasClass(caption, "wp-caption-text") ||
+        caption.attribs.id !== `caption-attachment-${id}` || image.attribs["aria-describedby"] !== caption.attribs.id ||
+        extra || !visible.includes(caption) || !closed(caption, raw) ||
+        !firstText(caption)?.endsWith("Photo courtesy of Legacy Land Conservancy.")) return undefined;
+    captionNodes.push(caption);
+  }
+
+  const body = contentOf([...reporting, ...captionNodes]);
+  const perex = body.paragraphs[0];
+  const description = meta("og:description");
+  if (body.paragraphs.length !== 13 || body.captions.length !== 7 || !description?.endsWith(" …") ||
+      !`by ${byline} ${perex}`.startsWith(description.slice(0, -2))) return undefined;
+  return { root, headline, perex, byline, publishedAt: Date.parse(timestamp), omit: new Set<Element>(), body };
+}
+
 const nitKurramaUrl = "https://nit.com.au/26-11-2026/27726/kurrama-and-pinikura-dictionaries-a-major-step-in-revitalising-languages";
 
 function nitKurramaArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
@@ -4348,6 +4405,9 @@ export function extractArticle(
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
+  const manchesterWattersTemplate = discovered && url.href === manchesterWattersUrl;
+  const manchesterWatters = manchesterWattersTemplate ? manchesterWattersArchive(bytes, raw, html, nodes, visible) : undefined;
+  if (manchesterWattersTemplate && !manchesterWatters) return hold("article-template");
   const nitKurramaTemplate = discovered && url.href === nitKurramaUrl;
   const nitKurrama = nitKurramaTemplate ? nitKurramaArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (nitKurramaTemplate && !nitKurrama) return hold("article-template");
@@ -4459,7 +4519,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4530,7 +4590,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4584,7 +4644,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
