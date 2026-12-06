@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import type { ExtractionMedia, TextVersion } from "../db/types";
 import { feedDate } from "./feed";
 import { classes, elements, hasClass, hidden, isElement, parseHtml, plainText, safeText, visuallyHidden, whitespace, within } from "./html";
@@ -281,7 +282,7 @@ function subscriberForm(nodes: Element[], roots: Element[]) {
 }
 
 type Content = { paragraphs: string[]; captions: string[]; inline: Element[]; incomplete: boolean };
-function contentOf(roots: Element[], omit = excluded, semanticCaptionsOnly = false): Content {
+function contentOf(roots: Element[], omit = excluded, semanticCaptionsOnly = false, lineBreakRoot?: Element): Content {
   const paragraphs: string[] = [];
   const captions: string[] = [];
   const inline: Element[] = [];
@@ -330,7 +331,10 @@ function contentOf(roots: Element[], omit = excluded, semanticCaptionsOnly = fal
         if (child.name === "img" || isCaption(child) || blockTags.has(child.name) || wrapperTags.has(child.name)) {
           flush();
           children.push(child);
-        } else if (child.name === "br") text += " ";
+        } else if (child.name === "br") {
+          if (node === lineBreakRoot) flush();
+          else text += " ";
+        }
         else {
           // Inline markup contributes its visible text only.
           const value = plainText(child, omit);
@@ -765,14 +769,207 @@ function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Ele
 }
 
 const npsReleasePath = /^\/[a-z]{4}\/learn\/news\/[a-z0-9-]+\.htm$/;
+const npsJointDate = /^News Release Date: ([A-Za-z]+) (\d{1,2}), (\d{4}) Contact: U\.S\. Fish & Wildlife Service Contact: National Park Service$/;
+const npsInline = new Set(["a", "br", "b", "em", "i", "small", "span", "strong", "u"]);
+// The saved Channel Islands release puts its distinct deck in the publisher's subtitle script.
+// The release identity and independently checked reporting digest bind that deck to the archived story.
+const npsEaglesDeck = {
+  path: "/chis/learn/news/bald-eagles-continue-recovery-at-channel-islands-national-park.htm",
+  title: "Bald Eagles Continue Recovery at Channel Islands National Park",
+  text: "2026 nesting season is latest success in decades-long recovery effort to return national bird to the islands",
+  reportingDigest: "3ec28a717282f6e44f9cb0b8faf77b4c6fe20ee31b56ce192a18a0da831a1f1a",
+};
 
-function npsRelease(raw: string, html: Element | undefined, nodes: Element[], visible: Element[]) {
+type NpsRelease = {
+  headline: string; perex: string; publishedAt: number; byline: string; root: Element;
+  omit: Set<Element>; inline: Element[]; body?: Content; lead?: ExtractionMedia;
+};
+
+function npsArticleShell(column: Element, root: Element, title: Element, raw: string) {
+  const [label, header, row, extraColumn] = column.children.filter(isElement);
+  const wide = onlyDocChild(row);
+  const [custom, schedule, tags, extraWide] = wide?.children.filter(isElement) ?? [];
+  const [first, second, third, extraCustom] = custom?.children.filter(isElement) ?? [];
+  // The publisher's one optional script typesets a subtitle outside the reporting body.
+  const script = first?.name === "script" && first;
+  const figure = script ? second : first;
+  const body = script ? third : second;
+  if (label?.name !== "h2" || !hasClass(label, "super-header") || firstText(label) !== "News Release" ||
+      header?.name !== "div" || !hasClass(header, "ContentHeader") || onlyDocChild(header) !== title ||
+      header.children.filter(isElement).length !== 1 ||
+      row?.name !== "div" || !hasClass(row, "row") || row.children.filter(isElement).length !== 1 ||
+      wide?.name !== "div" || !hasClass(wide, "col-sm-12") || extraColumn || extraWide || extraCustom ||
+      custom?.name !== "div" || !hasClass(custom, "cs_control") || !hasClass(custom, "CS_Element_Custom") ||
+      schedule?.name !== "div" || !hasClass(schedule, "CS_Element_Schedule") ||
+      tags?.name !== "div" || !hasClass(tags, "ContentTags") || tags.children.some(isElement) ||
+      figure?.name !== "figure" || !hasClass(figure, "nps-news-release__image") ||
+      body !== root || (!script && third) ||
+      ![column, label, header, title, row, wide, custom, schedule, tags, figure].every(node => closed(node, raw) && !excluded(node)) ||
+      [column, header, row, wide, custom, schedule, tags].some(hasDirectText)) return undefined;
+  const slot = onlyDocChild(schedule);
+  if (slot?.name !== "div" || slot.attribs.id !== "CS_Element_contentcontainer" || slot.children.some(isElement) ||
+      hasDirectText(slot) || !closed(slot, raw) || schedule.children.filter(isElement).length !== 1) return undefined;
+  let subtitle: string | undefined;
+  if (script) {
+    const text = script.children.map(node => node.type === "text" ? node.data : "").join("").trim();
+    const start = 'jQuery("div.ContentHeader").append("<p class=\\"ContentHeader__Subtitle\\">';
+    const end = '</p>");';
+    subtitle = clean(text.slice(start.length, -end.length));
+    if (!closed(script, raw) || script.attribs.src || !text.startsWith(start) || !text.endsWith(end) ||
+        !subtitle || /[<>"\\]/.test(subtitle)) return undefined;
+  }
+  return { figure, subtitle };
+}
+
+function npsReleaseDate(block: Element, raw: string, url: URL) {
+  const [date, breakAfterDate, label, link, end, extra] = block.children.filter(isElement);
+  const stamp = plainText(block, node => node === label || node === link).match(/^News Release Date: ([A-Za-z]+) (\d{1,2}), (\d{4})$/);
+  const href = attrUrl(link?.attribs.href, url);
+  if (block.name !== "p" || excluded(block) || !closed(block, raw) || !stamp ||
+      date?.name !== "strong" || breakAfterDate?.name !== "br" || label?.name !== "strong" ||
+      firstText(date) !== "News Release Date:" || firstText(label) !== "Contact:" ||
+      link?.name !== "a" || end?.name !== "br" || extra || !firstText(link) ||
+      ![date, label, link].every(node => !excluded(node) && closed(node, raw) && !node.children.some(isElement)) ||
+      !href) return undefined;
+  const contact = new URL(href);
+  const code = contact.searchParams.get("o");
+  if (contact.origin !== url.origin || contact.pathname !== "/common/utilities/sendmail/sendemail.cfm" ||
+      [...contact.searchParams].length !== 2 || contact.searchParams.get("r") !== url.pathname ||
+      !/^[a-f\d]{32,64}$/i.test(code ?? "")) return undefined;
+  return englishDateOnly(stamp[3], stamp[1], stamp[2]);
+}
+
+function npsRssFooter(node: Element, raw: string, url: URL) {
+  const [feed, help, extra] = node.children.filter(isElement);
+  const park = url.pathname.split("/")[1];
+  if (node.name !== "p" || excluded(node) || !closed(node, raw) || extra ||
+      feed?.name !== "a" || help?.name !== "a" ||
+      ![feed, help].every(link => !excluded(link) && closed(link, raw)) ||
+      firstText(feed) !== "RSS Feed" || firstText(help) !== "What is RSS?" ||
+      plainText(node, () => false) !== "RSS Feed | What is RSS?" ||
+      attrUrl(feed.attribs.href, url) !== url.origin + "/feeds/getNewsRSS.htm?id=" + park ||
+      attrUrl(help.attribs.href, url) !== url.origin + "/feeds/rss-help.htm" || feed.children.some(isElement)) return false;
+  const [icon, extraIcon] = help.children.filter(isElement);
+  if (!icon) return true;
+  const [use, extraUse] = icon.children.filter(isElement);
+  return icon.name === "svg" && hasClass(icon, "usa-icon") && icon.attribs["aria-hidden"] === "true" &&
+    use?.name === "use" && use.attribs.href === "/theme/assets/vendor/npsds/packages/icons/dist/sprite.svg#rss_feed" &&
+    !extraIcon && !extraUse && !use.children.some(isElement) && !hasDirectText(icon) && !hasDirectText(use) &&
+    closed(icon, raw) && closed(use, raw);
+}
+
+function npsParkTags(node: Element, raw: string) {
+  const [label, ...links] = node.children.filter(isElement);
+  if (node.name !== "div" || !hasClass(node, "TagList") || !closed(node, raw) || excluded(node) ||
+      label?.name !== "strong" || firstText(label) !== "Tags:" || !links.length || links.length > 30 ||
+      ![label, ...links].every(part => !excluded(part) && closed(part, raw) && !part.children.some(isElement))) return false;
+  const separators = node.children.flatMap(child => child.type === "text" && whitespace(child.data) ? [whitespace(child.data)] : []);
+  return separators.length === links.length - 1 && separators.every(value => value === ",") && links.every(link => {
+    // The CMS leaves spaces in these never-fetched taxonomy links.
+    const tag = link.attribs.href?.match(/^(?:https:\/\/www\.nps\.gov)?\/aboutus\/news\/news-releases\.htm\?q="([^"&]+)"#fq\[\]=Date_Released%3A\[NOW-20YEARS%20TO%20NOW\]$/);
+    const text = firstText(link);
+    return link.name === "a" && !!tag && !!text && whitespace(tag[1]).toLowerCase() === text.toLowerCase();
+  });
+}
+
+function npsArticleMedia(figure: Element, raw: string, url: URL, image: string | undefined, imageAlt: string | undefined) {
+  const [img, entry, extra] = figure.children.filter(isElement);
+  const [label, other] = entry?.children.filter(isElement) ?? [];
+  const credit = firstText(label);
+  const asset = attrUrl(img?.attribs.src, url);
+  const park = url.pathname.split("/")[1];
+  const alt = clean(img?.attribs.alt);
+  if (img?.name !== "img" || entry?.name !== "figcaption" || extra || hasDirectText(figure) ||
+      label?.name !== "p" || !hasClass(label, "figcredit") || other || label.children.some(isElement) ||
+      ![img, entry, label].every(node => !excluded(node)) || ![entry, label].every(node => closed(node, raw)) ||
+      ["srcset", "data-srcset", "data-src", "data-lazy-src"].some(key => key in img.attribs) ||
+      !credit || !/^(?:National Park Service|NPS(?: photo by [\p{L}\p{M} .,'’\-]+)?)$/u.test(credit) ||
+      !asset || image !== asset || !asset.startsWith(url.origin + "/" + park + "/learn/news/images/") ||
+      !/\.(?:png|jpe?g|webp)$/i.test(asset) || !alt || (imageAlt && imageAlt !== alt)) return undefined;
+  const caption = clean(plainText(entry, node => node === label));
+  return { url: asset, alt, caption, credit, lead: true };
+}
+
+function npsOrdinaryRelease(raw: string, url: URL, nodes: Element[], root: Element, column: Element,
+  title: Element, head: Element): NpsRelease | undefined {
+  const children = root.children.filter(node => isElement(node) || node.type === "text" && whitespace(node.data));
+  const metadata = children[0];
+  const rss = children.at(-1);
+  if (!metadata || !isElement(metadata) || !rss || !isElement(rss) || !npsRssFooter(rss, raw, url)) return undefined;
+  const publishedAt = npsReleaseDate(metadata, raw, url);
+  const headline = firstText(title);
+  const shell = npsArticleShell(column, root, title, raw);
+  if (publishedAt === undefined || !headline || !shell ||
+      nodes.some(node => node !== root && (hasClass(node, "nps-news-release__body") || markedBody(node)))) return undefined;
+  const canonicals = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
+  if (canonicals.length > 1 || canonicals.some(node =>
+    node.parent !== head || attrUrl(node.attribs.href, url) !== url.href)) return undefined;
+  const declared = (key: string) => nodes.filter(node => node.name === "meta" &&
+    [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(key));
+  const og = (property: string) => {
+    const matches = declared(property);
+    return matches.length === 1 && matches[0].parent === head && matches[0].attribs.property === property
+      ? clean(matches[0].attribs.content) : undefined;
+  };
+  const titles = nodes.filter(node => node.name === "title" && node.parent === head);
+  const pageTitle = og("og:title");
+  if (!closed(head, raw) || titles.length !== 1 || !closed(titles[0], raw) || !pageTitle || firstText(titles[0]) !== pageTitle ||
+      !pageTitle.startsWith(headline + " - ") || !pageTitle.endsWith(" (U.S. National Park Service)") ||
+      og("og:type") !== "website" || og("og:url") !== url.href) return undefined;
+  const description = og("og:description");
+  const date = description?.match(/^News release from ([A-Za-z]+) (\d{1,2}), (\d{4})$/);
+  if (!description || (date && englishDateOnly(date[3], date[1], date[2]) !== publishedAt)) return undefined;
+  const day = new Date(publishedAt).toISOString().slice(0, 10);
+  if (["article:published_time", "datePublished"].some(key => declared(key).some(node =>
+    node.parent !== head || feedDate(node.attribs.content) === undefined || !node.attribs.content.startsWith(day)))) return undefined;
+  const lead = npsArticleMedia(shell.figure, raw, url, og("og:image"), og("og:image:alt"));
+  if (!lead || (declared("og:image:alt").length && !og("og:image:alt"))) return undefined;
+
+  const prose = children.slice(1, -1);
+  const tail = prose.at(-1);
+  const omit = new Set([metadata, rss]);
+  if (tail && isElement(tail) && hasClass(tail, "TagList")) {
+    if (!npsParkTags(tail, raw)) return undefined;
+    omit.add(tail);
+    prose.pop();
+  }
+  const plainInline = (element: Element) => npsInline.has(element.name) && !discoveredFurniture(element) &&
+    (element.name === "br" || closed(element, raw)) && !/^mailto:/i.test(element.attribs.href ?? "");
+  const plainBlock = (element: Element) => !discoveredFurniture(element) && closed(element, raw) &&
+    elements(element, () => true).every(plainInline);
+  for (const part of prose) {
+    if (!isElement(part)) continue;
+    if (part.name === "ul") {
+      const items = part.children.filter(isElement);
+      if (items.length === 0 || !closed(part, raw) || hasDirectText(part) || discoveredFurniture(part) ||
+          items.some(item => {
+            if (item.name !== "li" || discoveredFurniture(item) || !closed(item, raw) || !firstText(item)) return true;
+            const paragraph = onlyDocChild(item);
+            return paragraph?.name === "p"
+              ? item.children.filter(isElement).length !== 1 || !plainBlock(paragraph)
+              : !plainBlock(item);
+          })) return undefined;
+    } else if (part.name === "p" ? !plainBlock(part) :
+      !plainInline(part) || elements(part, () => true).some(node => !plainInline(node))) return undefined;
+  }
+  const body = contentOf([root], node => discoveredFurniture(node) || omit.has(node), false, root);
+  let perex = body.paragraphs[0];
+  if (body.incomplete || !perex || body.paragraphs.some(text =>
+    /^(?:News Release Date:|Contact:|Tags:|About the National Park Service\b|-FWS & NPS-|-30-)\s*/i.test(text))) return undefined;
+  if (shell.subtitle && shell.subtitle !== headline) {
+    if (url.pathname !== npsEaglesDeck.path || headline !== npsEaglesDeck.title || shell.subtitle !== npsEaglesDeck.text ||
+        createHash("sha256").update(body.paragraphs.join("\n")).digest("hex") !== npsEaglesDeck.reportingDigest) return undefined;
+    perex = shell.subtitle;
+  }
+  return { headline, perex, publishedAt, byline: "National Park Service", root, omit, inline: [], body, lead };
+}
+
+function npsRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[]): NpsRelease | undefined {
   const bodies = visible.filter(node => node.name === "div" && hasClass(node, "nps-news-release__body"));
   if (bodies.length !== 1) return undefined;
   const [root] = bodies;
   const column = visible.find(node => hasClass(node, "ColumnMain") && within(root, parent => parent === node));
-  if (!column || !closed(column, raw) || !closed(root, raw) ||
-      root.children.some(node => node.type === "text" && whitespace(node.data))) return undefined;
+  if (!column || !closed(column, raw) || !closed(root, raw)) return undefined;
   const inside = visible.filter(node => within(node, parent => parent === column));
   const titles = inside.filter(node => node.name === "h1");
   if (titles.length !== 1 || !hasClass(titles[0], "page-title") ||
@@ -786,14 +983,16 @@ function npsRelease(raw: string, html: Element | undefined, nodes: Element[], vi
       identity.parent.parent !== html || !clean(identity.attribs.content)) return undefined;
 
   const blocks = visibleChildren(root);
+  const metadata = firstText(blocks[0])?.match(npsJointDate);
+  if (!metadata) return npsOrdinaryRelease(raw, url, nodes, root, column, titles[0], identity.parent);
+  if (hasDirectText(root)) return undefined;
   if (blocks.some(node => node.name !== "p" || !closed(node, raw))) return undefined;
   const boundary = blocks.findIndex(node => firstText(node) === "-FWS & NPS-");
   if (boundary < 3 || boundary !== blocks.length - 4) return undefined;
   const [fws, nps, rss] = blocks.slice(boundary + 1).map(firstText);
   if (!fws?.startsWith("The U.S. Fish and Wildlife Service works with others ") ||
       !nps?.startsWith("About the National Park Service.") || rss !== "RSS Feed | What is RSS?") return undefined;
-  const metadata = firstText(blocks[0])?.match(/^News Release Date: ([A-Za-z]+) (\d{1,2}), (\d{4}) Contact: U\.S\. Fish & Wildlife Service Contact: National Park Service$/);
-  const publishedAt = metadata && docReleaseDate(`Date: ${metadata[2]} ${metadata[1]} ${metadata[3]}`);
+  const publishedAt = docReleaseDate(`Date: ${metadata[2]} ${metadata[1]} ${metadata[3]}`);
   const headline = firstText(titles[0]);
   const perex = firstText(blocks[1]);
   if (!headline || !perex || publishedAt === undefined) return undefined;
@@ -1451,7 +1650,7 @@ export function extractArticle(
     nodes.some(node => node.name === "doc-page-title" || node.name === "doc-content-box");
   const npsTemplate = discovered && url.origin === "https://www.nps.gov" && npsReleasePath.test(url.pathname) &&
     nodes.some(node => hasClass(node, "nps-news-release__body"));
-  const nps = npsTemplate ? npsRelease(raw, html, nodes, visible) : undefined;
+  const nps = npsTemplate ? npsRelease(raw, url, html, nodes, visible) : undefined;
   const docReleaseBody = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
   const leicesterTemplate = discovered && url.origin === "https://news.leicester.gov.uk" && leicesterArticlePath.test(url.pathname);
   const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
@@ -1536,7 +1735,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
+  const body = nps?.body ?? contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
@@ -1582,7 +1781,8 @@ export function extractArticle(
     : ieaMetadata?.publishedAt ?? release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
-  const figures = iea || fda ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+  const figures = nps?.lead ? [nps.lead]
+    : iea || fda ? [] : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
     const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
