@@ -196,6 +196,18 @@ The iROZHLAS report on Jan Čejka’s silver medal passed one targeted Czech che
 
 The active content digest is `c9e63cefec49bfdc84761fbe4ea3090341fd8db9c95e60dfb782e0a782fa07d2`. Its immediate content rollback is `/srv/dobrovinky-preview/fixture-twenty-five-with-jokes-before-d057-twenty-six-20261206` with digest `6aef20021ac11076b63bd697d7d56509525f1588e5536c0e90b6c08b76310243`. The same D-063 reader passed five local mobile widths, 26 trusted HTTPS article routes, 130 exact WebPs and two live joke slots. Its public joke projection is unchanged. [Public article](https://dobrovinky.xyz/clanek/jan-cejka-ziskal-stribro-na-mistrovstvi-sveta) · [Official result](https://www.omegatiming.com/File/00011A00080102EE0104FFFFFFFFFF01.pdf#page=1)
 
+## D-057 twenty-seven verified stories · 2026-12-06
+
+The WSLS profile of Nickole Toler passed the exact Czech and image checks and independent review. The college directory corroborates the spelling in the publisher’s body. The article links to WSLS and credits the University of Texas at Arlington Photograph Collection. The photograph shows a separate archival college scene.
+
+The fixture digest is `8cb4e6708d97f6752980587fa9b0aee8aacb861549df62abb66f939e5b09768e`. Its immediate content rollback was `/srv/dobrovinky-preview/fixture-twenty-six-with-jokes-before-d057-twenty-seven-20261206` with digest `c9e63cefec49bfdc84761fbe4ea3090341fd8db9c95e60dfb782e0a782fa07d2`. All five mobile widths, 27 trusted HTTPS routes, 135 exact WebPs and two live joke slots passed. [Public article](https://dobrovinky.xyz/clanek/nickole-toler-pomaha-dospelym-studentum)
+
+## D-057 twenty-eight verified stories · 2026-12-06
+
+The Redonda retrospective passed the second targeted Czech check and independent review, including the distinction between the start of restoration and the later evidence of ecological recovery. The Czech edition links to Upworthy and credits Addshore’s CC BY-SA 4.0 sea view of Redonda from 2023.
+
+The active content digest is `f38757edfd93c1e3ad42aafbc808cea53f036fad2841ef0ab46d71422b3f7f4a`. Its immediate content rollback is `/srv/dobrovinky-preview/fixture-twenty-seven-with-jokes-before-d057-twenty-eight-20261206` with digest `8cb4e6708d97f6752980587fa9b0aee8aacb861549df62abb66f939e5b09768e`. The unchanged D-063 reader passed five local mobile widths, all 28 trusted HTTPS article routes, 140 exact WebPs and two live joke slots. The four active joke projection tables carry forward unchanged. [Public article](https://dobrovinky.xyz/clanek/na-redondu-se-vraci-vegetace-a-zivot)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.

@@ -216,6 +216,8 @@ The main work is turning saved candidates into verified editions. The reader, qu
 
 - Čejka’s silver-medal report cleared independent Czech factual review after one targeted correction, bringing the edition to 26 stories, six from Reddit. Verified 130 exact image renditions. Votice remains held after the second Czech recheck. [Twenty-sixth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-six-verified-stories--2026-12-06)
 
+- The Nickole Toler profile and Redonda conservation retrospective passed exact independent review. The live edition serves 28 verified stories, six from Reddit, and 140 matching image renditions. The lawn-care network remains held after both targeted checks. The archived Wallpaper crossing report is accepted for private processing. [Twenty-eighth fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-eight-verified-stories--2026-12-06)
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] After owner approval of the opening edition and activation, verify recurring model access and budget, actual Hetzner worker and reader permissions, delivery of an alert, and recovery from an independently retained encrypted backup. Keep the saved launch snapshot available for rollback.
