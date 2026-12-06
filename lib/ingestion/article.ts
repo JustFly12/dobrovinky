@@ -1919,6 +1919,14 @@ const mongabayIguanaCanonical = "https://news.mongabay.com/short-article/" + mon
 const mongabayIguanaResponse = "https://news.mongabay.com/short-article/2026/12/" + mongabayIguanaSlug;
 const mongabayIguanaArchive = "1178ae45aeea3e38a10a203f7f9e4fb928cd93385e559e878fdcc69d5efdb382";
 
+function mongabayArticleHeader(root: Element | undefined, visible: Element[]) {
+  const single = root && visible.find(node => node.name === "div" && hasClass(node, "single") &&
+    within(root, parent => parent === node));
+  const header = single && visible.find(node => node.parent === single && hasClass(node, "article-headline"));
+  const [title, otherTitle] = header ? visible.filter(node => node.parent === header && node.name === "h1") : [];
+  return header && title && !otherTitle ? { header, title } : undefined;
+}
+
 function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
   nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
   // The declared undated address redirects to the dated public response. The
@@ -1934,14 +1942,11 @@ function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element 
 
   const [root, otherRoot] = visible.filter(node => node.name === "article" && node.attribs.id === "post-337609" &&
     hasClass(node, "short-article") && hasClass(node, "status-publish"));
-  const single = root && visible.find(node => node.name === "div" && hasClass(node, "single") &&
-    within(root, parent => parent === node));
-  const header = single && visible.find(node => node.parent === single && hasClass(node, "article-headline"));
-  const [title, otherTitle] = header ? visible.filter(node => node.parent === header && node.name === "h1") : [];
+  const { header, title } = mongabayArticleHeader(root, visible) ?? {};
   const headline = firstText(title);
   const [schema, otherSchema] = schemas;
   const titles = headValues("og:title");
-  if (!root || otherRoot || !header || !title || otherTitle || !headline || titles.length !== 2 ||
+  if (!root || otherRoot || !header || !title || !headline || titles.length !== 2 ||
       titles.some(value => value !== headline) || !schema || otherSchema || schema["@type"] !== "Article" ||
       schema.headline !== headline || schema.url !== undefined || schema["@id"] !== mongabayIguanaCanonical + "#article" ||
       pageIdentity(schema.mainEntityOfPage) !== mongabayIguanaCanonical || typeof schema.datePublished !== "string") return undefined;
@@ -1978,6 +1983,116 @@ function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element 
   if (parts.length !== 11 || !perex || !caption?.startsWith("Banner image of ")) return undefined;
   return { root, canonical, schema, headline, perex, byline, publishedAt, omit: new Set<Element>(),
     body: { paragraphs: parts.slice(1, -1), captions: [caption], inline: [], incomplete: false } };
+}
+
+const mongabayBoliviaUrl = "https://news.mongabay.com/2026/11/in-the-bolivian-andes-indigenous-women-plant-native-trees-to-restore-water-sources/";
+const mongabayBoliviaArchive = "308492dd70dfc74ee3d06ae053b1054af384553ae4968af00dcffd5f82fb90e4";
+
+function mongabayBoliviaBody(root: Element, footer: Element, raw: string, visible: Element[]) {
+  const [summary, ...copy] = visibleChildren(root);
+  if (!summary || !hasClass(summary, "bulletpoints-wrapper") || hasDirectText(summary) || !closed(summary, raw)) return undefined;
+  const [bullets, toggle, extraSummary] = visibleChildren(summary);
+  const [list, extraList] = bullets ? visibleChildren(bullets) : [];
+  if (!bullets || !hasClass(bullets, "bulletpoints") || toggle?.attribs.id !== "expander-container" ||
+      firstText(toggle) || extraSummary || list?.name !== "ul" || extraList || hasDirectText(bullets) || hasDirectText(list) ||
+      ![bullets, toggle, list].every(node => closed(node, raw))) return undefined;
+  const items = visibleChildren(list);
+  const summaryText = items.map(firstText);
+  if (items.length !== 4 || items.some(node => node.name !== "li" || !closed(node, raw)) ||
+      !summaryText.every((text): text is string => !!text)) return undefined;
+
+  const footerIndex = copy.indexOf(footer);
+  if (footerIndex === -1) return undefined;
+  const [, comments, recommendations, extraFooter] = copy.slice(footerIndex);
+  if (comments?.name !== "span" || !hasClass(comments, "article-comments") || firstText(comments) ||
+      recommendations?.name !== "div" || recommendations.attribs["data-spotim-module"] !== "recirculation" ||
+      firstText(recommendations) || extraFooter) return undefined;
+  const [banner, citationLabel, reference, feedback] = copy.slice(footerIndex - 4, footerIndex);
+  const bannerText = firstText(banner);
+  // The saved caption begins with a literal escaped styling fragment. Its following description is substantive.
+  const bannerPrefix = "Banner image: <style=”font-weight: 400;”>";
+  const citation = firstText(reference);
+  if (!banner || !citationLabel || !reference || !feedback || ![banner, citationLabel, reference, feedback]
+    .every(node => node.name === "p" && closed(node, raw)) ||
+      !bannerText?.startsWith(bannerPrefix) || !bannerText.endsWith("Image by Benjamin Swift.") ||
+      firstText(citationLabel) !== "Citation:" || !citation?.endsWith("doi:10.5194/bg-23-4641-2026") ||
+      !firstText(feedback)?.startsWith("FEEDBACK: Use this form")) return undefined;
+
+  const paragraphs: string[] = [];
+  const captions: string[] = [];
+  const reports = copy.slice(0, footerIndex - 4);
+  for (const block of reports) {
+    if (!closed(block, raw)) return undefined;
+    if (block.name === "figure") {
+      const [image, caption, extra] = visibleChildren(block);
+      const text = firstText(caption);
+      if (image?.name !== "img" || caption?.name !== "figcaption" || extra || !hasClass(block, "wp-caption") ||
+          !visible.includes(caption) || !closed(caption, raw) || !text?.endsWith("Image by Benjamin Swift.")) return undefined;
+      captions.push(text);
+    } else {
+      const text = firstText(block);
+      if ((block.name !== "p" && block.name !== "h3") || !text) return undefined;
+      paragraphs.push(text);
+    }
+  }
+  if (paragraphs.length !== 32 || captions.length !== 5 || reports.filter(node => node.name === "h3").length !== 3) return undefined;
+  return { perex: paragraphs[0], paragraphs: [...summaryText, ...paragraphs, "Citation:", citation],
+    captions: [...captions, bannerText.slice(bannerPrefix.length)], inline: [], incomplete: false };
+}
+
+function mongabayBoliviaArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !== mongabayBoliviaArchive || html?.attribs.lang !== "en-US") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const ogPair = (property: string, expected: string) => {
+    const matches = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return matches.length === 2 && matches.every(node => node.parent === head && node.attribs.content === expected);
+  };
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== mongabayBoliviaUrl ||
+      !ogPair("og:url", mongabayBoliviaUrl) || !ogPair("og:type", "article")) return undefined;
+
+  const [root, otherRoot] = visible.filter(node => node.name === "article" && node.attribs.id === "post-336767" &&
+    hasClass(node, "status-publish") && hasClass(node, "byline-benjamin-swift"));
+  const { header, title } = mongabayArticleHeader(root, visible) ?? {};
+  const headline = firstText(title);
+  const [schema, otherSchema] = schemas;
+  if (!root || otherRoot || !header || !title || !headline || !ogPair("og:title", headline) || !schema || otherSchema ||
+      schema["@type"] !== "Article" || schema.headline !== headline || schema["@id"] !== mongabayBoliviaUrl + "#article" ||
+      pageIdentity(schema.mainEntityOfPage) !== mongabayBoliviaUrl || typeof schema.datePublished !== "string" ||
+      !ogPair("article:published_time", schema.datePublished) || hasDirectText(root) ||
+      ![root, header, title].every(node => closed(node, raw))) return undefined;
+  const publishedAt = feedDate(schema.datePublished);
+  const [date, otherDate] = visible.filter(node => node.name === "span" && hasClass(node, "date") && within(node, parent => parent === header));
+  if (publishedAt === undefined || !date || otherDate || !closed(date, raw) || firstText(date) !== "24 Nov 2026") return undefined;
+
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && node.attribs.rel === "tag" &&
+    within(node, parent => hasClass(parent, "bylines")) && within(node, parent => parent === header));
+  const byline = firstText(author);
+  if (!author || otherAuthor || byline !== "Benjamin Swift" || author.attribs.href !== "https://news.mongabay.com/by/benjamin-swift/" ||
+      !closed(author, raw)) return undefined;
+
+  const [footer, otherFooter] = visible.filter(node => node.parent === root && node.attribs.id === "single-article-footer");
+  if (!footer || otherFooter || !closed(footer, raw)) return undefined;
+  const cite = visible.find(node => node.parent === footer && node.attribs.id === "cite-article");
+  const citeText = cite && visible.find(node => node.name === "span" && node.parent === cite && hasClass(node, "crossref-doi"));
+  if (!citeText || !firstText(citeText)?.startsWith(`${byline} (2026). ${headline}.`) || !closed(citeText, raw)) return undefined;
+
+  // The reporting byline, article citation and independent syndication credit Swift.
+  // The head metadata and Yoast name the same person the article explicitly credits as editor.
+  const [namedAuthor, otherNamedAuthor] = nodes.filter(node => node.name === "meta" && node.attribs.name === "author");
+  const [editor, otherEditor] = visible.filter(node => node.name === "a" && node.attribs.rel === "author" &&
+    within(node, parent => hasClass(parent, "about-editor-translator")) && within(node, parent => parent === footer));
+  const editorCard = editor?.parent;
+  if (!namedAuthor || otherNamedAuthor || namedAuthor.parent !== head || namedAuthor.attribs.content !== "Alexandra Popescu" ||
+      authorList(schema.author) !== namedAuthor.attribs.content ||
+      pageIdentity(schema.author) !== "https://news.mongabay.com/#/schema/person/c14aa26c3455388bbf6360d0cd99c61e" ||
+      !editor || otherEditor || editor.attribs.href !== "https://news.mongabay.com/author/alexandrapopescu/" ||
+      firstText(editor) !== namedAuthor.attribs.content || !editorCard || !isElement(editorCard) ||
+      firstText(editorCard) !== "Alexandra Popescu Senior Editor - Latin America" || !closed(editorCard, raw)) return undefined;
+
+  const body = mongabayBoliviaBody(root, footer, raw, visible);
+  return body && { root, headline, perex: body.perex, byline, publishedAt, omit: new Set<Element>(), body };
 }
 
 const wallpaperCrossingUrl = "https://www.wallpaper.com/architecture/public-buildings/annenberg-wildlife-crossing-california";
@@ -2339,6 +2454,9 @@ export function extractArticle(
   const fox5Template = discovered && url.href === fox5HorsesUrl;
   const fox5 = fox5Template ? fox5HorsesArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (fox5Template && !fox5) return hold("partial-extraction");
+  const boliviaTemplate = discovered && url.href === mongabayBoliviaUrl;
+  const bolivia = boliviaTemplate ? mongabayBoliviaArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (boliviaTemplate && !bolivia) return hold("partial-extraction");
   const mongabayTemplate = discovered && url.href === mongabayIguanaResponse;
   const mongabay = mongabayTemplate ? mongabayIguanaArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (mongabayTemplate && !mongabay) return hold("partial-extraction");
@@ -2377,7 +2495,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ??
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
     regionNews ?? wral ?? dvids ?? colebrook;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
@@ -2448,7 +2566,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = fox5?.body ?? mongabay?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -2474,8 +2592,8 @@ export function extractArticle(
       return Number.isSafeInteger(count) && count > 0 ? [count] : [];
     });
     if (!marked.length && !structured.length && !counts.length) return hold("partial-extraction");
-    // Mongabay's count is for the source article, including the intro and banner caption.
-    const countedBlocks = mongabay ? [mongabay.perex, ...paragraphs, ...body.captions] : paragraphs;
+    // These Mongabay source articles include their caption text in the publisher's count.
+    const countedBlocks = mongabay ? [mongabay.perex, ...paragraphs, ...body.captions] : bolivia ? [...paragraphs, ...body.captions] : paragraphs;
     const words = countedBlocks.join(" ").split(/\s+/).length;
     if (counts.some(count => Math.abs(words - count) > Math.max(3, count * 0.1))) return hold("partial-extraction");
     if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next") &&
@@ -2500,7 +2618,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionNews || wral || dvids || colebrook ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
