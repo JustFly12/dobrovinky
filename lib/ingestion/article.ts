@@ -2792,7 +2792,7 @@ type WralArchive = {
   reporting: number;
   headings: number;
   footer: string[];
-  disclosure: string;
+  disclosure?: string;
 };
 const wralArchives = new Map<string, WralArchive>([
   ["https://www.wral.com/news/ap/0a1a3-in-cincinnati-community-orchards-grow-not-just-food-but-connection-between-neighbors-and-nature/", {
@@ -2805,6 +2805,11 @@ const wralArchives = new Map<string, WralArchive>([
     sha256: "694cae270e3682dcd20172fb8c4e9551f776f462f811c83e0e57b054e914e0d6",
     byline: "JAMES POLLARD — Associated Press", reporting: 17, headings: 0,
     footer: ["___"], disclosure: "Lilly Endowment Inc. The AP is solely responsible for this content.",
+  }],
+  ["https://www.wral.com/news/ap/38f52-tiny-bee-hotels-open-a-hidden-world-of-city-pollinators-in-south-africa/", {
+    sha256: "01d07c8a0c929b0cab8f11a0587607f6164520d67007d27dc638d1b9d224b9bc",
+    byline: "MICHELLE GUMEDE — Associated Press", reporting: 29, headings: 4,
+    footer: ["___", "AP Africa news: https://apnews.com/hub/africa"],
   }],
 ]);
 
@@ -2846,14 +2851,14 @@ function wralArchiveRelease(bytes: Buffer, raw: string, url: string, archive: Wr
       ![promotion, label, player].every(node => visible.includes(node) && closed(node, raw))) return undefined;
 
   const copy = blocks.filter(node => node.name === "p" || node.name === "h2");
-  const disclosure = copy.at(-1);
-  const footer = copy.slice(archive.reporting, -1);
+  const disclosure = archive.disclosure ? copy.at(-1) : undefined;
+  const footer = copy.slice(archive.reporting, disclosure ? -1 : undefined);
   const reporting = copy.slice(0, archive.reporting);
   const perex = firstText(reporting[0]);
   if (!perex || reporting.length !== archive.reporting || reporting.filter(node => node.name === "h2").length !== archive.headings ||
       !copy.every(node => visible.includes(node) && closed(node, raw) && firstText(node)) ||
       footer.length !== archive.footer.length || footer.some((node, index) => node.name !== "p" || firstText(node) !== archive.footer[index]) ||
-      disclosure?.name !== "p" || !firstText(disclosure)?.includes(archive.disclosure)) return undefined;
+      (archive.disclosure && (disclosure?.name !== "p" || !firstText(disclosure)?.includes(archive.disclosure)))) return undefined;
 
   // Keep the funding disclosure with the original text so editorial screening can see it.
   return { root, headline, perex, byline, publishedAt, omit: new Set([promotion, ...footer]) };
@@ -3868,7 +3873,9 @@ export function extractArticle(
     : discoveredFurniture;
   const body = kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
-  if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + 1)) return hold("partial-extraction");
+  if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
+    return hold("partial-extraction");
+  }
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
   const paragraphs = id === "the-optimist-daily"
