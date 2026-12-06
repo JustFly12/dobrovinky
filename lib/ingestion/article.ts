@@ -1631,6 +1631,72 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const mongabayIguanaSlug = "jamaica-celebrates-milestone-in-effort-to-bring-its-native-iguana-back-from-extinction/";
+const mongabayIguanaCanonical = "https://news.mongabay.com/short-article/" + mongabayIguanaSlug;
+const mongabayIguanaResponse = "https://news.mongabay.com/short-article/2026/12/" + mongabayIguanaSlug;
+const mongabayIguanaArchive = "1178ae45aeea3e38a10a203f7f9e4fb928cd93385e559e878fdcc69d5efdb382";
+
+function mongabayIguanaArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  // The declared undated address redirects to the dated public response. The
+  // independently acquired dated response is the only replay scope.
+  if (createHash("sha256").update(bytes).digest("hex") !== mongabayIguanaArchive || html?.attribs.lang !== "en-US") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const headValues = (property: string) => nodes.filter(node => node.name === "meta" && node.attribs.property === property)
+    .map(node => node.parent === head ? node.attribs.content : undefined);
+  const ogUrls = headValues("og:url");
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== mongabayIguanaCanonical ||
+      ogUrls.length !== 2 || ogUrls[0] !== mongabayIguanaCanonical || ogUrls[1] !== mongabayIguanaResponse) return undefined;
+
+  const [root, otherRoot] = visible.filter(node => node.name === "article" && node.attribs.id === "post-337609" &&
+    hasClass(node, "short-article") && hasClass(node, "status-publish"));
+  const single = root && visible.find(node => node.name === "div" && hasClass(node, "single") &&
+    within(root, parent => parent === node));
+  const header = single && visible.find(node => node.parent === single && hasClass(node, "article-headline"));
+  const [title, otherTitle] = header ? visible.filter(node => node.parent === header && node.name === "h1") : [];
+  const headline = firstText(title);
+  const [schema, otherSchema] = schemas;
+  const titles = headValues("og:title");
+  if (!root || otherRoot || !header || !title || otherTitle || !headline || titles.length !== 2 ||
+      titles.some(value => value !== headline) || !schema || otherSchema || schema["@type"] !== "Article" ||
+      schema.headline !== headline || schema.url !== undefined || schema["@id"] !== mongabayIguanaCanonical + "#article" ||
+      pageIdentity(schema.mainEntityOfPage) !== mongabayIguanaCanonical || typeof schema.datePublished !== "string") return undefined;
+
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && node.attribs.rel === "tag" &&
+    within(node, parent => hasClass(parent, "bylines")) && within(node, parent => parent === header));
+  const footer = visible.find(node => node.parent === root && node.attribs.id === "single-article-footer");
+  const editor = authorList(schema.author);
+  const editorLink = footer && editor ? visible.find(node => node.name === "a" && firstText(node) === editor &&
+    within(node, parent => parent === footer)) : undefined;
+  const byline = firstText(author);
+  const editorLabel = editorLink?.parent;
+  const dateLabels = visible.filter(node => node.name === "span" && hasClass(node, "date") && within(node, parent => parent === header));
+  const metaDates = headValues("article:published_time");
+  const publishedAt = feedDate(schema.datePublished);
+  if (!author || otherAuthor || !byline || byline === editor || !editorLink || !editorLabel || !isElement(editorLabel) ||
+      firstText(editorLabel) !== editor + " Editor" || !footer || publishedAt === undefined ||
+      metaDates.length !== 1 || metaDates[0] !== schema.datePublished || dateLabels.length !== 1 ||
+      firstText(dateLabels[0]) !== new Intl.DateTimeFormat("en-GB", {
+        timeZone: "UTC", day: "numeric", month: "short", year: "numeric",
+      }).format(publishedAt) ||
+      ![root, header, title, author, footer, editorLink].every(node => closed(node, raw)) || hasDirectText(root)) return undefined;
+
+  // Direct paragraphs are the intro, nine reporting paragraphs, then the banner credit.
+  const parts: string[] = [];
+  for (const block of root.children.filter(isElement)) {
+    if (block.name !== "p") continue;
+    const text = firstText(block);
+    if (!text || !visible.includes(block) || !closed(block, raw)) return undefined;
+    parts.push(text);
+  }
+  const perex = parts[0];
+  const caption = parts.at(-1);
+  if (parts.length !== 11 || !perex || !caption?.startsWith("Banner image of ")) return undefined;
+  return { root, canonical, schema, headline, perex, byline, publishedAt, omit: new Set<Element>(),
+    body: { paragraphs: parts.slice(1, -1), captions: [caption], inline: [], incomplete: false } };
+}
+
 const wallpaperCrossingUrl = "https://www.wallpaper.com/architecture/public-buildings/annenberg-wildlife-crossing-california";
 const wallpaperCrossingArchive = "f6767fd420bfba1e527a6499566af3bfd0b741242704ca423c73f38d279fd5c6";
 
@@ -1975,6 +2041,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const mongabayTemplate = discovered && url.href === mongabayIguanaResponse;
+  const mongabay = mongabayTemplate ? mongabayIguanaArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (mongabayTemplate && !mongabay) return hold("partial-extraction");
   const wallpaperTemplate = discovered && url.href === wallpaperCrossingUrl;
   const wallpaper = wallpaperTemplate ? wallpaperCrossingArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (wallpaperTemplate && !wallpaper) return hold("partial-extraction");
@@ -2010,7 +2079,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2043,20 +2112,22 @@ export function extractArticle(
   const canonicals = nodes.filter(e => e.name === "link" && e.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
   const canonical = canonicals[0]?.attribs.href;
   const actual = normalizeArticleUrl(url.href, route)!;
-  if (canonicals.some(e => !e.attribs.href || normalizeArticleUrl(e.attribs.href, route, url)?.href !== actual.href)) {
+  if (canonicals.some(e => e !== mongabay?.canonical &&
+      (!e.attribs.href || normalizeArticleUrl(e.attribs.href, route, url)?.href !== actual.href))) {
     return hold("article-canonical");
   }
   const language = clean(html.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (fda && language !== "en") || (!("kind" in route) && language !== route.source.language)) return hold("article-language");
-  const ogUrl = docReleaseBody?.ogUrl ?? meta("og:url");
+  const ogUrl = mongabay ? mongabayIguanaResponse : docReleaseBody?.ogUrl ?? meta("og:url");
   if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl) ||
       (ogUrl && normalizeArticleUrl(ogUrl, route, url)?.href !== actual.href))) return hold("article-metadata");
 
   if (discovered) {
     const ogType = clean(meta("og:type"))?.toLowerCase();
     if (ogType && !["article", "website", "newsarticle"].includes(ogType)) return hold("article-variant");
-    const identities = articleSchemas.flatMap(schema => [schema.url, schema.mainEntityOfPage, schema["@id"]]);
+    const identities = articleSchemas.filter(schema => schema !== mongabay?.schema)
+      .flatMap(schema => [schema.url, schema.mainEntityOfPage, schema["@id"]]);
     if (identities.map(pageIdentity).some(identity =>
       identity && identity !== whyy?.legacyIdentity && !(irozhlas && identity === irozhlasGenericPageIdentity) &&
       normalizeArticleUrl(identity, route, url)?.href !== actual.href)) {
@@ -2078,7 +2149,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = mongabay?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -2102,7 +2173,9 @@ export function extractArticle(
       return Number.isSafeInteger(count) && count > 0 ? [count] : [];
     });
     if (!marked.length && !structured.length && !counts.length) return hold("partial-extraction");
-    const words = paragraphs.join(" ").split(/\s+/).length;
+    // Mongabay's count is for the source article, including the intro and banner caption.
+    const countedBlocks = mongabay ? [mongabay.perex, ...paragraphs, ...body.captions] : paragraphs;
+    const words = countedBlocks.join(" ").split(/\s+/).length;
     if (counts.some(count => Math.abs(words - count) > Math.max(3, count * 0.1))) return hold("partial-extraction");
     if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next") &&
         e !== pensoft?.adjacentNext && e !== whyy?.adjacentNext)) return hold("partial-extraction");
@@ -2126,7 +2199,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
