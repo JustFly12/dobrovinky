@@ -34,6 +34,16 @@ describe("articles from newly discovered publishers", () => {
     expect(run(article(`<article>${markup}</article>`, schema({ articleBody: paragraphs.join(" ") })))).toMatchObject({kind: "whole", original: { paragraphs }});
   });
 
+  it("uses the public-radio article body without neighboring page furniture", () => {
+    const body = `<div class="ArtP-articleBody">${markup}</div>`;
+    const page = article(`<article class="ArtP-mainContent"><p>Share or listen.</p>${body}<p>More announcements.</p></article>`);
+    expect(run(page)).toMatchObject({ kind: "whole", original: { paragraphs } });
+    expect(run(article(`<article>${body}</article>`))).toEqual({ kind: "hold", reason: "partial-extraction" });
+    expect(run(article(`<article class="ArtP-mainContent">${body}${body}</article>`)).kind).toBe("hold");
+    const continuation = article(`<article class="ArtP-mainContent">${body}<a href="?page=2" rel="next">Next page</a></article>`);
+    expect(run(continuation).kind).toBe("hold");
+  });
+
   it.each([
     article(`<div itemprop="articleBody">${markup}</div>`, '<meta property="og:type" content="video.other">'),
     article(`<div itemprop="articleBody">${markup}</div>`, schema({ mainEntityOfPage: { "@id": "/a-different-story" } })),

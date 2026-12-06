@@ -32,7 +32,9 @@ function excluded(e: Element) {
 // A body marker must describe the article itself, independently of the publisher's hostname.
 function markedBody(element: Element) {
   return (element.attribs.itemprop ?? "").split(/\s+/).includes("articleBody") ||
-    [element.attribs.id, ...classes(element)].some(value => value && /^(?:article[-_]?body|articlepage-articlebody|story[-_]body)$/i.test(value));
+    [element.attribs.id, ...classes(element)].some(value => value && /^(?:article[-_]?body|articlepage-articlebody|story[-_]body)$/i.test(value)) ||
+    (element.name === "div" && hasClass(element, "ArtP-articleBody") &&
+      !!within(element, parent => parent.name === "article" && hasClass(parent, "ArtP-mainContent")));
 }
 
 function discoveredFurniture(element: Element) {
