@@ -90,4 +90,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-058 | 2026-12-06 | The owner approved additional verifiable publishers for the December 6 opening when the five direct feeds run short. Keep Reddit first and use the five-feed backlog where eligible. The same source, full-text, Czech, media, reader and spending checks apply. No new recurring source setup or scheduler activation is covered. | [Opening progress](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#50-story-opening-target--2026-12-06) |
 
+| D-059 | 2026-12-06 | Apply publisher republication terms to the opening reader. Keep complete source text for private verification. If the reader cannot meet the terms for displaying an original, show the independently phrased verified Czech reporting with a direct publisher link. The MIT News originals use this presentation because the reader cannot render the required linked reprint notice. | [Nine-story cutover](docs/tasks/T-504-hetzner-readiness.md#d-057-nine-verified-stories--2026-12-06) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
