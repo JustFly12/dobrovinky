@@ -1631,6 +1631,119 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const teAoNewsArchives = new Map([
+  ["https://www.teaonews.co.nz/2026/12/06/pacific-treasures-come-to-life-in-books-for-little-hands/", {
+    sha256: "1d4fd928d998c9d5fc387f4e38ef166b1b093b3f25cebfd20f9de974820e21e0", blocks: 26,
+  }],
+  ["https://www.teaonews.co.nz/2026/12/05/more-than-400-native-freshwater-mussels-found-in-stream-near-porangahau/", {
+    sha256: "76c8b7fa99a586a9ca9af3e0f4a15df878e259a21d8cba0cf87ef3420765b958", blocks: 27,
+  }],
+]);
+
+type TeAoContentBlock = { type?: string; content?: string; level?: number; caption?: string };
+type TeAoArticleState = {
+  type?: string;
+  language?: string;
+  canonical_website?: string;
+  canonical_url?: string;
+  website_url?: string;
+  headlines?: { basic?: string };
+  description?: { basic?: string };
+  credits?: { by?: { name?: string; type?: string }[] };
+  first_publish_date?: string;
+  publish_date?: string;
+  display_date?: string;
+  last_updated_date?: string;
+  content_elements?: TeAoContentBlock[];
+  promo_items?: { basic?: { caption?: string } };
+};
+
+function teAoArticleState(nodes: Element[]): TeAoArticleState | undefined {
+  const [script, otherScript] = nodes.filter(node => node.name === "script" && node.attribs.id === "fusion-metadata");
+  const data = script?.children.find(node => node.type === "text")?.data;
+  if (!script || otherScript || script.attribs.type !== "application/javascript" || !data || data.length > 200_000) return undefined;
+  // Only decode the JSON assignment. Other page state contains recommendations and scripts.
+  const prefix = ";Fusion.globalContent=";
+  const suffix = ";Fusion.globalContentConfig=";
+  const start = data.indexOf(prefix);
+  const end = data.indexOf(suffix, start + prefix.length);
+  if (start === -1 || end === -1 || data.lastIndexOf(prefix) !== start) return undefined;
+  try { return JSON.parse(data.slice(start + prefix.length, end)); } catch { return undefined; }
+}
+
+function teAoArticleBody(root: Element, lead: Element, visible: Element[], raw: string,
+  content: TeAoContentBlock[], leadCaption: string) {
+  const [leadCaptionNode, otherLeadCaption] = visible.filter(node => node.name === "figcaption" && within(node, parent => parent === lead));
+  if (!leadCaptionNode || otherLeadCaption || firstText(leadCaptionNode) !== leadCaption || !closed(leadCaptionNode, raw)) return undefined;
+  const rendered = root.children.filter(isElement);
+  if (rendered.length !== content.length || hasDirectText(root)) return undefined;
+
+  const paragraphs: string[] = [];
+  const captions = [leadCaption];
+  for (const [index, node] of rendered.entries()) {
+    const block = content[index];
+    if (!block || !visible.includes(node) || !closed(node, raw)) return undefined;
+    if (block.type === "image") {
+      const [image, caption, extra] = visibleChildren(node);
+      const text = firstText(caption);
+      if (node.name !== "figure" || !hasClass(node, "b-article-body__image") || image?.name !== "img" ||
+          caption?.name !== "figcaption" || extra || !text || text !== block.caption || !closed(caption, raw)) return undefined;
+      captions.push(text);
+    } else {
+      const text = firstText(node);
+      const paragraph = block.type === "text" && node.name === "p" && hasClass(node, "c-paragraph");
+      const heading = block.type === "header" && block.level === 3 && node.name === "h3" && hasClass(node, "b-article-body__h3");
+      if ((!paragraph && !heading) || !text || typeof block.content !== "string" || safeText(block.content) !== text) return undefined;
+      paragraphs.push(text);
+    }
+  }
+  if (paragraphs.at(-1) !== "LDR is local body journalism co-funded by RNZ and NZ On Air.") return undefined;
+  return { paragraphs, captions, inline: [], incomplete: false };
+}
+
+function teAoNewsArchiveRelease(bytes: Buffer, raw: string, url: URL, archive: { sha256: string; blocks: number },
+  html: Element | undefined, nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !== archive.sha256 || html?.attribs.lang !== "en") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const og = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== url.href ||
+      og("og:url") !== url.href || og("og:type") !== "article" || og("og:site_name") !== "Te Ao Māori News") return undefined;
+
+  const [root, otherRoot] = visible.filter(node => node.name === "article" && hasClass(node, "b-article-body"));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  const [lead, otherLead] = visible.filter(node => node.parent === root?.parent && hasClass(node, "b-lead-art"));
+  const [author, otherAuthor] = visible.filter(node => node.name === "span" && hasClass(node, "default__UnlinkedAuthor-sc-xecv04-4") &&
+    within(node, parent => parent === root?.parent));
+  if (!root || otherRoot || !title || otherTitle || title.parent !== root.parent || !lead || otherLead || !author || otherAuthor ||
+      ![root, title, lead, author].every(node => closed(node, raw))) return undefined;
+
+  const [schema, otherSchema] = schemas;
+  const state = teAoArticleState(nodes);
+  const headline = firstText(title);
+  const byline = firstText(author);
+  const publishedAt = typeof schema?.datePublished === "string" ? feedDate(schema.datePublished) : undefined;
+  const [stateAuthor, otherStateAuthor] = state?.credits?.by ?? [];
+  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || pageIdentity(schema.mainEntityOfPage) !== url.href ||
+      schema.inLanguage !== html.attribs.lang || !state || state.type !== "story" || state.language !== html.attribs.lang ||
+      state.canonical_website !== "teaomaori" || state.canonical_url !== url.pathname || state.website_url !== url.pathname ||
+      !headline || headline !== og("og:title") || headline !== schema.headline || headline !== state.headlines?.basic ||
+      !byline || byline !== og("og:author") || byline !== authorList(schema.author) || stateAuthor?.type !== "author" ||
+      stateAuthor.name !== byline || otherStateAuthor || publishedAt === undefined || state.last_updated_date !== schema.dateModified ||
+      [state.first_publish_date, state.publish_date, state.display_date].some(date => date !== schema.datePublished)) return undefined;
+
+  const content = state.content_elements;
+  const leadCaption = state.promo_items?.basic?.caption;
+  if (!Array.isArray(content) || content.length !== archive.blocks || typeof leadCaption !== "string" || !leadCaption) return undefined;
+  const body = teAoArticleBody(root, lead, visible, raw, content, leadCaption);
+  const perex = body?.paragraphs[0];
+  if (!body || !perex || perex !== state.description?.basic || perex !== schema.description || perex !== og("og:description")) return undefined;
+  return { root, headline, perex, byline, publishedAt, omit: new Set<Element>(), body };
+}
+
 const colebrookEasementUrl = "https://www.savethesound.org/stay-informed/press-releases/3800-acres-at-colebrook-reservoir-permanently-protected/";
 const colebrookEasementArchive = "752ca49bce34a54616b8d8427f559f2ed34dbc55545eeb61b995373f3d10da00";
 
@@ -2439,6 +2552,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const teAoArchive = discovered ? teAoNewsArchives.get(url.href) : undefined;
+  const teAo = teAoArchive ? teAoNewsArchiveRelease(bytes, raw, url, teAoArchive, html, nodes, visible, schemas) : undefined;
+  if (teAoArchive && !teAo) return hold("partial-extraction");
   const colebrookTemplate = discovered && url.href === colebrookEasementUrl;
   const colebrook = colebrookTemplate ? colebrookEasementArchiveRelease(bytes, raw, html, nodes, visible) : undefined;
   if (colebrookTemplate && !colebrook) return hold("partial-extraction");
@@ -2496,7 +2612,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2566,7 +2682,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -2618,7 +2734,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || fox5 || regionNews || wral || dvids || colebrook || teAo ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
