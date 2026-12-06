@@ -1631,6 +1631,62 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const wralOrchardsUrl = "https://www.wral.com/news/ap/0a1a3-in-cincinnati-community-orchards-grow-not-just-food-but-connection-between-neighbors-and-nature/";
+const wralOrchardsArchive = "29872cdf1069f3b54d7aa2db5485e2e4508d3b7f87c89f6da3c754d2baea887b";
+
+function wralOrchardsArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  // The WRAL video module and AP's social footer were identified in this response only.
+  if (createHash("sha256").update(bytes).digest("hex") !== wralOrchardsArchive || html?.attribs.lang !== "en") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const headMeta = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== wralOrchardsUrl ||
+      headMeta("og:url") !== wralOrchardsUrl || headMeta("og:type") !== "article") return undefined;
+
+  const [post, otherPost] = visible.filter(node => node.name === "article" && hasClass(node, "content-wrapper") && hasClass(node, "article"));
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && hasClass(node, "article-body"));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  const [author, otherAuthor] = visible.filter(node => node.name === "div" && hasClass(node, "article-byline"));
+  if (!post || otherPost || !root || otherRoot || !title || otherTitle || !author || otherAuthor ||
+      ![root, title, author].every(node => within(node, parent => parent === post) && closed(node, raw)) ||
+      !closed(post, raw) || hasDirectText(root)) return undefined;
+
+  const [schema, otherSchema] = schemas;
+  const headline = firstText(title);
+  const byline = authorList(schema?.author);
+  const publishedAt = feedDate(headMeta("article:published_time") ?? "");
+  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || pageIdentity(schema.mainEntityOfPage) !== wralOrchardsUrl ||
+      !headline || headline !== schema.headline || headline !== headMeta("og:title") ||
+      !byline || !byline.endsWith(" — Associated Press") || firstText(author) !== `By ${byline}` || publishedAt === undefined ||
+      typeof schema.datePublished !== "string" || feedDate(schema.datePublished) !== publishedAt) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const [promotion, otherPromotion] = blocks.filter(node => node.name === "div" && hasClass(node, "exco-wrapper"));
+  const [label, player, extra] = promotion?.children.filter(isElement) ?? [];
+  if (!promotion || otherPromotion || label?.name !== "p" || firstText(label) !== "Other WRAL Top Stories" ||
+      player?.name !== "div" || !hasClass(player, "exco-player") || firstText(player) || extra || hasDirectText(promotion) ||
+      ![promotion, label, player].every(node => visible.includes(node) && closed(node, raw))) return undefined;
+
+  const copy = blocks.filter(node => node.name === "p" || node.name === "h2");
+  const [firstRule, social, secondRule, disclosure] = copy.slice(-4);
+  const reporting = copy.slice(0, -4);
+  const disclosureText = firstText(disclosure);
+  const perex = firstText(reporting[0]);
+  if (!perex || reporting.length !== 35 || reporting.filter(node => node.name === "h2").length !== 4 ||
+      !copy.every(node => visible.includes(node) && closed(node, raw) && firstText(node)) ||
+      ![firstRule, social, secondRule, disclosure].every(node => node?.name === "p") ||
+      firstText(firstRule) !== "___" || firstText(secondRule) !== "___" ||
+      firstText(social) !== "Follow Joshua A. Bickel on Instagram, Bluesky and X @joshuabickel." ||
+      !disclosureText?.includes("AP is solely responsible for all content.")) return undefined;
+
+  // Keep the funding disclosure with the original text so editorial screening can see it.
+  return { root, headline, perex, byline, publishedAt, omit: new Set([promotion, firstRule, social, secondRule]) };
+}
+
 const regionPrahaPuppetsUrl = "https://www.regionpraha.cz/zpravodajstvi/ceske-loutkarstvi-ma-svetovy-vyznam-vys-309106/";
 const regionPrahaPuppetsArchive = "a742759262695f4e6300137953f3a1c8829aa980dc5eba22072ed542d58e41ed";
 
@@ -2152,6 +2208,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const wralTemplate = discovered && url.href === wralOrchardsUrl;
+  const wral = wralTemplate ? wralOrchardsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (wralTemplate && !wral) return hold("partial-extraction");
   const regionPrahaTemplate = discovered && url.href === regionPrahaPuppetsUrl;
   const regionPraha = regionPrahaTemplate ? regionPrahaPuppetsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (regionPrahaTemplate && !regionPraha) return hold("partial-extraction");
@@ -2196,7 +2255,8 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ?? regionPraha;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ??
+    regionPraha ?? wral;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2268,7 +2328,7 @@ export function extractArticle(
     : discoveredFurniture;
   const body = fox5?.body ?? mongabay?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
-  if (body.incomplete) return hold("partial-extraction");
+  if (body.incomplete || (wral && body.paragraphs.length !== 36)) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
       /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
   const paragraphs = id === "the-optimist-daily"
@@ -2318,7 +2378,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha || wral ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
