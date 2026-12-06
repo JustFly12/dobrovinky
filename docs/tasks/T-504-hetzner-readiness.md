@@ -130,6 +130,12 @@ The Czech Sciencemag story about Ostrava’s dikofol capture study passed exact 
 
 The active read-only database digest is `02fc2f654f6f62c29a5bb27938b8e815dab2f74dafdb4cbfb507b61eaa19bad0`. The rollback is `/srv/dobrovinky-preview/fixture-fourteen-before-d057-fifteen-20261206` with digest `c82ca433152d219792e324ff20b8cb49549e0360f07481bb78cc240e495583bd`. The exact standalone fixture passed all five mobile widths, plus Czech source link, image alt, credit and removal of the unrelated publisher caption. Trusted HTTPS verified 15 clean routes, 75 WebP hashes, noindex and the legacy redirect. The daily ingestion units were absent. The upload socket remained active. [Public article](https://dobrovinky.xyz/clanek/ostravsti-chemici-pomohli-zachytit-dikofol-v-laboratori)
 
+## D-057 sixteen verified stories · 2026-12-06
+
+Penny Race’s conservation-volunteering story passed the exact Czech factual review after restoring her retirement context and correcting the partnership attribution. A fresh review passed the source-linked DOC group photograph, its five crops and an alt description without inferred identities or roles. The reader shows the Czech edition and the CC BY 4.0 DOC original.
+
+The active read-only database digest is `9da29c6b1858c1950bdaed12afc078d888d98219ba3d5639c76653b55871ab1f`. The rollback is `/srv/dobrovinky-preview/fixture-fifteen-before-d057-sixteen-20261206` with digest `02fc2f654f6f62c29a5bb27938b8e815dab2f74dafdb4cbfb507b61eaa19bad0`. All 16 clean routes, 80 WebP hashes, the legacy redirect and noindex passed trusted HTTPS. The exact local fixture passed all five mobile widths, including source, image alt, credit and the original-language switch. Daily ingestion units were absent. The upload socket remained active. [Public article](https://dobrovinky.xyz/clanek/dobrovolnice-z-wellingtonu-pomaha-obnovovat-prirodu)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
