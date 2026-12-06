@@ -2362,6 +2362,56 @@ function divernetMantaArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const moravskyKrasWinterUrl = "https://zpravyzmoravy.cz/balcarka-a-katerinska-jeskyne-nove-otevrou-i-v-zime-prohlidky-se-prizpusobi-netopyrum/";
+const moravskyKrasWinterCms = "https://zpravyzmoravy.cz/wp-json/wp/v2/posts/52337";
+
+function moravskyKrasWinterArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, moravskyKrasWinterUrl,
+    "c797c817035d7dbed579c1f7c7b473804d91f2ea846521750be154d795724654", { language: "cs" });
+  if (!meta || meta("og:site_name") !== "Zprávy z Moravy") return undefined;
+  const [cms, otherCms] = nodes.filter(node => node.name === "link" && node.attribs.rel === "alternate" &&
+    node.attribs.type === "application/json");
+  const [article, otherArticle] = visible.filter(node => node.name === "article" && node.attribs.id === "post-52337");
+  if (!cms || otherCms || cms.attribs.href !== moravskyKrasWinterCms || !article || otherArticle ||
+      !hasClass(article, "status-publish") || !closed(article, raw)) return undefined;
+  const inside = visible.filter(node => within(node, parent => parent === article));
+  const [title, otherTitle] = inside.filter(node => node.name === "h1" && hasClass(node, "entry-title"));
+  const [author, otherAuthor] = inside.filter(node => hasClass(node, "entry-meta-author"));
+  const [date, otherDate] = inside.filter(node => hasClass(node, "entry-meta-date"));
+  const [root, otherRoot] = inside.filter(node => hasClass(node, "entry-content") && node.parent === article);
+  const headline = firstText(title);
+  const byline = firstText(author);
+  const posted = meta("article:published_time");
+  const [schema, otherSchema] = schemas;
+  if (!title || otherTitle || !author || otherAuthor || !date || otherDate || !root || otherRoot || root.name !== "div" ||
+      hasDirectText(root) || ![title, author, date, root].every(node => closed(node, raw)) ||
+      !headline || `${headline} • Zprávy z Moravy` !== meta("og:title") || byline !== "ČŠ" || byline !== meta("author") ||
+      firstText(date) !== "4. 12. 2026" || posted !== "2026-12-04T10:28:07+00:00" ||
+      !schema || otherSchema || schema["@type"] !== "Article" || schema.headline !== headline ||
+      schema["@id"] !== moravskyKrasWinterUrl + "#article" || pageIdentity(schema.mainEntityOfPage) !== moravskyKrasWinterUrl ||
+      schema.datePublished !== posted || authorList(schema.author) !== byline || schema.wordCount !== 472) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const [image, share] = blocks;
+  const reporting = blocks.slice(2, 13);
+  const [like, slot, adScript, footerShare] = blocks.slice(13);
+  if (blocks.length !== 17 || image?.name !== "figure" || !hasClass(image, "entry-thumbnail") || firstText(image) ||
+      share?.name !== "div" || !hasClass(share, "mh-social-top") || firstText(share) ||
+      like?.name !== "div" || !hasClass(like, "likebtn_container") || firstText(like) ||
+      slot?.name !== "div" || firstText(slot) || adScript?.name !== "script" ||
+      footerShare?.name !== "div" || !hasClass(footerShare, "mh-social-bottom") || firstText(footerShare) ||
+      !blocks.every(node => closed(node, raw)) || !reporting.every((node, index) => inside.includes(node) &&
+        (index === 3 || index === 6 ? node.name === "h3" && hasClass(node, "wp-block-heading") :
+          node.name === "p" && hasClass(node, "wp-block-paragraph")))) return undefined;
+  const body = contentOf(reporting);
+  // The head-linked public CMS record returns these same eleven ordered blocks. Its HTML differs from Yoast's count.
+  if (body.paragraphs.at(-1) !== "autor: ČŠ, zdroj a foto: Správa jeskyní ČR" ||
+      createHash("sha256").update(JSON.stringify(body.paragraphs)).digest("hex") !==
+        "9d28bd1730bcd47682422771053afc02d77498c7e9c0aab6807693777c71bd7a") return undefined;
+  return { root, headline, perex: body.paragraphs[0], byline, publishedAt: feedDate(posted), omit: new Set<Element>(), body, schema };
+}
+
 const apZambiaRolloutUrl = "https://www.ap.org/news-highlights/spotlights/2026/a-generic-hiv-prevention-drug-arrives-in-zambia/";
 const apZambiaWireUrl = "https://apnews.com/article/generic-lenacapavir-gilead-who-prep-hiv-c3537796e84c54d60179eba3c56561e6";
 
@@ -4246,6 +4296,9 @@ export function extractArticle(
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
+  const moravskyKrasWinterTemplate = discovered && url.href === moravskyKrasWinterUrl;
+  const moravskyKrasWinter = moravskyKrasWinterTemplate ? moravskyKrasWinterArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (moravskyKrasWinterTemplate && !moravskyKrasWinter) return hold("article-template");
   const apZambiaTemplate = discovered && url.href === apZambiaRolloutUrl;
   const apZambia = apZambiaTemplate ? apZambiaRolloutArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (apZambiaTemplate && !apZambia) return hold("article-template");
@@ -4351,7 +4404,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4422,7 +4475,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4444,7 +4497,7 @@ export function extractArticle(
       : articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [structuredText(schema.articleBody)] : []);
     const renderedText = fox5 ? structuredText(paragraphs.join(" ")) : paragraphs.join(" ");
     if (structured.some(text => text !== renderedText)) return hold("partial-extraction");
-    const counts = articleSchemas.filter(schema => schema !== manu?.schema).flatMap(({ wordCount }) => {
+    const counts = articleSchemas.filter(schema => schema !== manu?.schema && schema !== moravskyKrasWinter?.schema).flatMap(({ wordCount }) => {
       if (typeof wordCount !== "number" && typeof wordCount !== "string") return [];
       const count = Number(wordCount);
       return Number.isSafeInteger(count) && count > 0 ? [count] : [];
@@ -4457,7 +4510,7 @@ export function extractArticle(
     if (nodes.some(e => (e.name === "link" || e.name === "a") && e.attribs.rel?.toLowerCase().split(/\s+/).includes("next") &&
         e !== pensoft?.adjacentNext && e !== whyy?.adjacentNext)) return hold("partial-extraction");
   }
-  const declaredLength = schemas.map(s => typeof s.wordCount === "number" ? s.wordCount : 0).reduce((max, count) => Math.max(max, count), 0);
+  const declaredLength = schemas.filter(schema => schema !== moravskyKrasWinter?.schema).map(s => typeof s.wordCount === "number" ? s.wordCount : 0).reduce((max, count) => Math.max(max, count), 0);
   if (declaredLength > 0 && paragraphs.join(" ").split(/\s+/).length < 0.82 * declaredLength) return hold("partial-extraction");
 
   const perexClass = id === "mit-news" ? "news-article--dek" : id === "reasons-to-be-cheerful" ? "subcaption" : "";
@@ -4476,7 +4529,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
