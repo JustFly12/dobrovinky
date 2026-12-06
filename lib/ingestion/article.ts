@@ -2362,6 +2362,59 @@ function divernetMantaArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const apZambiaRolloutUrl = "https://www.ap.org/news-highlights/spotlights/2026/a-generic-hiv-prevention-drug-arrives-in-zambia/";
+const apZambiaWireUrl = "https://apnews.com/article/generic-lenacapavir-gilead-who-prep-hiv-c3537796e84c54d60179eba3c56561e6";
+
+function apZambiaRolloutArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, apZambiaRolloutUrl,
+    "0deca3e1473e851817dae4cb42ee334b7c0a743d45049990bba9a2141d81f606", { language: "en-GB" });
+  if (!meta || meta("og:site_name") !== "The Associated Press") return undefined;
+  const [article, otherArticle] = visible.filter(node => node.name === "article" && hasClass(node, "spotlights"));
+  if (!article || otherArticle || !closed(article, raw)) return undefined;
+  const inside = visible.filter(node => within(node, parent => parent === article));
+  const [title, otherTitle] = inside.filter(node => node.name === "h1");
+  const [root, otherRoot] = inside.filter(node => node.name === "div" && hasClass(node, "content-container__inner"));
+  const [author, otherAuthor] = inside.filter(node => node.name === "p" && hasClass(node, "author"));
+  const [date, otherDate] = inside.filter(node => node.name === "p" && hasClass(node, "datetime"));
+  const [captionNode, otherCaption] = inside.filter(node => hasClass(node, "image-credit-content") &&
+    within(node, parent => hasClass(parent, "caption-container")));
+  const headline = firstText(title);
+  const caption = firstText(captionNode);
+  const published = meta("article:published_time");
+  const [schema, otherSchema] = schemas.filter(value => value["@type"] === "Article");
+  const [legacySchema, otherLegacy] = schemas.filter(value => value["@type"] === "NewsArticle");
+  const legacyIdentity = apZambiaRolloutUrl.replace(/^https:/, "http:");
+  // The press showcase account is distinct from the byline printed by AP and its wire customers.
+  const byline = "Laura Ungar, The Associated Press";
+  if (!title || otherTitle || !root || otherRoot || hasDirectText(root) || !author || otherAuthor || !date || otherDate ||
+      !captionNode || otherCaption || ![title, root, author, date, captionNode].every(node => closed(node, raw)) ||
+      !headline || `${headline} | The Associated Press` !== meta("og:title") ||
+      firstText(author) !== `By ${byline}` || firstText(date) !== "NOV. 25, 2026" ||
+      meta("author") !== "Dominic Hurry" || published !== "2026-11-25T15:34:18+00:00" ||
+      !schema || otherSchema || schema.headline !== headline || schema.datePublished !== published ||
+      schema["@id"] !== apZambiaRolloutUrl + "#article" || pageIdentity(schema.mainEntityOfPage) !== apZambiaRolloutUrl ||
+      authorList(schema.author) !== "Dominic Hurry" || !legacySchema || otherLegacy || legacySchema.headline !== headline ||
+      legacySchema.url !== legacyIdentity || pageIdentity(legacySchema.mainEntityOfPage) !== legacyIdentity ||
+      legacySchema.datePublished !== "2026-11-25T15:34:18Z" || authorList(legacySchema.author) !== "Dominic Hurry" ||
+      !caption?.endsWith("western Uganda, Aug. 21, 2026. (AP Photo/Hajarah Nalwadda)")) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 12 || !blocks.every(node => node.name === "p" && hasClass(node, "wp-block-paragraph") &&
+    visible.includes(node) && closed(node, raw))) return undefined;
+  const [wire, otherWire] = elements(blocks[0], node => node.name === "a" && node.attribs.href === apZambiaWireUrl);
+  const disclosure = blocks[11];
+  if (!wire || otherWire || firstText(blocks[10]) !== "___" ||
+      !firstText(disclosure)?.includes("AP Fund for Journalism and private foundations. AP is solely responsible for all content.") ||
+      !elements(disclosure, node => node.name === "a" && node.attribs.href === "https://www.ap.org/about/standards-for-working-with-outside-groups/").length) return undefined;
+  const complete = contentOf([...blocks.slice(0, 10), disclosure]);
+  const perex = complete.paragraphs[0];
+  const description = meta("og:description");
+  if (complete.paragraphs.length !== 11 || !description || !perex.startsWith(description)) return undefined;
+  const body: Content = { ...complete, captions: [caption], inline: [] };
+  return { root, headline, perex, byline, publishedAt: feedDate(published), omit: new Set<Element>(), body, legacySchema };
+}
+
 const pvMagazineSolarUrl = "https://www.pv-magazine.com/2026/11/28/germanys-solar-generation-tops-100-twh-in-2026/";
 const pvMagazineSolarOriginal = "https://www.pv-magazine.de/2026/11/27/neuer-photovoltaik-erzeugungsrekord-von-100-terawattstunden-solarstrom-erreicht/";
 
@@ -4193,6 +4246,9 @@ export function extractArticle(
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
+  const apZambiaTemplate = discovered && url.href === apZambiaRolloutUrl;
+  const apZambia = apZambiaTemplate ? apZambiaRolloutArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (apZambiaTemplate && !apZambia) return hold("article-template");
   const pvMagazineSolarTemplate = discovered && url.href === pvMagazineSolarUrl;
   const pvMagazineSolar = pvMagazineSolarTemplate ? pvMagazineSolarArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (pvMagazineSolarTemplate && !pvMagazineSolar) return hold("article-template");
@@ -4295,7 +4351,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4343,7 +4399,7 @@ export function extractArticle(
   if (discovered) {
     const ogType = clean(meta("og:type"))?.toLowerCase();
     if (ogType && !["article", "website", "newsarticle"].includes(ogType)) return hold("article-variant");
-    const identities = articleSchemas.filter(schema => schema !== mongabay?.schema)
+    const identities = articleSchemas.filter(schema => schema !== mongabay?.schema && schema !== apZambia?.legacySchema)
       .flatMap(schema => [schema.url, schema.mainEntityOfPage, schema["@id"]]);
     if (identities.map(pageIdentity).some(identity =>
       identity && identity !== whyy?.legacyIdentity && !(irozhlas && identity === irozhlasGenericPageIdentity) &&
@@ -4366,7 +4422,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4420,7 +4476,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
