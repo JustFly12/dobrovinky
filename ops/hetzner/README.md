@@ -14,11 +14,17 @@ To roll back the domain, disable `dobrovinky-cert-renew.timer`, remove `/etc/ngi
 
 ## Root reader and legacy links
 
-D-056 serves the reader at the domain root. Build the public package with `--build-arg DOBROVINKY_PREFIX_PREVIEW=0`. The current deployment rebuilt the original reader source at `d7c51ab` with the two standalone packaging changes. The default build still produces the older prefixed package. The live root image is `dobrovinky-root:d7c51ab-d056` and runs as `dobrovinky-preview-d037` on loopback port 3219, with the same read-only `/srv/dobrovinky-preview/fixture-local` bind mount. Restart that container after a coordinated fixture directory swap so Docker opens the new mount.
+D-056 serves the reader at the domain root. Build the public package with `--build-arg DOBROVINKY_PREFIX_PREVIEW=0`. The first root deployment rebuilt `d7c51ab` with two standalone packaging changes. The default build still produces the prefixed package. The root reader runs as `dobrovinky-preview-d037` on loopback port 3219 with `/srv/dobrovinky-preview/fixture-local` mounted read-only. Restart the active container after a coordinated fixture directory swap so Docker opens the new mount.
 
 Install [the legacy redirect snippet](domain/dobrovinky-legacy-paths.conf) in `/etc/nginx/snippets/` and [the IP reader include](domain/dobrovinky-ip-reader.conf) as `/etc/nginx/snippets/dobrovinky-preview.conf`. The IP host includes its existing authenticated upload location separately. The public domain proxies to the root reader and denies internal API routes. Legacy reader URLs temporarily redirect to the corresponding clean domain paths and preserve query strings.
 
 To roll back D-056 while the retained deployment still matches the approved fixture, start `dobrovinky-preview-d053-rollback` on port 3218. Restore `dobrovinky.xyz.before` and `dobrovinky-preview.before` from `/var/backups/nginx/dobrovinky-d056-2026-12-06/` to the domain site and IP reader include. Run `nginx -t`, reload Nginx, and verify both prefixed reader URLs and the IP upload and Wrapped authentication. If the fixture was replaced, verify its compatibility and digest before starting the retained reader. Restore the canonical container name to the running reader after validation.
+
+### T-208 reader branding release
+
+On 2026-12-06 at 16:21 Prague the owner-authorized D-060 release rebuilt the D-056 source basis with the four branding files from `9234cab`. The image `dobrovinky-root:t208-9234cab` has ID `sha256:6f945c8f43fef38a22df877cac8235661a1571cb91873131a2d2da49dffbde6f`. Docker container `9b8a2c8c23c907121b24accc43dd8df92b66241e9f61ebd238e4dc4a7da5bcb7` took the canonical name. The exact image passed five mobile widths on the 16-story fixture. Trusted HTTPS verified branding, the 16 article routes, 80 WebP digests and the legacy redirect. Check the current container ID before reusing a fixture cutover script.
+
+The D-056 root container `00b17c2f0f3f4b052bef488f33ab4658aff533313315b4ee15ac67459831222a` is retained stopped as `dobrovinky-preview-d056-before-t208`. For an image rollback, verify both container IDs and the active fixture digest and compatibility. Stop and rename the T-208 container, rename the retained D-056 root container to `dobrovinky-preview-d037`, and start it. Verify the clean public root, feed, article and WebP checks again. The fixture and Nginx routing stay in place during this image rollback.
 
 ## Build from a reviewed commit
 
