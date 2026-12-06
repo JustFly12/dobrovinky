@@ -2953,6 +2953,74 @@ function npcaPupfishArchive(bytes: Buffer, raw: string, html: Element | undefine
   return { root, headline, perex, byline, publishedAt: englishDateOnly("2026", "December", "3"), omit: new Set<Element>(), body };
 }
 
+const peopleGoldmanUrl = "https://people.com/69-year-old-mom-graduates-law-school-nearly-50-years-after-dropping-out-exclusive-12268508";
+
+function peopleGoldmanArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, peopleGoldmanUrl,
+    "d6c33e06ab477a901b89656e6bc5527cde6a494681d5d69e699dfb05804d1396");
+  if (!meta || meta("og:site_name") !== "People.com" || meta("article:section") !== "People") return undefined;
+  const [post, otherPost] = visible.filter(node => node.name === "article" && node.attribs.id === "people-article--sc_1-0");
+  if (!post || otherPost || !closed(post, raw)) return undefined;
+  const inPost = (node: Element) => within(node, parent => parent === post);
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && node.attribs.id === "mntl-sc-page_1-0" &&
+    hasClass(node, "structured-content") && inPost(node));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1" && inPost(node));
+  const [deck, otherDeck] = visible.filter(node => node.name === "p" && hasClass(node, "article-subheading") && inPost(node));
+  const [date, otherDate] = visible.filter(node => hasClass(node, "mntl-attribution__item-date") && inPost(node));
+  const authors = visible.filter(node => node.name === "a" && hasClass(node, "mntl-attribution__item-name") && inPost(node) &&
+    within(node, parent => hasClass(parent, "mntl-bylines__item")) &&
+    !within(node, parent => hasClass(parent, "mntl-author-tooltip")));
+  const headline = firstText(title);
+  // The head description gives the wrong month for graduation. Retain the publisher's visible quote deck.
+  const perex = firstText(deck);
+  const byline = authors.map(firstText).join(", ");
+  if (!root || otherRoot || !title || otherTitle || !deck || otherDeck || !date || otherDate || !headline || !perex ||
+      authors.length !== 2 || byline !== "Toria Sheffield, Nicholas Rice" || hasDirectText(root) ||
+      ![root, title, deck, date, ...authors].every(node => closed(node, raw)) ||
+      authors.some((author, index) => !within(author, parent => parent.attribs.id === `mntl-bylines__item_${index + 1}-0`))) return undefined;
+
+  const [schema, otherSchema] = schemas;
+  const timestamp = "2026-11-22T18:00:00-05:00";
+  if (!schema || otherSchema || !Array.isArray(schema["@type"]) || schema["@type"].length !== 1 || schema["@type"][0] !== "Article" ||
+      pageIdentity(schema.mainEntityOfPage) !== peopleGoldmanUrl || schema.headline !== headline || meta("og:title") !== headline ||
+      !Array.isArray(schema.author) || schema.author.length !== 2 || authorList(schema.author) !== byline ||
+      schema.author.some((author, index) => author?.["@type"] !== "Person" || author.url !== authors[index].attribs.href) ||
+      schema.datePublished !== timestamp || schema.dateModified !== timestamp ||
+      firstText(date) !== "Published on November 22, 2026 06:00PM EST" ||
+      typeof schema.description !== "string" || schema.description !== meta("og:description")) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 79 || blocks.some((node, index) => node.attribs.id !== `mntl-sc-block_${index + 1}-0` || !closed(node, raw))) return undefined;
+  const [summary, vip, related] = [blocks[0], blocks[18], blocks[44]];
+  const reporting = blocks.filter(node => node.name === "p");
+  const inlineMedia = [12, 26, 31, 36, 55, 66].map(index => blocks[index - 1]);
+  const ads = blocks.filter(node => ![summary, vip, related, ...reporting, ...inlineMedia].includes(node));
+  const vipLinks = elements(vip, node => node.name === "a");
+  const relatedLinks = elements(related, node => node.name === "a" && hasClass(node, "midcirc-card"));
+  if (!hasClass(summary, "theme-needtoknow") || !hasClass(vip, "theme-peoplevip") ||
+      !hasClass(related, "people-sc-block-spotlight--mid-circ") || !firstText(related)?.startsWith("Related Stories") ||
+      relatedLinks.length !== 2 || !firstText(vip)?.startsWith("VIPs Get More") ||
+      vipLinks.length !== 1 || firstText(vipLinks[0]) !== "Subscribe Now" ||
+      !vipLinks[0].attribs.href?.startsWith("https://people.com/vip-12025399?") ||
+      ads.length !== 35 || !ads.every(node => node.name === "div" && hasClass(node, "mntl-sc-block-adslot") && !firstText(node)) ||
+      reporting.length !== 35 || !reporting.every(node => hasClass(node, "mntl-sc-block-html") && visible.includes(node)) ||
+      !inlineMedia.every(node => node.name === "figure" && hasClass(node, "people-sc-block-image") && visible.includes(node))) return undefined;
+
+  const bullets = elements(summary, node => node.name === "li" && within(node, parent => hasClass(parent, "mntl-sc-block-universal-callout__body")));
+  if (bullets.length !== 3 || !bullets.every(node => visible.includes(node) && closed(node, raw))) return undefined;
+  const captions = elements(post, node => node.name === "figcaption" && visible.includes(node));
+  if (captions.length !== 7 || !hasClass(captions[0], "primary-image__figcap") || within(captions[0], parent => parent === root) ||
+      !captions.every((caption, index) => closed(caption, raw) &&
+        (index === 0 ? firstText(caption)?.endsWith("Courtesy of Bonnie Goldman (2)") :
+          within(caption, parent => parent === inlineMedia[index - 1]) &&
+          firstText(caption)?.endsWith("Courtesy of Bonnie Goldman")))) return undefined;
+
+  const body = contentOf([...bullets, ...reporting, ...captions]);
+  if (body.paragraphs.length !== 38 || body.captions.length !== 7) return undefined;
+  return { root, headline, perex, byline, publishedAt: Date.parse(timestamp), omit: new Set<Element>(), body };
+}
+
 const ewColumbusUrl = "https://ew.com/macaulay-culkin-thanks-home-alone-director-for-treating-him-with-respect-as-kid-12327937";
 
 function ewColumbusArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
@@ -4670,6 +4738,9 @@ export function extractArticle(
   const bbc = bbcInternational ? bbcInternationalArchive(bytes, raw, url, bbcInternational, html, nodes, visible, schemas)
     : bbcArchive ? bbcArchiveRelease(bytes, raw, url.href, bbcArchive, html, nodes, visible, schemas) : undefined;
   if ((bbcArchive || bbcInternational) && !bbc) return hold("partial-extraction");
+  const peopleTemplate = discovered && url.href === peopleGoldmanUrl;
+  const peopleGoldman = peopleTemplate ? peopleGoldmanArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (peopleTemplate && !peopleGoldman) return hold("partial-extraction");
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
@@ -4796,7 +4867,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4867,7 +4938,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4923,7 +4994,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
@@ -4933,8 +5004,8 @@ export function extractArticle(
       Object.assign(lead, { caption, credit, alt: clean(featured.attribs.alt) });
     }
   }
-  // The Sheffield report prints the same credit at its lead and in-body photo positions.
-  const captions = sheffield ? body.captions : [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
+  // These exact archives repeat the same credit across separate photo positions.
+  const captions = sheffield || peopleGoldman ? body.captions : [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
     ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
