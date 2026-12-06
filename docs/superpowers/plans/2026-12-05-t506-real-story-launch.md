@@ -206,6 +206,10 @@ The main work is turning saved candidates into verified editions. The reader, qu
 
 - WHYY archival extraction at `556411e` now recognizes the exact Atlantic City filtration article discovered via Reddit. The ordinary gateway observed the publisher's second-page pointer returning a redirect to the first page. The exact bound replay retains 17 paragraphs and two captions. Further changed captures hold. Any Czech edition must distinguish the laboratory test rate from the unreported performance of the installed units. A credited GAO contextual photograph passed all five offline crops. [Extractor test](../../../tests/ingestion/whyy-opening-template.test.ts)
 
+- Leicester's Stokes Wood walking and cycling path passed the second targeted Czech check and independent source and credited-image review. The Czech edition links to the original. The exact T-209 local fixture and all 23 trusted HTTPS article routes and 115 WebPs verified. Five released stories are from Reddit. WHYY microplastics stayed private after both targeted Czech checks, including the inherited misspelling of a founder's name. Opening exposure was $2.835638 before the WBUR continuation. [Twenty-third fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-three-verified-stories--2026-12-06)
+
+- Exact WBUR Santa Camp extraction at `b53546e` passed independent review and 807 enabled tests. It retains the whole saved web essay with source captions, while the separate 447-second interview and source photos remain outside the extracted story. Jon Sullivan's contextual image passed offline cropping. The private screening and Czech checks run separately. [Extractor test](../../../tests/ingestion/wbur-opening-template.test.ts)
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] After owner approval of the opening edition and activation, verify recurring model access and budget, actual Hetzner worker and reader permissions, delivery of an alert, and recovery from an independently retained encrypted backup. Keep the saved launch snapshot available for rollback.
