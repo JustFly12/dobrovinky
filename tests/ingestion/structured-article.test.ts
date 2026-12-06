@@ -30,7 +30,39 @@ const runDoc = (page: string, pageUrl = docUrl) => extractArticle(Buffer.from(pa
   ...route, canonicalUrl: pageUrl.href, publisher: { ...route.publisher, domain: pageUrl.hostname },
 });
 
+const npsUrl = new URL("https://www.nps.gov/pais/learn/news/library-garden.htm");
+const npsDate = "News Release Date: November 9, 2026 Contact: U.S. Fish &amp; Wildlife Service Contact: National Park Service";
+const npsEnd = "<p>-FWS &amp; NPS-</p><p>The U.S. Fish and Wildlife Service works with others to conserve wildlife.</p>" +
+  "<p>About the National Park Service. Public lands are open.</p><p>RSS Feed | What is RSS?</p>";
+const npsPage = (body = `<p>${npsDate}</p>${markup}${npsEnd}`, pageUrl = npsUrl.href) =>
+  `<html lang="en"><head><meta property="og:url" content="${pageUrl}"></head><body>` +
+  '<main><div class="ColumnMain"><h2 class="super-header">News Release</h2><h1 class="page-title">Library garden</h1>' +
+  '<figure class="nps-news-release__image"><img src="/pais/learn/news/images/library.jpg"><figcaption>Garden at harvest.</figcaption></figure>' +
+  `<div class="usa-prose nps-news-release__body">${body}</div></div></main></body></html>`;
+const runNps = (page: string) => extractArticle(Buffer.from(page), npsUrl, {
+  ...route, canonicalUrl: npsUrl.href, publisher: { ...route.publisher, domain: npsUrl.hostname },
+});
+
 describe("articles from newly discovered publishers", () => {
+  it("extracts the visible narrative, attribution and figures of a joint NPS release", () => {
+    expect(runNps(npsPage())).toMatchObject({ kind: "whole", original: {
+      headline: "Library garden", perex: paragraphs[0], paragraphs, captions: ["Garden at harvest."],
+      byline: "U.S. Fish & Wildlife Service and National Park Service", publishedAt: Date.parse("2026-11-09"),
+    } });
+  });
+
+  it.each([
+    ["missing agency boundary", npsPage().replace("-FWS &amp; NPS-", "Report continues")],
+    ["reporting after the agency boundary", npsPage().replace(npsEnd, npsEnd + "<p>New reporting follows.</p>")],
+    ["invalid calendar date", npsPage().replace("November 9", "November 31")],
+    ["different canonical story", npsPage(undefined, "https://www.nps.gov/pais/learn/news/other.htm")],
+    ["competing story identity", npsPage().replace("</head>", '<meta name="og:url" content="/other.htm"></head>')],
+    ["competing visible story body", npsPage().replace("</main>", `<article><div itemprop="articleBody">${markup}</div></article></main>`)],
+    ["reporting next to the release", npsPage().replace("</div></main>", '<div class="ArticleTextGroup">More reporting follows.</div></div></main>')],
+  ])("holds a joint NPS release with %s", (_, page) => {
+    expect(runNps(page).kind).toBe("hold");
+  });
+
   it("extracts a DOC media release from its visible title, intro, attribution and narrative boundary", () => {
     const extraMetadata = '<meta name="author" content="Metadata Writer">' +
       '<meta property="article:published_time" content="2026-11-25">';

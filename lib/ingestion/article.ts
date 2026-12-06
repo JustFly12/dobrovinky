@@ -335,6 +335,50 @@ function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Ele
   return { headline, perex, byline, publishedAt, root, omit, ogUrl };
 }
 
+const npsReleasePath = /^\/[a-z]{4}\/learn\/news\/[a-z0-9-]+\.htm$/;
+
+function npsRelease(raw: string, html: Element | undefined, nodes: Element[], visible: Element[]) {
+  const bodies = visible.filter(node => node.name === "div" && hasClass(node, "nps-news-release__body"));
+  if (bodies.length !== 1) return undefined;
+  const [root] = bodies;
+  const column = visible.find(node => hasClass(node, "ColumnMain") && within(root, parent => parent === node));
+  if (!column || !closed(column, raw) || !closed(root, raw) ||
+      root.children.some(node => node.type === "text" && whitespace(node.data))) return undefined;
+  const inside = visible.filter(node => within(node, parent => parent === column));
+  const titles = inside.filter(node => node.name === "h1");
+  if (titles.length !== 1 || !hasClass(titles[0], "page-title") ||
+      visible.some(node => node !== titles[0] && node.name === "h1" || node !== root && markedBody(node)) ||
+      !inside.some(node => node.name === "h2" && hasClass(node, "super-header") && firstText(node) === "News Release")) return undefined;
+  const identities = nodes.filter(node => node.name === "meta" &&
+    [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes("og:url"));
+  const [identity] = identities;
+  if (identities.length !== 1 || identity.attribs.property !== "og:url" ||
+      !identity.parent || !isElement(identity.parent) || identity.parent.name !== "head" ||
+      identity.parent.parent !== html || !clean(identity.attribs.content)) return undefined;
+
+  const blocks = visibleChildren(root);
+  if (blocks.some(node => node.name !== "p" || !closed(node, raw))) return undefined;
+  const boundary = blocks.findIndex(node => firstText(node) === "-FWS & NPS-");
+  if (boundary < 3 || boundary !== blocks.length - 4) return undefined;
+  const [fws, nps, rss] = blocks.slice(boundary + 1).map(firstText);
+  if (!fws?.startsWith("The U.S. Fish and Wildlife Service works with others ") ||
+      !nps?.startsWith("About the National Park Service.") || rss !== "RSS Feed | What is RSS?") return undefined;
+  const metadata = firstText(blocks[0])?.match(/^News Release Date: ([A-Za-z]+) (\d{1,2}), (\d{4}) Contact: U\.S\. Fish & Wildlife Service Contact: National Park Service$/);
+  const publishedAt = metadata && docReleaseDate(`Date: ${metadata[2]} ${metadata[1]} ${metadata[3]}`);
+  const headline = firstText(titles[0]);
+  const perex = firstText(blocks[1]);
+  if (!headline || !perex || publishedAt === undefined) return undefined;
+  const adjacentMedia = inside.filter(node => hasClass(node, "ArticleTextGroup"));
+  const adjacentContent = contentOf(adjacentMedia, discoveredFurniture);
+  if (adjacentContent.incomplete || adjacentContent.paragraphs.length ||
+      inside.some(node => ["p", "blockquote"].includes(node.name) &&
+        !within(node, parent => parent === root || parent.name === "figcaption"))) return undefined;
+  const inline = inside.filter(node => node.name === "figure" && closed(node, raw) &&
+    (hasClass(node, "nps-news-release__image") || adjacentContent.inline.includes(node)));
+  return { headline, perex, publishedAt, byline: "U.S. Fish & Wildlife Service and National Park Service",
+    root, omit: new Set([blocks[0], ...blocks.slice(boundary)]), inline };
+}
+
 function authorList(author: unknown) {
   const values = Array.isArray(author) ? author : [author];
   const names = values.flatMap(value => {
@@ -467,8 +511,12 @@ export function extractArticle(
   const headlines = visible.filter(node => node.name === "h1");
   const docTemplate = discovered && url.origin === "https://www.doc.govt.nz" && docReleasePath.test(url.pathname) &&
     nodes.some(node => node.name === "doc-page-title" || node.name === "doc-content-box");
-  const release = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
-  if (docTemplate && !release) return hold("article-template");
+  const npsTemplate = discovered && url.origin === "https://www.nps.gov" && npsReleasePath.test(url.pathname) &&
+    nodes.some(node => hasClass(node, "nps-news-release__body"));
+  const nps = npsTemplate ? npsRelease(raw, html, nodes, visible) : undefined;
+  const docReleaseBody = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
+  const release = nps ?? docReleaseBody;
+  if ((docTemplate || npsTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
     ? headlines.find(node => within(node, parent => parent === newScienceBody.parent))
@@ -503,7 +551,7 @@ export function extractArticle(
   const language = clean(html.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (!("kind" in route) && language !== route.source.language)) return hold("article-language");
-  const ogUrl = release?.ogUrl ?? meta("og:url");
+  const ogUrl = docReleaseBody?.ogUrl ?? meta("og:url");
   if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl) ||
       (ogUrl && normalizeArticleUrl(ogUrl, route, url)?.href !== actual.href))) return hold("article-metadata");
 
@@ -554,7 +602,7 @@ export function extractArticle(
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
   const publishedAt = release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
-  const figures = candidates(visible, body.inline, url, route, imageHint(meta("og:image"), url, route));
+  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, imageHint(meta("og:image"), url, route));
   const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
