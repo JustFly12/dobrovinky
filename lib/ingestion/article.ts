@@ -1685,8 +1685,8 @@ const firstAlertForestUrl = "https://www.firstalert4.com/2026/12/03/ice-skating-
 const govUkCrayfishUrl = "https://www.gov.uk/government/news/lifeline-for-native-crayfish-as-facility-helps-expand-populations";
 
 function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: Element[], url: string, digest: string,
-  { language = "en", ogType = "article", relativeOgPath }: { language?: string; ogType?: string; relativeOgPath?: string } = {}) {
-  if (createHash("sha256").update(bytes).digest("hex") !== digest || html?.attribs.lang !== language) return undefined;
+  { language = "en", ogType = "article", relativeOgPath }: { language?: string | null; ogType?: string; relativeOgPath?: string } = {}) {
+  if (!html || createHash("sha256").update(bytes).digest("hex") !== digest || html.attribs.lang !== (language ?? undefined)) return undefined;
   const [head, extraHead] = nodes.filter(node => node.name === "head" && node.parent === html);
   const [canonical, extraCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
   const meta = (key: string) => {
@@ -1697,6 +1697,63 @@ function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: E
   if (!head || extraHead || extraCanonical || !matchingCanonical ||
       meta("og:url") !== (relativeOgPath ?? url) || meta("og:type") !== ogType) return undefined;
   return meta;
+}
+
+const tyeeBluebirdsUrl = "https://thetyee.ca/News/2026/09/16/Bluebirds-Extinct-Vancouver-Island-Now-Back/";
+
+function tyeeBluebirdsArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, tyeeBluebirdsUrl,
+    "98d55950b16929584ed47f043e9f3476191dcbe87af1db39ca40878ad9c2393f", { language: null });
+  if (!meta || meta("og:site_name") !== "The Tyee" || meta("DC.publisher") !== "The Tyee" ||
+      meta("DC.identifier") !== tyeeBluebirdsUrl || meta("DC.language") !== "English" ||
+      meta("article:content_tier") !== "free" || meta("article:opinion") !== "false") return undefined;
+  const [title, otherTitle] = visible.filter(node => node.name === "h1" && node.attribs["data-bind"] === "title");
+  const [deck, otherDeck] = visible.filter(node => node.name === "h4" && node.attribs["data-bind"] === "teaser");
+  const [author, otherAuthor] = visible.filter(node => node.name === "a" && hasClass(node, "contrib-link") &&
+    within(node, parent => hasClass(parent, "author-info__text")));
+  const [date, otherDate] = visible.filter(node => node.attribs["data-bind"] === "date" &&
+    within(node, parent => hasClass(parent, "author-info__date")));
+  const [post, otherPost] = visible.filter(node => node.name === "article" && hasClass(node, "article__body"));
+  const [root, otherRoot] = post ? post.children.filter(isElement) : [];
+  const headline = firstText(title);
+  const fullTitle = headline && `${headline} | The Tyee`;
+  const perex = firstText(deck);
+  const byline = firstText(author);
+  const [schema, otherSchema] = schemas.filter(value => value["@type"] === "NewsArticle");
+  if (!title || otherTitle || !deck || otherDeck || !author || otherAuthor || !date || otherDate || !post || otherPost ||
+      !root || otherRoot || root.name !== "div" || !hasClass(root, "container-fluid") || hasDirectText(root) ||
+      ![title, deck, author, date, post, root].every(node => visible.includes(node) && closed(node, raw)) ||
+      !fullTitle || fullTitle !== meta("og:title") || fullTitle !== meta("DC.title") ||
+      !perex || perex !== meta("og:description") || perex !== meta("DC.description") ||
+      byline !== "Sarah Cox" || byline !== meta("DC.creator") || byline !== authorList(schema?.author) ||
+      !schema || otherSchema || typeof schema.headline !== "string" || safeText(schema.headline) !== fullTitle ||
+      firstText(date) !== "16 Sep 2026" || meta("DC.date") !== "September 16, 2026" ||
+      meta("bricolage-publish-date") !== "2026-09-16 00:40:00.000000" || schema.datePublished !== "2026-09-16 00:40:00") return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const reporting = blocks.filter(node => node.name === "p");
+  const figures = blocks.filter(node => node.name === "figure" && hasClass(node, "figure--xl"));
+  const asides = blocks.filter(node => node.name === "aside");
+  const furniture = blocks.filter(node => node.name === "div");
+  const [modal, category] = furniture;
+  if (blocks.length !== 71 || reporting.length !== 59 || figures.length !== 3 || asides.length !== 7 || furniture.length !== 2 ||
+      !blocks.every(node => closed(node, raw)) || !reporting.every(node => visible.includes(node)) ||
+      !modal || !hasClass(modal, "hide-print") || modal.attribs["data-toggle"] !== "modal" || plainText(modal) ||
+      category?.attribs.id !== "filed-in" || firstText(category) !== "Read more: Environment") return undefined;
+  const [lead, otherLead] = visible.filter(node => node.name === "section" && hasClass(node, "featured-media"));
+  if (!lead || otherLead || !closed(lead, raw)) return undefined;
+  const captions: Element[] = [];
+  for (const media of [lead, ...figures]) {
+    const [caption, otherCaption] = elements(media, node => node.name === "figcaption" && hasClass(node, "caption"));
+    if (!caption || otherCaption || !visible.includes(caption) || !closed(caption, raw) || !firstText(caption)?.includes("Photo by ")) return undefined;
+    captions.push(caption);
+  }
+  const body = contentOf([...reporting, ...captions]);
+  if (body.paragraphs.length !== 59 || body.captions.length !== 4) return undefined;
+  // The publisher's matching calendar date is known. Its local timestamp carries no offset.
+  return { root, headline, perex, byline, language: "en", publishedAt: englishDateOnly("2026", "September", "16"),
+    omit: new Set<Element>(), body };
 }
 
 function firstAlertForestArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
@@ -4050,6 +4107,9 @@ export function extractArticle(
   const bedfordTemplate = discovered && url.href === bedfordMuseumUrl;
   const bedford = bedfordTemplate ? bedfordMuseumArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (bedfordTemplate && !bedford) return hold("partial-extraction");
+  const tyeeBluebirdsTemplate = discovered && url.href === tyeeBluebirdsUrl;
+  const tyeeBluebirds = tyeeBluebirdsTemplate ? tyeeBluebirdsArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (tyeeBluebirdsTemplate && !tyeeBluebirds) return hold("partial-extraction");
   const firstAlertForestTemplate = discovered && url.href === firstAlertForestUrl;
   const firstAlertForest = firstAlertForestTemplate ? firstAlertForestArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (firstAlertForestTemplate && !firstAlertForest) return hold("partial-extraction");
@@ -4128,7 +4188,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4165,7 +4225,7 @@ export function extractArticle(
       (!e.attribs.href || normalizeArticleUrl(e.attribs.href, route, url)?.href !== actual.href))) {
     return hold("article-canonical");
   }
-  const language = clean(dvids ? html.attribs["xml:lang"] : html.attribs.lang)?.split("-")[0].toLowerCase();
+  const language = tyeeBluebirds?.language ?? clean(dvids ? html.attribs["xml:lang"] : html.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (fda && language !== "en") || (!("kind" in route) && language !== route.source.language)) return hold("article-language");
   const ogUrl = mongabay ? mongabayIguanaResponse : docReleaseBody?.ogUrl ?? meta("og:url");
@@ -4198,7 +4258,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4252,7 +4312,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
