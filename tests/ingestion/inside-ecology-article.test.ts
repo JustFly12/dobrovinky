@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { extractArticle } from "../../lib/ingestion/article";
+import { linkPublisher } from "../../lib/ingestion/sources";
+
+const url = new URL("https://insideecology.com/2026/11/12/library-garden/");
+const first = "The volunteers who tend the library garden counted each new seedling at the start of the week. They recorded their observations in a notebook and left it beside the tools.";
+const last = "When students returned the following month, they used the notebook to plan the autumn harvest. Every visitor could take home a basket and learn how the different varieties had grown.";
+const caption = "Photo: The library garden by Robin Field";
+const date = "2026-11-12T11:59:38Z";
+
+function page(address = url) {
+  return `<html lang="en-GB"><head><link rel="canonical" href="${address.href}">
+  <meta property="og:url" content="${address.href}"><meta property="og:type" content="article">
+  <meta property="og:image" content="/wp-content/uploads/garden.jpeg">
+  <meta name="author" content="Inside Ecology"><meta property="article:published_time" content="${date}">
+  </head><body><main id="main" class="main-box main-box-single">
+  <article id="post-123" class="vce-single type-post status-publish">
+  <header class="entry-header"><h1 class="entry-title">Library garden</h1></header>
+  <div class="meta-image"><img class="wp-post-image" src="/wp-content/uploads/garden-810x540.jpeg"
+    srcset="/wp-content/uploads/garden-810x540.jpeg 810w, /wp-content/uploads/garden.jpeg 900w" alt="A garden"></div>
+  <div class="entry-content"><p class="wp-block-paragraph">${first}</p><p class="wp-block-paragraph">${last}</p>
+  <hr class="wp-block-separator"><p class="wp-block-paragraph"><em>${caption}</em></p>
+  <div class="g g-3"><div class="g-single a-26"><a href="/advertise-on-inside-ecology/"><img src="/advertisement.png"></a></div></div></div>
+  <footer class="entry-footer"></footer><div class="vce-share-bar">Social sharing tools</div></article></main>
+  <article class="vce-post"><h2>Another article</h2><p>Unrelated material.</p></article></body></html>`;
+}
+
+function run(html = page(), address = url) {
+  return extractArticle(Buffer.from(html), address, linkPublisher(address.href)!.route);
+}
+
+describe("Inside Ecology WordPress articles", () => {
+  it("keeps the explicit narrative and ties the trailing photo credit to the matching lead image", () => {
+    expect(run()).toMatchObject({ kind: "whole", original: {
+      language: "en", headline: "Library garden", perex: first, paragraphs: [first, last], captions: [caption],
+      byline: "Inside Ecology", publishedAt: Date.parse(date), sourceUrl: url.href,
+      figures: [{ url: url.origin + "/wp-content/uploads/garden.jpeg", caption, credit: "Robin Field", alt: "A garden", lead: true }],
+    } });
+  });
+
+  it.each([
+    ["paywall", page().replace(`>${first}`, ` data-paywall="true">${first}`), "paywall"],
+    ["external access notice", page().replace("</main>", '</main><aside>Subscribe to continue reading</aside>'), "partial-extraction"],
+    ["canonical mismatch", page().replace(`href="${url.href}"`, 'href="/2026/11/12/other-garden/"'), "article-canonical"],
+    ["continuation", page().replace("</head>", '<link rel="next" href="?page=2"></head>'), "partial-extraction"],
+    ["truncated document", page().replace("</html>", ""), "partial-extraction"],
+    ["unclosed paragraph", page().replace(`${last}</p>`, last), "partial-extraction"],
+    ["missing footer boundary", page().replace('<footer class="entry-footer"></footer>', ''), "partial-extraction"],
+    ["unrecognized terminal text", page().replace('<img src="/advertisement.png">', 'Read our special offer'), "partial-extraction"],
+  ])("holds on %s", (_, html, reason) => {
+    expect(run(html)).toEqual({ kind: "hold", reason });
+  });
+
+  it("keeps this layout off another origin and does not infer a credit for a different social image", () => {
+    const otherOrigin = new URL(url.pathname, "https://journal.example.org");
+    expect(run(page(otherOrigin), otherOrigin)).toEqual({ kind: "hold", reason: "partial-extraction" });
+    const result = run(page().replace('content="/wp-content/uploads/garden.jpeg"', 'content="/other.jpeg"'));
+    expect(result).toMatchObject({ kind: "whole", original: { captions: [caption], figures: [{ url: url.origin + "/other.jpeg" }] } });
+    if (result.kind === "whole") expect(result.original.figures[0]?.credit).toBeUndefined();
+  });
+});

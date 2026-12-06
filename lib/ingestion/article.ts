@@ -52,6 +52,54 @@ function discoveredFurniture(element: Element) {
       /(?:^|[-_])(?:ad|ads|advertisement)(?:$|[-_])/.test(value));
 }
 
+function insideEcologyAd(node: Element, url: URL, raw: string) {
+  const [slot, extraSlot] = visibleChildren(node);
+  const [link, extraLink] = slot ? visibleChildren(slot) : [];
+  const [image, extraImage] = link ? visibleChildren(link) : [];
+  return node.name === "div" && hasClass(node, "g") && hasClass(node, "g-3") &&
+    slot?.name === "div" && hasClass(slot, "g-single") && hasClass(slot, "a-26") &&
+    link?.name === "a" && attrUrl(link.attribs.href, url) === url.origin + "/advertise-on-inside-ecology/" &&
+    image?.name === "img" && !extraSlot && !extraLink && !extraImage && !plainText(node) &&
+    [node, slot, link].every(part => closed(part, raw));
+}
+
+function insideEcologyArticle(url: URL, raw: string, visible: Element[]) {
+  const main = visible.filter(node => node.name === "main" && node.attribs.id === "main" && hasClass(node, "main-box-single"));
+  if (main.length !== 1) return undefined;
+  const [post, extraPost] = visibleChildren(main[0]);
+  if (post?.name !== "article" || !/^post-\d+$/.test(post.attribs.id ?? "") || extraPost ||
+      !["vce-single", "type-post", "status-publish"].every(name => hasClass(post, name))) return undefined;
+  const [header, media, root, footer, share, extra] = visibleChildren(post);
+  if (header?.name !== "header" || !hasClass(header, "entry-header") ||
+      media?.name !== "div" || !hasClass(media, "meta-image") ||
+      root?.name !== "div" || !hasClass(root, "entry-content") ||
+      footer?.name !== "footer" || !hasClass(footer, "entry-footer") ||
+      (share && (share.name !== "div" || !hasClass(share, "vce-share-bar"))) || extra ||
+      ![main[0], post, header, media, root, footer].every(node => closed(node, raw)) ||
+      [post, root].some(node => node.children.some(child => child.type === "text" && whitespace(child.data)))) return undefined;
+  const titles = visible.filter(node => node.name === "h1" && node.parent === header && hasClass(node, "entry-title"));
+  if (titles.length !== 1 || !closed(titles[0], raw)) return undefined;
+
+  const blocks = root.children.filter(node => isElement(node));
+  if (blocks.length && insideEcologyAd(blocks.at(-1)!, url, raw)) blocks.pop();
+  // The publisher ends the story with a separator followed by its lead photo credit.
+  const label = blocks.pop();
+  const separator = blocks.pop();
+  const [emphasis, extraEmphasis] = label ? visibleChildren(label) : [];
+  const caption = firstText(label);
+  const credit = clean(caption?.match(/^Photo: .+ by ([^<>]+)$/)?.[1]);
+  if (!caption || !credit || label?.name !== "p" || !hasClass(label, "wp-block-paragraph") ||
+      emphasis?.name !== "em" || extraEmphasis || firstText(emphasis) !== caption ||
+      separator?.name !== "hr" || !hasClass(separator, "wp-block-separator") ||
+      ![...blocks, label].every(block => block.name === "p" && hasClass(block, "wp-block-paragraph") &&
+        !discoveredFurniture(block) && closed(block, raw))) return undefined;
+
+  const [image, extraImage] = visibleChildren(media);
+  const featured = image?.name === "img" && hasClass(image, "wp-post-image") && !extraImage ? image : undefined;
+  const omit = new Set(root.children.filter(isElement).slice(blocks.length));
+  return { root, omit, caption, credit, featured };
+}
+
 function ktarFurniture(element: Element, url: URL) {
   if (!within(element, parent => hasClass(parent, "story_body"))) return false;
   if (hasClass(element, "related-row")) return true;
@@ -913,6 +961,10 @@ export function extractArticle(
   const leicester = leicesterTemplate ? leicesterRelease(raw, url, html, nodes, visible) : undefined;
   const pensoftTemplate = discovered && url.origin === pensoftOrigin && pensoftArticlePath.test(url.pathname);
   const pensoft = pensoftTemplate ? pensoftRelease(raw, url, html, nodes, visible, schemas) : undefined;
+  const insideEcologyTemplate = discovered && url.origin === "https://insideecology.com" &&
+    /^\/\d{4}\/\d{2}\/\d{2}\/[a-z\d-]+\/$/.test(url.pathname) && visible.some(node => hasClass(node, "vce-single"));
+  const insideEcology = insideEcologyTemplate ? insideEcologyArticle(url, raw, visible) : undefined;
+  if (insideEcologyTemplate && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
@@ -921,8 +973,10 @@ export function extractArticle(
     : headlines[0];
   const headline = release?.headline ?? firstText(titleNode) ?? clean(meta("og:title"));
   const articleSchemas = leicester ? [leicester.schema]
-    : schemas.filter(schema => typeof schema.headline === "string" && clean(schema.headline) === headline);
-  const marked = release ? [release.root] : discovered ? visible.filter(markedBody) : [];
+    : schemas.filter(schema => typeof schema.headline === "string" &&
+      (insideEcology ? safeText(schema.headline) : clean(schema.headline)) === headline);
+  const publisherBody = release?.root ?? insideEcology?.root;
+  const marked = publisherBody ? [publisherBody] : discovered ? visible.filter(markedBody) : [];
   const roots = discovered
     ? (marked.length ? marked : visible.filter(node => node.name === "article"))
     : visible.filter(e => rootMatches(e, id));
@@ -968,6 +1022,7 @@ export function extractArticle(
     : undefined;
   const omitDiscovered = pensoft ? (node: Element) => hidden(node) || pensoft.omit.has(node)
     : release ? (node: Element) => discoveredFurniture(node) || release.omit.has(node)
+    : insideEcology ? (node: Element) => discoveredFurniture(node) || insideEcology.omit.has(node)
     : the74 ? (node: Element) => discoveredFurniture(node) || the74.omit.has(node)
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
@@ -1012,9 +1067,18 @@ export function extractArticle(
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
   const publishedAt = release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
-  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route,
-    imageHint(meta("og:image"), url, route), !!pensoft, the74);
-  const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
+  const metaImage = imageHint(meta("og:image"), url, route);
+  const figures = candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
+  if (insideEcology?.featured && metaImage) {
+    const { featured, caption, credit } = insideEcology;
+    const variants = (featured.attribs.srcset ?? "").split(",").map(value => value.trim().split(/\s+/)[0]);
+    const lead = figures.find(figure => figure.lead && figure.url === metaImage);
+    if (lead && [featured.attribs.src, ...variants].some(value => imageHint(value, url, route) === metaImage)) {
+      Object.assign(lead, { caption, credit, alt: clean(featured.attribs.alt) });
+    }
+  }
+  const captions = [...new Set([...body.captions, ...(insideEcology ? [insideEcology.caption] : []),
+    ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
   }
