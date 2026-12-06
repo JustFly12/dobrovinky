@@ -154,6 +154,12 @@ The MIT News report covers the launch of the Medicaid Learning Lab and the four 
 
 The T-209 reader container `d9b2bb64a2933b8764843943204832d5380f7ae44b9f4247af15db45d4334cb7` serves the read-only content digest `dc12acbaf60c7d3dc0d17a1419ce287be3f5657367010ad85ce9a3b590a4a31d`. The rollback is `/srv/dobrovinky-preview/fixture-eighteen-before-d057-nineteen-20261206` with digest `ae7f4f5e4122232e3f96c931bb5b1cbb14a2637b8577ce0ea0ffced87d0b20ab`. Exact local verification passed all five mobile widths, and trusted HTTPS verified 19 clean routes and 95 WebP hashes. [Public article](https://dobrovinky.xyz/clanek/program-pomaha-statum-zlepsovat-peci-v-medicaid) · [Reader deployment and rollback](../../ops/hetzner/README.md#t-209-mobile-homepage-release)
 
+## D-057 twenty verified stories · 2026-12-06
+
+The Sciencemag astronomy guide passed a targeted factual recheck after independent review found a comet designation and a solar-wind travel time error in the original. The Czech edition specifies which parts of Spain and northern Africa will see the total eclipse, gives the lunar eclipse maximum in Central European time, and cautions that aurora forecasts are uncertain. The distinct historical eclipse photo is credited to Riyaz Ahamed under CC BY-SA 2.5. The reader links to the source with its unrelated original photo caption omitted.
+
+The active content digest is `2fbeeb8a7ad6af0b2ac6747e87449fc71aaf7a0b8ee47fdd14b0af626fbcad7f`. The rollback is `/srv/dobrovinky-preview/fixture-nineteen-before-d057-twenty-20261206` with digest `dc12acbaf60c7d3dc0d17a1419ce287be3f5657367010ad85ce9a3b590a4a31d`. The exact local T-209 build passed five mobile widths, and trusted HTTPS verified 20 clean routes and 100 image hashes. [Public article](https://dobrovinky.xyz/clanek/zatmeni-slunce-a-dalsi-ukazy-v-roce-2027)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
