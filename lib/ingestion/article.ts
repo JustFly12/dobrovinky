@@ -1631,6 +1631,64 @@ const whyyMicroplasticsArchive = "5e5ebe0a96fafd9995396e241f714f55923e1884908e74
 const wburSantaCampUrl = "https://www.wbur.org/news/2026/12/03/santa-camp-christmas-new-england";
 const wburSantaCampArchive = "1abcf2c98301a61491765aae241feac2a42734ae31a949cf1e360fd28473bace";
 
+const fox5HorsesUrl = "https://fox5sandiego.com/news/local-news/san-diego/horses-rescued-tijuana-river-floods-return-home/";
+const fox5HorsesArchive = "8e7c8d2e88bb74b51da5d8d05edd3bf69cf6001c306a4307157a7f5b090f037d";
+
+function fox5HorsesStructuredText(text: string) {
+  // The publisher's schema uses straight quotation marks, double hyphens and literal nbsp entities.
+  return whitespace(text.replace(/&nbsp;/g, " ").replace(/—/g, "--").replace(/[“”]/g, '"').replace(/[‘’]/g, "'"));
+}
+
+function fox5HorsesArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+  nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
+  // The related-story link, player, survey, ads and image were checked in this response only.
+  if (createHash("sha256").update(bytes).digest("hex") !== fox5HorsesArchive || html?.attribs.lang !== "en-US") return undefined;
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
+  const headMeta = (property: string) => {
+    const [match, other] = nodes.filter(node => node.name === "meta" && node.attribs.property === property);
+    return match?.parent === head && !other ? match?.attribs.content : undefined;
+  };
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== fox5HorsesUrl ||
+      headMeta("og:url") !== fox5HorsesUrl || headMeta("og:type") !== "article") return undefined;
+
+  const [post, otherPost] = visible.filter(node => node.name === "article" && hasClass(node, "post-3216618") &&
+    node.attribs["data-component"] === "article");
+  const [root, otherRoot] = visible.filter(node => node.name === "div" && node.parent === post &&
+    ["article-content", "article-body", "rich-text"].every(name => hasClass(node, name)));
+  const content = visible.find(node => node.name === "div" && node.attribs.id === "content" && hasClass(node, "site-content"));
+  const [title, otherTitle] = visible.filter(node => node.name === "h1");
+  const headline = firstText(title);
+  const [schema, otherSchema] = schemas;
+  if (!content || !post || otherPost || !root || otherRoot || !title || otherTitle || !hasClass(title, "article-title") ||
+      ![post, title].every(node => within(node, parent => parent === content)) ||
+      !within(title, node => node.name === "header" && hasClass(node, "article-header")) ||
+      !headline || headline !== headMeta("og:title") || !schema || otherSchema || schema["@type"] !== "NewsArticle" ||
+      schema.headline !== headline || schema.url !== fox5HorsesUrl || pageIdentity(schema.mainEntityOfPage) !== fox5HorsesUrl ||
+      typeof schema.articleBody !== "string" || typeof schema.datePublished !== "string" ||
+      schema.datePublished !== headMeta("article:published_time") || ![post, root, title].every(node => closed(node, raw)) ||
+      hasDirectText(root)) return undefined;
+
+  const byline = authorList(schema.author);
+  const displayedAuthors = visible.filter(node => node.name === "a" && node.attribs.rel === "author" && within(node, part => part === post));
+  const publishedAt = feedDate(schema.datePublished);
+  const displayedDates = visible.filter(node => node.name === "time" && within(node, part => hasClass(part, "article-meta")) &&
+    within(node, part => part === post));
+  if (!byline || !displayedAuthors.length || displayedAuthors.some(node => firstText(node) !== byline) ||
+      publishedAt === undefined || feedDate(displayedDates[0]?.attribs.datetime ?? "") !== publishedAt) return undefined;
+
+  const paragraphs: string[] = [];
+  for (const block of root.children.filter(isElement)) {
+    if (block.name !== "p") continue;
+    const text = firstText(block);
+    if (!text || !visible.includes(block) || !closed(block, raw)) return undefined;
+    paragraphs.push(text);
+  }
+  if (paragraphs.length !== 20) return undefined;
+  return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(),
+    body: { paragraphs, captions: [], inline: [], incomplete: false } };
+}
+
 const mongabayIguanaSlug = "jamaica-celebrates-milestone-in-effort-to-bring-its-native-iguana-back-from-extinction/";
 const mongabayIguanaCanonical = "https://news.mongabay.com/short-article/" + mongabayIguanaSlug;
 const mongabayIguanaResponse = "https://news.mongabay.com/short-article/2026/12/" + mongabayIguanaSlug;
@@ -2041,6 +2099,9 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const fox5Template = discovered && url.href === fox5HorsesUrl;
+  const fox5 = fox5Template ? fox5HorsesArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (fox5Template && !fox5) return hold("partial-extraction");
   const mongabayTemplate = discovered && url.href === mongabayIguanaResponse;
   const mongabay = mongabayTemplate ? mongabayIguanaArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (mongabayTemplate && !mongabay) return hold("partial-extraction");
@@ -2079,7 +2140,7 @@ export function extractArticle(
     ? insideEcologyArticle(url, raw, visible)
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
-  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay;
+  const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2149,7 +2210,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = mongabay?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = fox5?.body ?? mongabay?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete) return hold("partial-extraction");
   if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
@@ -2164,9 +2225,11 @@ export function extractArticle(
   if (discovered) {
     if (leicester && (leicester.perex !== paragraphs[0] || leicester.structured.length !== paragraphs.length ||
         leicester.structured.some((line, index) => line !== paragraphs[index]))) return hold("partial-extraction");
+    const structuredText = fox5 ? fox5HorsesStructuredText : whitespace;
     const structured = leicester ? []
-      : articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [whitespace(schema.articleBody)] : []);
-    if (structured.some(text => text !== paragraphs.join(" "))) return hold("partial-extraction");
+      : articleSchemas.flatMap(schema => typeof schema.articleBody === "string" ? [structuredText(schema.articleBody)] : []);
+    const renderedText = fox5 ? structuredText(paragraphs.join(" ")) : paragraphs.join(" ");
+    if (structured.some(text => text !== renderedText)) return hold("partial-extraction");
     const counts = articleSchemas.flatMap(({ wordCount }) => {
       if (typeof wordCount !== "number" && typeof wordCount !== "string") return [];
       const count = Number(wordCount);
@@ -2199,7 +2262,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
