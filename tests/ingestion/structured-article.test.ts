@@ -14,7 +14,70 @@ const article = (body: string, head = "", canonical = url.href) =>
 const schema = (body: object) => `<script type="application/ld+json">${JSON.stringify({ "@type": "NewsArticle", headline: "Library garden", ...body })}</script>`;
 const run = (page: Buffer) => extractArticle(page, url, route);
 
+const docUrl = new URL("https://www.doc.govt.nz/news/media-releases/2026-media-releases/library-garden/");
+const docTitle = "Library garden opens";
+const docPerex = "The park and its volunteers open their first public garden this week.";
+const docDate = '<p><span class="block">Date:&nbsp;24 November 2026</span><span>Source:&nbsp;DOC and the park</span></p>';
+const docPromo = '<div><div class="block abntileblock"><div><abn-page-tile><template #title><h2>More promotions</h2></template></abn-page-tile></div></div></div>';
+const docBackground = "<h2>Background information</h2><p>The park has maintained a public collection since 1980.</p>";
+const docContact = '<h2>Contact</h2><div><p>For media enquiries contact:</p><p><a href="mailto:press@example.org">press@example.org</a></p></div>';
+const docBox = `<doc-content-box type="main-content"><div class="pagedoc">${docDate}${markup}<p><a href="https://nznaturefund.org/projects/library-gardens/">More about the project</a></p>${docBackground}${docPromo}${docContact}</div></doc-content-box>`;
+const docPage = (body = docBox, head = "", pageUrl = docUrl.href) =>
+  `<html class="vue-hidden" lang="en-nz"><head><meta property="og:url" content="${pageUrl}"><meta property="og:title" content="${docTitle}"><meta property="og:description" content="${docPerex}"><meta property="og:type" content="article">${head}</head><body>
+    <noscript><h1>Enable JavaScript</h1></noscript><doc-page-title id="main-heading">${docTitle}</doc-page-title>
+    <main><doc-introduction-text>${docPerex}</doc-introduction-text>${body}</main></body></html>`;
+const runDoc = (page: string, pageUrl = docUrl) => extractArticle(Buffer.from(page), pageUrl, {
+  ...route, canonicalUrl: pageUrl.href, publisher: { ...route.publisher, domain: pageUrl.hostname },
+});
+
 describe("articles from newly discovered publishers", () => {
+  it("extracts a DOC media release from its visible title, intro, attribution and narrative boundary", () => {
+    const extraMetadata = '<meta name="author" content="Metadata Writer">' +
+      '<meta property="article:published_time" content="2026-11-25">';
+    expect(runDoc(docPage(docBox, extraMetadata))).toMatchObject({
+      kind: "whole", original: {
+        headline: docTitle, perex: docPerex, byline: "DOC and the park", language: "en", sourceUrl: docUrl.href,
+        publishedAt: Date.parse("2026-11-24"), paragraphs: [
+          ...paragraphs, "Background information", "The park has maintained a public collection since 1980.",
+        ],
+      },
+    });
+  });
+
+  it.each([
+    ["hidden headline", docPage().replace('<doc-page-title id="main-heading"', '<doc-page-title hidden id="main-heading"')],
+    ["mismatched Open Graph title", docPage().replace(`content="${docTitle}"`, 'content="A different story"')],
+    ["mismatched Open Graph description", docPage().replace(`content="${docPerex}"`, 'content="An unrelated story summary"')],
+    ["duplicate title metadata", docPage(docBox, '<meta property="og:title" content="A different story">')],
+    ["competing visible headline", docPage().replace("<main>", "<main><h1>A different story</h1>")],
+    ["hidden introduction", docPage().replace("<doc-introduction-text>", "<doc-introduction-text hidden>")],
+    ["hidden date", docPage().replace('class="block">Date:', 'class="block" hidden>Date:')],
+    ["invalid calendar date", docPage().replace("24 November 2026", "31 November 2026")],
+    ["wrong parent", docPage(docBox.replace('type="main-content"', 'type="footer"'))],
+    ["nested body", docPage(docBox.replace('<div class="pagedoc">', '<section><div class="pagedoc">').replace('</doc-content-box>', '</section></doc-content-box>'))],
+    ["missing explicit box close", docPage(docBox.replace("</doc-content-box>", ""))],
+    ["other content alongside the body", docPage(docBox.replace("</doc-content-box>", "<p>A separate article.</p></doc-content-box>"))],
+    ["multiple bodies", docPage(docBox + docBox)],
+    ["missing contact boundary", docPage(docBox.replace("<h2>Contact</h2>", "<h2>Media directory</h2>"))],
+    ["an unrelated section named Contact", docPage(docBox.replace("For media enquiries contact:", "Further reporting follows."))],
+    ["reporting alongside the promo tile", docPage(docBox.replace(docPromo, docPromo.replace("<div>", "<div><p>More reporting.</p>")))],
+    ["publisher canonical pointing to other text", docPage(docBox, '<link rel="canonical" href="/other-story/">')],
+    ["Open Graph URL pointing to other text", docPage(docBox, "", docUrl.origin + "/other-story/")],
+    ["misleading URL meta name preceding the real Open Graph URL", docPage(docBox, "", docUrl.origin + "/other-story/")
+      .replace("<head>", `<head><meta name="og:url" content="${docUrl.href}">`)],
+    ["visible subscriber notice", docPage(docBox + "<button>Sign in to continue reading</button>")],
+    ["continuation after the contact boundary", docPage(docBox.replace(docContact, docContact + '<a href="?page=2" rel="next">Next page</a>'))],
+  ])("holds a DOC release with %s", (_, page) => {
+    expect(runDoc(page).kind).toBe("hold");
+  });
+
+  it.each([
+    new URL(docUrl.pathname, url.origin),
+    new URL("/news/library-garden/", docUrl.origin),
+  ])("keeps the custom DOC body marker out of other routes (%s)", pageUrl => {
+    expect(runDoc(docPage(docBox, "", pageUrl.href), pageUrl).kind).toBe("hold");
+  });
+
   it.each(['itemprop="articleBody"', 'class="ArticlePage-articleBody"', 'class="article-body"'])("reads visible story boundaries marked by %s", marker => {
     const figure = '<figure><img src="/library.jpg"><figcaption>Garden at harvest. Photo: Robin Field</figcaption></figure>';
     const page = article(`<article><div ${marker}><header>Share this</header>${markup}${figure}<aside>Subscribe</aside><footer>Related news</footer></div></article>`, '<meta property="og:image" content="/library.jpg">');

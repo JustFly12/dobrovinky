@@ -112,7 +112,7 @@ function closed(element: Element, html: string) {
   const end = element.endIndex;
   if (end === undefined || end === null) return false;
   return html.slice(Math.max(0, end - element.name.length - 14), end + 1).toLowerCase()
-    .match(/<\/([a-z0-9]+)\s*>$/)?.[1] === element.name;
+    .match(/<\/([a-z0-9-]+)\s*>$/)?.[1] === element.name;
 }
 
 function schemaData(nodes: Element[]) {
@@ -241,6 +241,98 @@ function firstClass(nodes: Element[], name: string) {
 
 function firstText(node?: Element) {
   return node ? clean(plainText(node, excluded)) : undefined;
+}
+
+const docReleasePath = /^\/news\/media-releases\/\d{4}-media-releases\/[a-z0-9-]+\/$/;
+const docMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const emailAddress = /\b[\w.+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}\b/i;
+
+function docReleaseDate(text: string | undefined) {
+  const date = text?.match(/^Date: (\d{1,2}) ([A-Za-z]+) (\d{4})$/);
+  if (!date) return undefined;
+  const month = docMonths.indexOf(date[2]) + 1;
+  if (!month) return undefined;
+  // Store the stated calendar day using the same UTC date-only convention as feeds.
+  const iso = `${date[3]}-${String(month).padStart(2, "0")}-${date[1].padStart(2, "0")}`;
+  const at = feedDate(iso);
+  return at !== undefined && new Date(at).toISOString().slice(0, 10) === iso ? at : undefined;
+}
+
+function visibleChildren(node: Element) {
+  return node.children.filter(isElement).filter(child => !excluded(child));
+}
+
+function onlyDocChild(node: Element | undefined) {
+  if (!node || node.children.some(child => child.type === "text" && whitespace(child.data))) return undefined;
+  const children = visibleChildren(node);
+  return children.length === 1 ? children[0] : undefined;
+}
+
+function docPromotion(node: Element, url: URL) {
+  if (node.name === "div") {
+    const tileBlock = onlyDocChild(node);
+    const tileContents = onlyDocChild(tileBlock);
+    return tileBlock && hasClass(tileBlock, "abntileblock") && onlyDocChild(tileContents)?.name === "abn-page-tile";
+  }
+  const link = onlyDocChild(node);
+  return node.name === "p" && link?.name === "a" &&
+    attrUrl(link.attribs.href, url)?.startsWith("https://nznaturefund.org/projects/");
+}
+
+function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[]) {
+  const titles = nodes.filter(node => node.name === "doc-page-title" && node.attribs.id === "main-heading");
+  const intros = nodes.filter(node => node.name === "doc-introduction-text");
+  const boxes = nodes.filter(node => node.name === "doc-content-box" && node.attribs.type === "main-content");
+  const mains = visible.filter(node => node.name === "main");
+  if (titles.length !== 1 || intros.length !== 1 || boxes.length !== 1 || mains.length !== 1) return undefined;
+  const [title] = titles;
+  const [intro] = intros;
+  const [box] = boxes;
+  const [main] = mains;
+  const bodies = nodes.filter(node => node.name === "div" && hasClass(node, "pagedoc"));
+  if (bodies.length !== 1) return undefined;
+  const [root] = bodies;
+  if (onlyDocChild(box) !== root || ![title, intro, box, root, main].every(node => visible.includes(node) && closed(node, raw)) ||
+      ![intro, box].every(node => within(node, parent => parent === main)) ||
+      visible.some(node => node !== root && (markedBody(node) || ["article", "h1"].includes(node.name)))) return undefined;
+
+  const head = nodes.find(node => node.name === "head" && node.parent === html);
+  const og = (property: string) => {
+    const matches = head && nodes.filter(node => node.parent === head && node.name === "meta" && node.attribs.property === property);
+    return matches?.length === 1 ? clean(matches[0].attribs.content) : undefined;
+  };
+  const headline = firstText(title);
+  const perex = firstText(intro);
+  const ogUrl = og("og:url");
+  if (!headline || headline !== og("og:title") || !perex || perex !== og("og:description") || !ogUrl) return undefined;
+
+  const blocks = visibleChildren(root);
+  const [metadata] = blocks;
+  if (metadata?.name !== "p" || !closed(metadata, raw)) return undefined;
+  const labels = visibleChildren(metadata);
+  if (labels.length !== 2 || labels.some(node => node.name !== "span" || !closed(node, raw)) ||
+      metadata.children.some(node => node.type === "text" && whitespace(node.data))) return undefined;
+  const publishedAt = docReleaseDate(firstText(labels[0]));
+  const byline = firstText(labels[1])?.match(/^Source: (.+)$/)?.[1];
+  if (publishedAt === undefined || !byline || emailAddress.test(byline)) return undefined;
+
+  const contacts = blocks.filter(node => node.name === "h2" && firstText(node) === "Contact");
+  if (contacts.length !== 1 || !closed(contacts[0], raw)) return undefined;
+  const boundary = blocks.indexOf(contacts[0]);
+  const enquiries = blocks[boundary + 1];
+  if (boundary !== blocks.length - 2 || enquiries?.name !== "div" || !closed(enquiries, raw) ||
+      firstText(elements(enquiries, node => node.name === "p" && !excluded(node) && !within(node, excluded))[0]) !==
+        "For media enquiries contact:") return undefined;
+  const omit = new Set([metadata, ...blocks.slice(boundary)]);
+  for (const block of blocks.slice(1, boundary)) {
+    if (!closed(block, raw)) return undefined;
+    if (docPromotion(block, url)) omit.add(block);
+    else if (!["p", "h2", "h3", "h4"].includes(block.name) || emailAddress.test(firstText(block) ?? "") ||
+        elements(block, node => node.name === "a" && /^mailto:/i.test(node.attribs.href ?? "") &&
+          !excluded(node) && !within(node, excluded)).length) return undefined;
+  }
+  if (root.children.some(node => node.type === "text" && whitespace(node.data))) return undefined;
+  return { headline, perex, byline, publishedAt, root, omit, ogUrl };
 }
 
 function authorList(author: unknown) {
@@ -373,13 +465,17 @@ export function extractArticle(
   if (isPaywall(nodes, schemas)) return hold("paywall");
   const visible = nodes.filter(e => !excluded(e) && !within(e, excluded));
   const headlines = visible.filter(node => node.name === "h1");
+  const docTemplate = discovered && url.origin === "https://www.doc.govt.nz" && docReleasePath.test(url.pathname) &&
+    nodes.some(node => node.name === "doc-page-title" || node.name === "doc-content-box");
+  const release = docTemplate ? docRelease(raw, url, html, nodes, visible) : undefined;
+  if (docTemplate && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
     ? headlines.find(node => within(node, parent => parent === newScienceBody.parent))
     : headlines[0];
-  const headline = firstText(titleNode) ?? clean(meta("og:title"));
+  const headline = release?.headline ?? firstText(titleNode) ?? clean(meta("og:title"));
   const articleSchemas = schemas.filter(schema => typeof schema.headline === "string" && clean(schema.headline) === headline);
-  const marked = discovered ? visible.filter(markedBody) : [];
+  const marked = release ? [release.root] : discovered ? visible.filter(markedBody) : [];
   const roots = discovered
     ? (marked.length ? marked : visible.filter(node => node.name === "article"))
     : visible.filter(e => rootMatches(e, id));
@@ -407,8 +503,9 @@ export function extractArticle(
   const language = clean(html.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (!("kind" in route) && language !== route.source.language)) return hold("article-language");
-  if (discovered && (!headline || headlines.length !== 1 || (!canonical && !meta("og:url")) ||
-      (meta("og:url") && normalizeArticleUrl(meta("og:url")!, route, url)?.href !== actual.href))) return hold("article-metadata");
+  const ogUrl = release?.ogUrl ?? meta("og:url");
+  if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl) ||
+      (ogUrl && normalizeArticleUrl(ogUrl, route, url)?.href !== actual.href))) return hold("article-metadata");
 
   if (discovered) {
     const ogType = clean(meta("og:type"))?.toLowerCase();
@@ -419,7 +516,8 @@ export function extractArticle(
     }
     if (accessNotice(html)) return hold("partial-extraction");
   }
-  const omitDiscovered = url.hostname === "ktar.com"
+  const omitDiscovered = release ? (node: Element) => discoveredFurniture(node) || release.omit.has(node)
+    : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
   const body = contentOf(roots, discovered ? omitDiscovered : excluded);
@@ -446,14 +544,14 @@ export function extractArticle(
   if (declaredLength > 0 && paragraphs.join(" ").split(/\s+/).length < 0.82 * declaredLength) return hold("partial-extraction");
 
   const perexClass = id === "mit-news" ? "news-article--dek" : id === "reasons-to-be-cheerful" ? "subcaption" : "";
-  const perex = firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
+  const perex = release?.perex ?? firstText(firstClass(visible, perexClass || "article-dek")) ?? paragraphs.find(p => p.length >= 50);
   if (!headline || headline.length > 2048 || !perex || perex.length > 8192) return hold("article-metadata");
-  const byline = clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
+  const byline = release?.byline ?? clean(meta("author")) ?? firstText(visible.find(e => e.attribs.rel === "author")) ??
     firstText(firstClass(visible, "news-article--author")) ??
     (discovered ? articleSchemas.map(schema => authorList(schema.author)).find(Boolean) : undefined);
   const schemaDates = discovered ? articleSchemas.flatMap(schema => typeof schema.datePublished === "string" ? [schema.datePublished] : []) : [];
   const dates = [meta("article:published_time"), meta("datePublished"), ...schemaDates, visible.find(e => e.name === "time")?.attribs.datetime];
-  const publishedAt = dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
+  const publishedAt = release?.publishedAt ?? dates.map(feedDate).find(at => at !== undefined) ?? fallback?.publishedAt;
   const figures = candidates(visible, body.inline, url, route, imageHint(meta("og:image"), url, route));
   const captions = [...new Set([...body.captions, ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
