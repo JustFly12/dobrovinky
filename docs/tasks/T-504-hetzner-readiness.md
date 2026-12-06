@@ -76,6 +76,12 @@ The owner approved the exact private four-story preview. The fourth story is the
 
 The previous exact three-story fixture remains at `/srv/dobrovinky-preview/fixture-three-before-d055-20261206` with database SHA-256 `030d6d69a841f86f7ffafb3c1db369d5f1678f288414e74b3be534d4033ec655`. Use the fixture rollback procedure above and preserve the current fixture at a new path before swapping. Verify the three prior routes, HTTPS and all their media after rollback.
 
+## D-056 clean domain root · 2026-12-06
+
+[Dobrovinky](https://dobrovinky.xyz/) returns the public feed directly from the apex without a redirect or password. The root build retained the active `d7c51ab` reader source and used only the standalone packaging changes. Image `sha256:98db5a68eb9fb1f2a852b6006008820e5e985dc5634966d8024d08f0f76bb019` serves the existing read-only fixture on loopback port 3219 under the original container name. The prefixed reader is retained stopped on port 3218 as `dobrovinky-preview-d053-rollback`.
+
+Before cutover, the candidate passed mobile navigation and the KGOU language switch at 360, 375, 390, 412 and 430 CSS px. After cutover, external verified TLS returned 200 directly at the apex. All four D-055 articles, a populated category, scripts, styles and all 20 expected WebP digests passed. Old domain and IP links redirected to clean paths with their query strings. The upload route returned 401 to an anonymous POST on the IP host and 404 on the domain. Wrapped stayed password-protected at the IP and was unavailable on the domain. Nginx syntax checks passed before and after the switch. [Install and rollback](../../ops/hetzner/README.md#root-reader-and-legacy-links).
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.

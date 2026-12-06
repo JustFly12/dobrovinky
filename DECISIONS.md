@@ -84,4 +84,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-055 | 2026-12-06 | The owner approved release of the exact four-story private preview at `dobrovinky.xyz` while the 50-story work continues. It contains the three stories already live and the verified KGOU Czech edition with its English original and credited image. This is a one-time reader cutover. Daily processing remains off. | [Opening target and batch](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#50-story-opening-target--2026-12-06) |
 
+| D-056 | 2026-12-06 | The public, password-free reader opens directly at `https://dobrovinky.xyz/`. Serve articles, categories, and assets without the `/dobrovinky` prefix. Redirect old reader links to the equivalent new URL. This supersedes only the root redirect in D-053. Keep the authenticated Chrome upload at its existing IP URL and Telegram Wrapped behind its existing IP-host password. | [Routing and rollback](docs/tasks/T-504-hetzner-readiness.md#d-056-clean-domain-root--2026-12-06) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
