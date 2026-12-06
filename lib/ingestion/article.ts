@@ -2362,6 +2362,55 @@ function divernetMantaArchive(bytes: Buffer, raw: string, html: Element | undefi
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
 }
 
+const pvMagazineSolarUrl = "https://www.pv-magazine.com/2026/11/28/germanys-solar-generation-tops-100-twh-in-2026/";
+const pvMagazineSolarOriginal = "https://www.pv-magazine.de/2026/11/27/neuer-photovoltaik-erzeugungsrekord-von-100-terawattstunden-solarstrom-erreicht/";
+
+function pvMagazineSolarArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, pvMagazineSolarUrl,
+    "7cae13a38af99ec5744ac6a7e801073ba880c13732e58b5d3e40161597157cdc", { language: "en-US" });
+  if (!meta || meta("og:site_name") !== "pv magazine Global") return undefined;
+  const [main, otherMain] = visible.filter(node => node.name === "main" && hasClass(node, "pvmagazine-post-container"));
+  if (!main || otherMain || !closed(main, raw)) return undefined;
+  const inside = visible.filter(node => within(node, parent => parent === main));
+  const [title, otherTitle] = inside.filter(node => node.name === "h1");
+  const [deck, otherDeck] = inside.filter(node => hasClass(node, "pvmagazine-post-excerpt"));
+  const [root, otherRoot] = inside.filter(node => hasClass(node, "wp-block-post-content"));
+  const [date, otherDate] = inside.filter(node => node.name === "time");
+  const [printedByline, otherByline] = inside.filter(node => hasClass(node, "author-block__title"));
+  const [printedCredit, otherCredit] = inside.filter(node => hasClass(node, "pvmagazine-author-block__title"));
+  const [notice, otherNotice] = inside.filter(node => hasClass(node, "pvmagazine-disclaimer-block"));
+  const [caption, otherCaption] = inside.filter(node => node.name === "figcaption" && within(node, parent => hasClass(parent, "pvmagazine-post-featured-image")));
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  const byline = meta("author");
+  const posted = meta("article:published_time");
+  const [schema, otherSchema] = schemas.filter(value => value["@type"] === "Article");
+  // The English and German articles credit Sandra Enkhardt. The English JSON-LD identifies a different account.
+  if (!title || otherTitle || !deck || otherDeck || !root || otherRoot || root.name !== "div" || hasDirectText(root) ||
+      !within(root, parent => hasClass(parent, "pvmagazine-post-content")) || !date || otherDate ||
+      !printedByline || otherByline || !printedCredit || otherCredit || !notice || otherNotice || !caption || otherCaption ||
+      ![title, deck, root, date, printedByline, printedCredit, notice, caption].every(node => closed(node, raw)) ||
+      !headline || `${headline.replaceAll("’", "'")} - pv magazine Global` !== meta("og:title") ||
+      !perex || perex !== meta("og:description") || byline !== "Sandra Enkhardt" ||
+      firstText(printedByline) !== byline || firstText(printedCredit) !== byline ||
+      firstText(date) !== "28 Nov 2026" || date.attribs.datetime !== "2026-11-28 09:00" || posted !== "2026-11-28T08:00:00+00:00" ||
+      !schema || otherSchema || typeof schema.headline !== "string" || safeText(schema.headline) !== headline ||
+      schema.datePublished !== posted || schema["@id"] !== pvMagazineSolarUrl + "#article" ||
+      pageIdentity(schema.mainEntityOfPage) !== pvMagazineSolarUrl || authorList(schema.author) !== "Brian Publicover" ||
+      !firstText(notice)?.startsWith("This content is protected by copyright and may not be reused.") ||
+      firstText(caption) !== "Image: Energy-Charts, Fraunhofer ISE") return undefined;
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 8 || !blocks.every(node => node.name === "p" && visible.includes(node) && closed(node, raw))) return undefined;
+  const attribution = blocks[7];
+  const [original, otherOriginal] = elements(attribution, node => node.name === "a");
+  if (!original || otherOriginal || original.attribs.href !== pvMagazineSolarOriginal || firstText(attribution) !== "From pv magazine Deutschland") return undefined;
+  const body = contentOf([...blocks, caption]);
+  if (body.paragraphs.length !== 8 || body.captions.length !== 1) return undefined;
+  return { root, headline, perex, byline, publishedAt: feedDate(posted), omit: new Set<Element>(), body };
+}
+
 const guardianPickardUrl = "https://www.theguardian.com/artanddesign/2026/nov/23/theaster-gates-pickard-china-art";
 
 function guardianPickardArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
@@ -4144,6 +4193,9 @@ export function extractArticle(
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
+  const pvMagazineSolarTemplate = discovered && url.href === pvMagazineSolarUrl;
+  const pvMagazineSolar = pvMagazineSolarTemplate ? pvMagazineSolarArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (pvMagazineSolarTemplate && !pvMagazineSolar) return hold("article-template");
   const guardianPickardTemplate = discovered && url.href === guardianPickardUrl;
   const guardianPickard = guardianPickardTemplate ? guardianPickardArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (guardianPickardTemplate && !guardianPickard) return hold("partial-extraction");
@@ -4243,7 +4295,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4314,7 +4366,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4368,7 +4420,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
