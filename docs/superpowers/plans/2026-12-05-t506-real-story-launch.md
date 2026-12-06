@@ -202,6 +202,10 @@ The main work is turning saved candidates into verified editions. The reader, qu
 
 - Ordinary NPS extraction passed independent review at `a8e5b0b`. Exact Bullhead and Channel Islands captures preserve 14 and nine reporting blocks. The Eagles deck requires the verified reporting digest. Three unsupported captures remain held. Independent local checks passed all 771 enabled tests, lint, typecheck and security. Bullhead's older same-trail contextual Commons photo passed five offline crops. The Eagles' full story contains a chick's death in a fire.
 
+- The Bullhead Trail reopening passed source, image, targeted Czech and independent review. All 22 public routes and 110 images verified over HTTPS, with the 21-story rollback. The Leicester Spinney Hill clean-up remains held after both targeted Czech checks. Exposure before the next two continuations was $2.808983. [Twenty-second fixture and rollback](../../tasks/T-504-hetzner-readiness.md#d-057-twenty-two-verified-stories--2026-12-06)
+
+- WHYY archival extraction at `556411e` now recognizes the exact Atlantic City filtration article discovered via Reddit. The ordinary gateway observed the publisher's second-page pointer returning a redirect to the first page. The exact bound replay retains 17 paragraphs and two captions. Further changed captures hold. Any Czech edition must distinguish the laboratory test rate from the unreported performance of the installed units. A credited GAO contextual photograph passed all five offline crops. [Extractor test](../../../tests/ingestion/whyy-opening-template.test.ts)
+
 ## 3. Activate the daily pipeline after approval
 
 - [ ] After owner approval of the opening edition and activation, verify recurring model access and budget, actual Hetzner worker and reader permissions, delivery of an alert, and recovery from an independently retained encrypted backup. Keep the saved launch snapshot available for rollback.

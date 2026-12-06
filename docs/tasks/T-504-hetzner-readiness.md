@@ -166,6 +166,12 @@ The New Zealand Department of Conservation reported 325 kākāpō after adding 9
 
 The active content digest is `258e2e60fcac58dd6ba9e2cf6c41fda5cab382ecc3b8d985ea913f6d86d930aa`. The rollback is `/srv/dobrovinky-preview/fixture-twenty-before-d057-twenty-one-20261206` with digest `2fbeeb8a7ad6af0b2ac6747e87449fc71aaf7a0b8ee47fdd14b0af626fbcad7f`. The exact local T-209 reader passed five mobile widths, and trusted HTTPS verification covered 21 routes and 105 exact WebPs. [Public article](https://dobrovinky.xyz/clanek/populace-kakapo-dosahla-rekordu)
 
+## D-057 twenty-two verified stories · 2026-12-06
+
+The National Park Service reopened Bullhead Trail after rehabilitating four miles of its surface. The exact Czech edition passed a targeted factual recheck and independent review. The archived English release is visible on the article page. The contextual photo shows the Bullhead Trail overlook in 2006, with Scott Basford's CC BY-SA 3.0 credit and crop disclosure.
+
+The active content digest is `e7c0c496c9199de80545fcbf3b2c22b59f920cf86e2782532b78da679f23a0a5`. The rollback is `/srv/dobrovinky-preview/fixture-twenty-one-before-d057-twenty-two-20261206` with digest `258e2e60fcac58dd6ba9e2cf6c41fda5cab382ecc3b8d985ea913f6d86d930aa`. The exact local T-209 reader passed five mobile widths, and external HTTPS verification covered all 22 routes and 110 exact WebPs. [Public article](https://dobrovinky.xyz/clanek/park-znovu-otevrel-stezku-bullhead)
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
