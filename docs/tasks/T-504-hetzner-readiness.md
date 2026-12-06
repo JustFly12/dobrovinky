@@ -88,6 +88,12 @@ The hub used the same root-path reader and added the verified MIT News polymer e
 
 The active read-only fixture's database SHA-256 is `80744b1b2c27b674cda37f500ca45b69165bedd7ab2abb305088e7ec87285f3d`. The verified four-story rollback is `/srv/dobrovinky-preview/fixture-four-before-d057-20261206`, digest `ce546fc5d752ed8f967bb1b402200d45e1760955cb9468edc2337c5246dad119`. The fixture swap restarts the running `dobrovinky-preview-d037` container only. On content rollback, keep the D-056 root routes and the stopped prefixed rollback reader. Verify the four prior routes and their media after the swap.
 
+## D-057 sixth verified story · 2026-12-06
+
+The hub added the verified Reddit-discovered Texas turtle conservation edition. The exact revised Czech text and its English original passed independent editorial review. The crop set uses an illustrative 2007 US National Park Service photograph with public-domain credit. The candidate passed the same five mobile widths and category pages, including Příroda and Zvířata. The root served all six exact routes and 30 digest-verified WebPs over trusted HTTPS. The legacy query redirect passed. The daily service and timer were absent. The upload socket remained active. [Texas turtle story](https://dobrovinky.xyz/clanek/v-texasu-pribylo-hnizd-karety-mensi)
+
+The read-only public database digest is `59ee38896231c00d81a1f76ed9b2417df8f05b3088ff83934580bb9391bb4e6d`. The preceding five-story rollback is `/srv/dobrovinky-preview/fixture-five-before-d057-six-20261206` with digest `80744b1b2c27b674cda37f500ca45b69165bedd7ab2abb305088e7ec87285f3d`. Only the active reader was restarted for the fixture swap.
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
