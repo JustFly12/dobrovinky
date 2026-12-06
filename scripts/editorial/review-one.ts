@@ -11,7 +11,7 @@ import { elements, isElement, parseHtml } from "../../lib/ingestion/html";
 import { normalizeArticleUrl, pilots, type ArticleRoute } from "../../lib/ingestion/sources";
 import { buildProfile, type TasteProfile } from "../../worker/editorial-review/profile";
 import { openRatings } from "../../worker/editorial-review/ratings";
-import { createEditorialModel, EditorialBudgetPause, hash, readModelRates, type EditorialModel, type ModelCall } from "../../worker/editorial/model";
+import { createEditorialModel, EditorialBudgetPause, editorialRequestIdentity, hash, readModelRates, type EditorialModel, type ModelCall } from "../../worker/editorial/model";
 import { assessScreening, matchesKeys, rubricVersion, screeningRequest, type ScreeningInput } from "../../worker/editorial/policy";
 import { writeCzechEdition } from "../../worker/editorial/edition";
 
@@ -129,6 +129,7 @@ export async function reviewOne(options: {
       status: "hold", reason: "summary-unavailable", original: input.original, ownerProfile: { revisions: profile.revisionCount,
         labels: profile.labelCount, signals: input.ownerEvidence.length }, receipts: [] };
     const subject = "private-one-story-v2/" + binding.id + "/" + binding.inputDigest + "/" + binding.captureSha256;
+    const draftSubject = (input: string) => subject + "/" + hash(input);
     let phase: "summary" | "full" | "translation" | "fidelity" = "summary";
 
     async function request(purpose: typeof phase, prompt: ModelCall["prompt"], attempt: ModelCall["attempt"]) {
@@ -136,7 +137,7 @@ export async function reviewOne(options: {
       await writer.heartbeat(fence, lease);
       const response = await model.request(fence, {
         purpose, prompt, attempt, item: input.item,
-        subject: subject + "/" + (purpose === "translation" || purpose === "fidelity" ? hash(prompt.input) : rubricVersion),
+        subject: purpose === "translation" || purpose === "fidelity" ? draftSubject(prompt.input) : subject + "/" + rubricVersion,
       });
       artifact.receipts.push({ purpose, attempt, usageId: response.usageId });
       return response;
@@ -166,7 +167,8 @@ export async function reviewOne(options: {
       phase = "translation";
       artifact.czech = await writeCzechEdition({ original: input.original, extractionId: "private-" + input.fullDigest,
         extractionDigest: input.fullDigest, fullReviewId: artifact.full.review.id, id: "private-cs-edition-v2-" + binding.id },
-      { strongerModel: model.strongerModel, request });
+      { strongerModel: model.strongerModel, request,
+        hasPriorDraft: input => writer.hasEditorialUsage([editorialRequestIdentity(draftSubject(input), "translation", 0).requestId]) });
       artifact.status = "pass";
       artifact.reason = "full-review-and-czech-edition-passed";
     } catch (error) {

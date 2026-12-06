@@ -94,14 +94,15 @@ export function createNewsWorker(options: {
       if (result.status !== "verified") return false;
       image = result;
     }
+    const draftSubject = (input: string) => v2RequestNamespace + "/" + item.id + "/" + item.inputDigest + "/" + hash(input);
     const edition = await writeCzechEdition({ original, extractionId: original.id,
       extractionDigest: original.extractedDigest, fullReviewId: full.id, id: "cs-edition-v2-" + id },
-    { strongerModel: model.strongerModel, request: async (purpose, prompt, attempt) => {
-      await writer.heartbeat(fence, lease);
-      // Edition prompts keep their existing request IDs for retries.
-      return model.request(fence, { purpose, prompt, attempt, item,
-        subject: v2RequestNamespace + "/" + item.id + "/" + item.inputDigest + "/" + hash(prompt.input) });
-    } });
+    { strongerModel: model.strongerModel,
+      hasPriorDraft: input => writer.hasEditorialUsage([editorialRequestIdentity(draftSubject(input), "translation", 0).requestId]),
+      request: async (purpose, prompt, attempt) => {
+        await writer.heartbeat(fence, lease);
+        return model.request(fence, { purpose, prompt, attempt, item, subject: draftSubject(prompt.input) });
+      } });
     await writer.prepareAndSchedule(fence, { id, slug: id, item, categoryId, summaryReviewId: summary.id,
       fullReviewId: full.id, imageId: image.imageId, imageReviewId: image.imageReviewId, tags: full.tags,
       originalId: "original-" + id, edition, policyVersion: releasePolicyVersion });

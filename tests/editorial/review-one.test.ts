@@ -57,6 +57,58 @@ it("requires zero captions in both drafts when the source has none", async () =>
   expect(stages).toEqual(["article_edition_v2", "article_editionrevise_v2", "article_editioncheck_v2"]);
 });
 
+it.each([false, true])("uses drafting guidance compatible with existing model usage (%s)", async prior => {
+  const legacyInputs = [
+    "b3ab8d2e2bf44cc9d34133410017e9a7910243a7d0878495c985c98ba2222c6d",
+    "784120c99378e39a57e87968a554c39b9493bef0b27389dbe10ffe7e282e220b",
+    "52c4ee28dc2efa3f98ffdd8845a5bde7ba073cf03cc956e3a6e0dd7d42e3fff7",
+  ];
+  const lookedUp: string[] = [];
+  const requests: { input: string; instructions: string }[] = [];
+  await writeCzechEdition({
+    id: "decade-edition", extractionId: "decade-original", extractionDigest: hash("decade source"), fullReviewId: "full-review",
+    original: { language: "en", headline: "A library celebrates a neighborhood project", perex: "It shares an account of how the neighborhood has changed.",
+      paragraphs: ["The first homes were built in the 1950s. The library volunteers later recorded their history and shared it with readers."],
+      captions: [] },
+  }, {
+    async hasPriorDraft(input: string) {
+      lookedUp.push(hash(input));
+      return prior;
+    },
+    async request(purpose, prompt) {
+      const { snapshot, feedback } = JSON.parse(prompt.input);
+      requests.push({ input: hash(prompt.input), instructions: prompt.instructions });
+      if (purpose === "fidelity") {
+        return { output: { snapshot, decision: "pass", issues: [] }, model: "fixture", usageId: "verified" };
+      }
+      const first = prompt.schemaName === "article_edition_v2";
+      if (!first) expect(feedback).toEqual({ category: "unsupported-figure" });
+      return { model: "fixture", usageId: "draft", output: { snapshot,
+        headline: "Knihovna připomíná proměnu čtvrti", perex: "Dobrovolníci dali dohromady příběh místa, kde lidé žijí.",
+        paragraphs: [first ? "První domy vznikly v 50. letech." : "První domy vznikly v padesátých letech dvacátého století."],
+        captions: [], scope: "full",
+      } };
+    },
+  });
+  expect(lookedUp).toEqual([legacyInputs[0]]);
+  if (prior) {
+    expect(requests.map(request => request.input)).toEqual(legacyInputs);
+    expect(requests.map(request => hash(request.instructions))).toEqual([
+      "963c829fef9d62e0a8072381d7ddb2b2ea00094ac1a54eab25e6e9863a45a6ea",
+      "1c09b7b328f6a45e165efc667df58c3c6c65a7babc6c71b8f0b91066857f0793",
+      "feceecd772e5d5e3ce4dcd841fd0e7808ca30291daffb9e24fa8356409b94314",
+    ]);
+  } else {
+    expect(requests).toHaveLength(3);
+    expect(requests[0].input).not.toBe(legacyInputs[0]);
+    for (const { instructions } of requests.slice(0, 2)) {
+      expect(instructions).toContain("spell it out in Czech words");
+      expect(instructions).toContain("v padesátých letech dvacátého století");
+    }
+    expect(hash(requests[2].instructions)).toBe("feceecd772e5d5e3ce4dcd841fd0e7808ca30291daffb9e24fa8356409b94314");
+  }
+});
+
 it.each([
   { scenario: "summary rejection", summary: "reject", full: "publish", status: "reject", purposes: ["summary"] },
   { scenario: "thin summary", summary: "uncertain", full: "publish", status: "pass", purposes: ["summary", "full", "edition", "editioncheck"] },
