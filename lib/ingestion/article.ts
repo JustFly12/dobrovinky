@@ -401,8 +401,8 @@ function ieaChart(chart: Element, url: URL, raw: string) {
   const [inner, metadata, extra] = visibleChildren(chart);
   if (!ieaElement(chart, "div", "m-chart-block", raw) || chart.attribs["data-behavior"] !== "chart" ||
       !/^[a-z\d-]+$/.test(identifier ?? "") || !chart.attribs["data-chart-csv"] ||
-      chart.attribs["data-chart-credit"] !== "IEA. Licence: CC BY 4.0" || extra ||
-      !ieaElement(inner, "div", "m-chart-block__inner", raw)) return undefined;
+      chart.attribs["data-chart-credit"] !== "IEA. Licence: CC BY 4.0" || extra || hasDirectText(chart) ||
+      !ieaElement(inner, "div", "m-chart-block__inner", raw) || hasDirectText(inner)) return undefined;
   const [header, display, extraInner] = visibleChildren(inner);
   if (header?.name !== "header" || !closed(header, raw) || hasDirectText(header) || extraInner ||
       !ieaElement(display, "div", "m-chart-block__container", raw) || firstText(display) ||
@@ -430,7 +430,8 @@ function ieaChart(chart: Element, url: URL, raw: string) {
       region.attribs["aria-labelledby"] !== trigger.attribs.id) return undefined;
   const contents = elements(region, node => "data-accordion-content" in node.attribs && !excluded(node) && !within(node, excluded));
   const noteBody = contents.length === 1 ? onlyDocChild(contents[0]) : undefined;
-  if (!ieaElement(noteBody, "div", "m-accordion-unity__content-body", raw) || !hasClass(noteBody, "f-rte")) return undefined;
+  if (!ieaElement(noteBody, "div", "m-accordion-unity__content-body", raw) || !hasClass(noteBody, "f-rte") ||
+      hasDirectText(noteBody)) return undefined;
   const notes = visibleChildren(noteBody);
   if (!notes.length || notes.some(node => node.name !== "p" || !closed(node, raw) || !firstText(node)) ||
       plainText(metadata) !== plainText(noteBody)) return undefined;
@@ -455,18 +456,28 @@ function ieaCommentary(url: URL, raw: string, visible: Element[]) {
   const mains = visible.filter(node => node.name === "main" && node.attribs.id === "content" && "data-main" in node.attribs);
   const [main] = mains;
   const page = main?.parent;
-  if (mains.length !== 1 || !closed(main, raw) || !page || !isElement(page) ||
+  if (mains.length !== 1 || !closed(main, raw) || hasDirectText(main) || !page || !isElement(page) ||
       !ieaElement(page, "div", "page-pjax-container", raw) ||
       page.attribs["data-barba"] !== "container" || page.attribs["data-barba-namespace"] !== "commentary") return undefined;
-  const parts = visibleChildren(main);
+  const parts = main.children.filter(isElement).filter(node => !visuallyHidden(node));
   const heroes = parts.filter(node => hasClass(node, "o-hero-article--commentary"));
   const bodies = parts.filter(node => hasClass(node, "m-block-wrapper") && node.attribs["data-behavior"] === "blocksReveal");
   const [hero] = heroes;
   const [root] = bodies;
   if (heroes.length !== 1 || !ieaElement(hero, "section", "o-hero-article", raw) || bodies.length !== 1 ||
-      !ieaElement(root, "div", "m-block-wrapper", raw) || parts.indexOf(hero) >= parts.indexOf(root) ||
-      !ieaElement(parts[parts.indexOf(root) + 1], "footer", "g-footer", raw) ||
-      hasDirectText(root)) return undefined;
+      !ieaElement(root, "div", "m-block-wrapper", raw) || hasDirectText(root)) return undefined;
+  const heroIndex = parts.indexOf(hero);
+  const rootIndex = parts.indexOf(root);
+  const [footer, trailer, extra] = parts.slice(rootIndex + 1);
+  const isEmpty = (node: Element) => closed(node, raw) && !hasDirectText(node) && !node.children.some(isElement);
+  const slug = url.pathname.split("/").at(-1);
+  const modalIds = new Set([`modal-cite-${slug}`, `modal-share-${slug}`]);
+  if (heroIndex > 1 || heroIndex >= rootIndex ||
+      parts.slice(0, heroIndex).some(node => node.name !== "span" || !("data-barba-force-page-reload" in node.attribs) || !isEmpty(node)) ||
+      parts.slice(heroIndex + 1, rootIndex).some(node =>
+        !ieaElement(node, "div", "m-modal", raw) || !modalIds.delete(node.attribs["data-modaldialog-id"])) ||
+      !ieaElement(footer, "footer", "g-footer", raw) || extra ||
+      (trailer && (trailer.name !== "div" || Object.keys(trailer.attribs).length || !isEmpty(trailer)))) return undefined;
   const sections = root.children.filter(isElement);
   const omit = new Set<Element>();
   const captions: string[] = [];
@@ -480,13 +491,16 @@ function ieaCommentary(url: URL, raw: string, visible: Element[]) {
       const [heading, prose, extra] = visibleChildren(block);
       const title = onlyDocChild(heading);
       if (!ieaElement(heading, "div", "m-block__content", raw) || !ieaElement(title, "h3", "m-block__title", raw) ||
+          !plainText(title, discoveredFurniture) ||
           !ieaElement(prose, "div", "f-rte--block", raw) || !hasClass(prose, "m-block__content") || extra ||
           hasDirectText(prose)) return undefined;
       const lines = prose.children.filter(isElement);
-      if (!lines.length || lines.some(line => line.name !== "p" || excluded(line) || !closed(line, raw) || !firstText(line))) {
+      if (!lines.length || lines.some(line => line.name !== "p" || discoveredFurniture(line) || !closed(line, raw) ||
+          !plainText(line, discoveredFurniture))) {
         return undefined;
       }
-      perex ??= firstText(lines[0]);
+      // Reuse the narrative's filters and block parsing for the lead.
+      perex ??= contentOf([lines[0]], discoveredFurniture).paragraphs[0];
       continue;
     }
 
@@ -541,8 +555,11 @@ function ieaCommentaryMetadata(article: NonNullable<ReturnType<typeof ieaComment
   const headMeta = nodes.filter(node => node.name === "meta" && within(node, parent => parent.name === "head"));
   const values = (name: string) => headMeta.filter(node => [node.attribs.property, node.attribs.name, node.attribs.itemprop].includes(name))
     .map(node => node.attribs.content);
-  if ([...values("og:url"), ...values("twitter:url")].some(value => normalizeArticleUrl(value ?? "", route, url)?.href !== url.href) ||
-      [...values("og:title"), ...values("twitter:title")].some(value => value !== headline && value !== headline + " - IEA") ||
+  const headTitles = nodes.filter(node => node.name === "title" && node.parent && isElement(node.parent) && node.parent.name === "head");
+  if (headTitles.length !== 1 || !closed(headTitles[0], raw) ||
+      [...values("og:url"), ...values("twitter:url")].some(value => normalizeArticleUrl(value ?? "", route, url)?.href !== url.href) ||
+      [firstText(headTitles[0]), ...values("og:title"), ...values("twitter:title")]
+        .some(value => value !== headline && value !== headline + " - IEA") ||
       [...values("article:published_time"), ...values("datePublished")].some(value => ieaDate(value) !== publishedAt)) return undefined;
   const authors = heroNodes.filter(node => node.name === "a" && within(node, parent =>
     parent.name === "span" && hasClass(parent, "o-hero-article__authors")));

@@ -20,6 +20,7 @@ const schema = { "@type": "Article", headline, url: url.href, inLanguage: "en", 
 function page(address = url) {
   const contributor = address.origin + "/contributors/robin-field";
   return `<html lang="en"><head><link rel="canonical" href="${address.href}">
+  <title>${headline} - IEA</title>
   <meta property="og:url" content="${address.href}"><meta property="og:title" content="${headline} - IEA">
   <meta property="og:image" content="/assets/front/images/iea_open_graph.jpg">
   <script type="application/ld+json">${JSON.stringify({ ...schema, url: address.href,
@@ -71,16 +72,31 @@ describe("IEA commentary extraction", () => {
     ["unrecognized editorial or promotion block", page().replace('<div class="container" data-component="blocks:charts:full:1">',
       '<div class="container" data-component="blocks:newsletter"><p>Promotion</p></div><div class="container" data-component="blocks:charts:full:1">'), "article-template"],
     ["hidden narrative section", page().replace('data-component="blocks:text"', 'hidden data-component="blocks:text"'), "article-template"],
+    ["empty required narrative heading", page().replace(subheading, " "), "article-template"],
     ["unexpected unwrapped copy outside the narrative paragraphs", page().replace('<div class="m-block m-block--text">',
       '<div class="m-block m-block--text">Unclassified text.'), "article-template"],
+    ["unexpected direct text in main", page().replace('<main class="content" id="content" data-main>',
+      '<main class="content" id="content" data-main">An unpublished paragraph.'), "article-template"],
+    ["unexpected section after the normal footer", page().replace("</footer>", "</footer><section><p>More reporting.</p></section>"), "article-template"],
+    ["unverified related section after the normal footer", page().replace("</footer>",
+      '</footer><section class="related-posts"><p>More reporting.</p></section>'), "article-template"],
+    ["unexpected text in the after-footer placeholder", page().replace("</footer>", "</footer><div>More reporting.</div>"), "article-template"],
     ["mismatched chart path", page().replace(chartPath, "/data-and-statistics/charts/other"), "article-template"],
     ["misbound chart notes", page().replace('aria-controls="notes-123-content"', 'aria-controls="other-content"'), "article-template"],
     ["unexpected prose in a chart control", page().replace('<div class="m-chart-block__placeholder"></div>',
       '<div class="m-chart-block__placeholder"><p>Important missing narrative.</p></div>'), "article-template"],
+    ["direct text in the chart", page().replace('<div class="m-chart-block__inner">',
+      'Direct chart text.<div class="m-chart-block__inner">'), "article-template"],
+    ["direct text in the chart inner container", page().replace('<div class="m-chart-block__inner">',
+      '<div class="m-chart-block__inner">Direct chart inner text.'), "article-template"],
+    ["direct text in the chart note body", page().replace('<div class="m-accordion-unity__content-body f-rte">',
+      '<div class="m-accordion-unity__content-body f-rte">Direct chart note text.'), "article-template"],
     ["conflicting chart count", page().replace("blocks:charts:full:1", "blocks:charts:full:2"), "article-template"],
     ["conflicting canonical", page().replace(`href="${url.href}"`, 'href="/commentaries/unrelated"'), "article-canonical"],
     ["conflicting structured identity", page().replace(`"url":"${url.href}"`, '"url":"https://www.iea.org/commentaries/unrelated"'), "article-canonical"],
     ["conflicting Open Graph duplicate", page().replace("<head>", '<head><meta property="og:url" content="https://www.iea.org/commentaries/unrelated">'), "article-metadata"],
+    ["conflicting HTML title", page().replace(`<title>${headline} - IEA</title>`, "<title>Contradictory report - IEA</title>"), "article-metadata"],
+    ["duplicate HTML title", page().replace("</title>", "</title><title>Another report</title>"), "article-metadata"],
     ["conflicting author", page().replace('"name":"Robin Field"', '"name":"Unrelated Writer"'), "article-metadata"],
     ["conflicting published timestamp", page().replace(date, "2022-11-12T14:46:38Z"), "article-metadata"],
     ["invalid displayed calendar day", page().replace("12 November 2026", "31 February 2026"), "article-metadata"],
@@ -91,6 +107,16 @@ describe("IEA commentary extraction", () => {
     ["next page", page().replace("</head>", '<link rel="next" href="?page=2"></head>'), "partial-extraction"],
   ])("holds on %s", (_, html, reason) => {
     expect(run(html)).toEqual({ kind: "hold", reason });
+  });
+
+  it("uses the same accepted narrative for the perex and the first body paragraph", () => {
+    const html = page().replace(`<p>${first}`, `<p><span class="ad-slot">Sponsored widget.</span>${first}`);
+    expect(run(html)).toMatchObject({ kind: "whole", original: { perex: first, paragraphs: [subheading, first, last] } });
+  });
+
+  it("accepts the publisher's empty after-footer placeholder", () => {
+    const html = page().replace("</footer>", "</footer><div>\n</div>");
+    expect(run(html)).toMatchObject({ kind: "whole", original: { paragraphs: [subheading, first, last] } });
   });
 
   it("keeps this extraction off a different origin", () => {
