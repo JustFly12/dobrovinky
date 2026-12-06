@@ -359,7 +359,7 @@ function firstText(node?: Element) {
   return node ? clean(plainText(node, excluded)) : undefined;
 }
 
-const docReleasePath = /^\/news\/media-releases\/\d{4}-media-releases\/[a-z0-9-]+\/$/;
+const docReleasePath = /^\/news\/media-releases\/\d{4}-media-releases\/(?:[a-z0-9-]+|[a-z0-9]+(?:-[a-z0-9]+)*-\$\d+m(?:-[a-z0-9]+)+)\/$/;
 const englishMonths = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const emailAddress = /\b[\w.+-]{1,64}@[\w.-]{1,253}\.[a-z]{2,}\b/i;
 
@@ -615,6 +615,63 @@ function docPromotion(node: Element, url: URL) {
     attrUrl(link.attribs.href, url)?.startsWith("https://nznaturefund.org/projects/");
 }
 
+function docBackgroundLine(node: Element, raw: string) {
+  const text = firstText(node);
+  return !!text && closed(node, raw) && !discoveredFurniture(node) &&
+    !/^(?:Date|Source|Contact):/i.test(text) && !emailAddress.test(text) &&
+    elements(node, () => true).every(inline => ["a", "b", "br", "em", "i", "span", "strong"].includes(inline.name) &&
+      !discoveredFurniture(inline) && (inline.name === "br" || closed(inline, raw)) &&
+      !/^mailto:/i.test(inline.attribs.href ?? ""));
+}
+
+function docBackgroundList(list: Element, heading: Element, raw: string) {
+  const items = list.children.filter(isElement);
+  return heading.name === "h2" && firstText(heading) === "Background information" && docBackgroundLine(heading, raw) &&
+    !hasDirectText(list) && items.length > 0 && items.every(item => item.name === "li" && docBackgroundLine(item, raw));
+}
+
+function docCampaign(campaign: Element, raw: string) {
+  const [shell, extraShell] = campaign.children.filter(isElement);
+  const [tile, extraTile] = shell?.children.filter(isElement) ?? [];
+  if (campaign.name !== "div" || !hasClass(campaign, "block") || !hasClass(campaign, "abntileblock") ||
+      shell?.name !== "div" || tile?.name !== "abn-page-tile" || extraShell || extraTile ||
+      ![campaign, shell, tile].every(node => closed(node, raw) && !excluded(node) && !hasDirectText(node)) ||
+      tile.attribs["button-1-text"] !== "ALWAYS BE NATURING" ||
+      tile.attribs["button-1-url"] !== "/always-be-naturing/#CTA-buttonClick") return false;
+  const [tag, title, extraTemplate] = tile.children.filter(isElement);
+  if (tag?.name !== "template" || title?.name !== "template" || extraTemplate ||
+      Object.keys(tag.attribs).length !== 1 || tag.attribs["#tag"] !== "" ||
+      Object.keys(title.attribs).length !== 1 || title.attribs["#title"] !== "" ||
+      ![tag, title].every(node => closed(node, raw) && !hasDirectText(node)) ||
+      tag.children.some(isElement)) return false;
+  const [heading, blurb, extraText] = title.children.filter(isElement);
+  return heading?.name === "h2" && hasClass(heading, "abn-h4") && blurb?.name === "p" &&
+    hasClass(blurb, "abn-p") && !extraText &&
+    [heading, blurb].every(node => closed(node, raw) && !excluded(node) && !node.children.some(isElement)) &&
+    firstText(heading) === "NATURE LOOKS DIFFERENT FROM HERE" &&
+    firstText(blurb) === "Nature isn’t scenery. Nature is a society that we rely on for everything, every day. It’s behind our identity and our way of life.";
+}
+
+function docBackgroundPanel(panel: Element, raw: string) {
+  const [text, campaign, extra] = panel.children.filter(isElement);
+  if (panel.name !== "div" || hasDirectText(panel) || extra ||
+      text?.name !== "div" || !hasClass(text, "block") || !hasClass(text, "textblock") ||
+      !campaign || !docCampaign(campaign, raw) || excluded(text) || !closed(text, raw) || hasDirectText(text)) return undefined;
+  const [heading, ...paragraphs] = text.children.filter(isElement);
+  if (heading?.name !== "h2" || firstText(heading) !== "Background info" || !paragraphs.length ||
+      !paragraphs.every(node => node.name === "p") ||
+      ![heading, ...paragraphs].every(node => docBackgroundLine(node, raw))) return undefined;
+  return campaign;
+}
+
+function docOpeningContact(enquiries: Element, raw: string) {
+  const parts = elements(enquiries, () => true);
+  const links = parts.filter(node => node.name === "a");
+  return links.length === 1 && links[0].attribs.href === "mailto:media@doc.govt.nz" &&
+    plainText(enquiries, () => false) === "For media enquiries contact: Email: media@doc.govt.nz" &&
+    parts.every(node => !excluded(node) && closed(node, raw));
+}
+
 function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Element[], visible: Element[]) {
   const titles = nodes.filter(node => node.name === "doc-page-title" && node.attribs.id === "main-heading");
   const intros = nodes.filter(node => node.name === "doc-introduction-text");
@@ -667,14 +724,43 @@ function docRelease(raw: string, url: URL, html: Element | undefined, nodes: Ele
       firstText(elements(enquiries, node => node.name === "p" && !excluded(node) && !within(node, excluded))[0]) !==
         "For media enquiries contact:") return undefined;
   const omit = new Set([metadata, ...blocks.slice(boundary)]);
-  for (const block of blocks.slice(1, boundary)) {
+  const standaloneCampaigns: Element[] = [];
+  let usesNewVariant = /-\$\d+m-/.test(url.pathname);
+  for (let index = 1; index < boundary; index++) {
+    const block = blocks[index];
     if (!closed(block, raw)) return undefined;
-    if (docPromotion(block, url)) omit.add(block);
-    else if (!["p", "h2", "h3", "h4"].includes(block.name) || emailAddress.test(firstText(block) ?? "") ||
+    if (docPromotion(block, url)) {
+      if (block.name === "div") standaloneCampaigns.push(block);
+      omit.add(block);
+      continue;
+    }
+    // The observed end-of-story background sections contain reporting, including their list entries.
+    const atTail = index === boundary - 1;
+    if (block.name === "ul" && (atTail || index === boundary - 2 && docPromotion(blocks[index + 1], url)) &&
+        docBackgroundList(block, blocks[index - 1], raw)) {
+      usesNewVariant = true;
+      continue;
+    }
+    const campaign = atTail && docBackgroundPanel(block, raw);
+    if (campaign) {
+      usesNewVariant = true;
+      omit.add(campaign);
+      continue;
+    }
+    if (!["p", "h2", "h3", "h4"].includes(block.name) || emailAddress.test(firstText(block) ?? "") ||
         elements(block, node => node.name === "a" && /^mailto:/i.test(node.attribs.href ?? "") &&
           !excluded(node) && !within(node, excluded)).length) return undefined;
   }
-  if (root.children.some(node => node.type === "text" && whitespace(node.data))) return undefined;
+  if (hasDirectText(root)) return undefined;
+  if (usesNewVariant) {
+    const backgroundHeadings = elements(main, node => (/^h[1-6]$/.test(node.name) || node.attribs.role === "heading") &&
+      /^background(?: info(?:rmation)?)?\s*[:.]?$/i.test(plainText(node, () => false)));
+    if (backgroundHeadings.length > 1 || root.children.filter(isElement).length !== blocks.length ||
+        !docOpeningContact(enquiries, raw) || standaloneCampaigns.some(block => {
+          const children = block.children.filter(isElement);
+          return children.length !== 1 || !docCampaign(children[0], raw);
+        })) return undefined;
+  }
   return { headline, perex, byline, publishedAt, root, omit, ogUrl };
 }
 
