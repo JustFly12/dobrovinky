@@ -1792,21 +1792,30 @@ function wralOrchardsArchiveRelease(bytes: Buffer, raw: string, html: Element | 
   return { root, headline, perex, byline, publishedAt, omit: new Set([promotion, firstRule, social, secondRule]) };
 }
 
-const regionPrahaPuppetsUrl = "https://www.regionpraha.cz/zpravodajstvi/ceske-loutkarstvi-ma-svetovy-vyznam-vys-309106/";
-const regionPrahaPuppetsArchive = "a742759262695f4e6300137953f3a1c8829aa980dc5eba22072ed542d58e41ed";
+type RegionNewsArchive = { sha256: string; paragraphs: number; headings: number; visitorBox: boolean };
+const regionNewsArchives = new Map<string, RegionNewsArchive>([
+  ["https://www.regionpraha.cz/zpravodajstvi/ceske-loutkarstvi-ma-svetovy-vyznam-vys-309106/", {
+    sha256: "a742759262695f4e6300137953f3a1c8829aa980dc5eba22072ed542d58e41ed",
+    paragraphs: 12, headings: 3, visitorBox: true,
+  }],
+  ["https://www.regionvysocina.cz/zpravodajstvi/stanice-pavlov-otevrela-nove-rehabilitac-308652/", {
+    sha256: "4a6351ff079cf842958a3ece858b6b6b32e00ad43b574f1bd93c99013550c68f",
+    paragraphs: 15, headings: 5, visitorBox: false,
+  }],
+]);
 
-function regionPrahaPuppetsArchiveRelease(bytes: Buffer, raw: string, html: Element | undefined,
+function regionNewsArchiveRelease(bytes: Buffer, raw: string, url: string, archive: RegionNewsArchive, html: Element | undefined,
   nodes: Element[], visible: Element[], schemas: Record<string, unknown>[]) {
-  // Only this response has a verified complete editorial body and accompanying visitor information.
-  if (createHash("sha256").update(bytes).digest("hex") !== regionPrahaPuppetsArchive || html?.attribs.lang !== "cs") return undefined;
+  // The sites share metadata markup. Each verified response has its own editorial body boundaries.
+  if (createHash("sha256").update(bytes).digest("hex") !== archive.sha256 || html?.attribs.lang !== "cs") return undefined;
   const head = nodes.find(node => node.name === "head" && node.parent === html);
   const [canonical, competingCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.split(/\s+/).includes("canonical"));
   const headMeta = (key: string) => {
     const [match, other] = nodes.filter(node => node.name === "meta" && (node.attribs.property === key || node.attribs.name === key));
     return match?.parent === head && !other ? match?.attribs.content : undefined;
   };
-  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== regionPrahaPuppetsUrl ||
-      headMeta("og:url") !== regionPrahaPuppetsUrl || headMeta("og:type") !== "article") return undefined;
+  if (!head || !canonical || competingCanonical || canonical.parent !== head || canonical.attribs.href !== url ||
+      headMeta("og:url") !== url || headMeta("og:type") !== "article") return undefined;
 
   const [region, otherRegion] = visible.filter(node => node.name === "div" && hasClass(node, "news-detail-container"));
   const [root, otherRoot] = visible.filter(node => node.name === "div" && hasClass(node, "content_detail"));
@@ -1824,23 +1833,25 @@ function regionPrahaPuppetsArchiveRelease(bytes: Buffer, raw: string, html: Elem
   const perex = firstText(deck);
   const byline = firstText(author);
   const publishedAt = feedDate(date.attribs.datetime ?? "");
-  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || schema.url !== regionPrahaPuppetsUrl ||
-      pageIdentity(schema.mainEntityOfPage) !== regionPrahaPuppetsUrl || schema.inLanguage !== "cs-CZ" ||
+  if (!schema || otherSchema || schema["@type"] !== "NewsArticle" || schema.url !== url ||
+      pageIdentity(schema.mainEntityOfPage) !== url || schema.inLanguage !== "cs-CZ" ||
       !headline || headline !== schema.headline || headline !== headMeta("og:title") ||
       !perex || perex !== schema.description || perex !== headMeta("og:description") ||
       !byline || byline !== authorList(schema.author) || byline !== headMeta("author") ||
       publishedAt === undefined || date.attribs.datetime !== schema.datePublished) return undefined;
 
   const blocks = root.children.filter(isElement);
-  const info = blocks.pop();
-  if (!info || info.name !== "div" || !hasClass(info, "alert") || !hasClass(info, "alert-secondary") || hasDirectText(info) ||
-      blocks.length !== 15 || blocks.filter(node => node.name === "p").length !== 12 ||
-      blocks.filter(node => node.name === "h2").length !== 3) return undefined;
-  const [heading, list, extra] = info.children.filter(isElement);
-  if (heading?.name !== "h3" || list?.name !== "ul" || extra || hasDirectText(list)) return undefined;
-  const items = list.children.filter(isElement);
-  if (items.length !== 7 || items.some(node => node.name !== "li") ||
-      ![...blocks, info, heading, list, ...items].every(node => visible.includes(node) && closed(node, raw) && firstText(node))) return undefined;
+  const info = archive.visitorBox ? blocks.pop() : undefined;
+  const complete = (node: Element) => visible.includes(node) && closed(node, raw) && firstText(node);
+  if (blocks.length !== archive.paragraphs + archive.headings || blocks.filter(node => node.name === "p").length !== archive.paragraphs ||
+      blocks.filter(node => node.name === "h2").length !== archive.headings || !blocks.every(complete)) return undefined;
+  if (archive.visitorBox) {
+    if (!info || info.name !== "div" || !hasClass(info, "alert") || !hasClass(info, "alert-secondary") || hasDirectText(info)) return undefined;
+    const [heading, list, extra] = info.children.filter(isElement);
+    if (heading?.name !== "h3" || list?.name !== "ul" || extra || hasDirectText(list)) return undefined;
+    const items = list.children.filter(isElement);
+    if (items.length !== 7 || items.some(node => node.name !== "li") || ![info, heading, list, ...items].every(complete)) return undefined;
+  }
 
   return { root, headline, perex, byline, publishedAt, omit: new Set<Element>() };
 }
@@ -2322,9 +2333,9 @@ export function extractArticle(
   const wralTemplate = discovered && url.href === wralOrchardsUrl;
   const wral = wralTemplate ? wralOrchardsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (wralTemplate && !wral) return hold("partial-extraction");
-  const regionPrahaTemplate = discovered && url.href === regionPrahaPuppetsUrl;
-  const regionPraha = regionPrahaTemplate ? regionPrahaPuppetsArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
-  if (regionPrahaTemplate && !regionPraha) return hold("partial-extraction");
+  const regionArchive = discovered ? regionNewsArchives.get(url.href) : undefined;
+  const regionNews = regionArchive ? regionNewsArchiveRelease(bytes, raw, url.href, regionArchive, html, nodes, visible, schemas) : undefined;
+  if (regionArchive && !regionNews) return hold("partial-extraction");
   const fox5Template = discovered && url.href === fox5HorsesUrl;
   const fox5 = fox5Template ? fox5HorsesArchiveRelease(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (fox5Template && !fox5) return hold("partial-extraction");
@@ -2367,7 +2378,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? fox5 ??
-    regionPraha ?? wral ?? dvids ?? colebrook;
+    regionNews ?? wral ?? dvids ?? colebrook;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -2489,7 +2500,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionPraha || wral || dvids || colebrook ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || fox5 || regionNews || wral || dvids || colebrook ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
