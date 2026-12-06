@@ -44,6 +44,17 @@ describe("articles from newly discovered publishers", () => {
     expect(run(continuation).kind).toBe("hold");
   });
 
+  it("keeps a public-radio inline figure credit with the image", () => {
+    const figure = '<figure class="Figure"><div class="Figure-content"><img src="/map.jpg">' +
+      '<div class="Figure-credit-container"><div class="Figure-credit">Courtesy of the local archive</div></div>' +
+      '<figcaption class="Figure-caption">Map of the gardens.</figcaption></div></figure>';
+    const page = article(`<article class="ArtP-mainContent"><div class="ArtP-articleBody">${markup}${figure}</div></article>`);
+    expect(run(page)).toMatchObject({ kind: "whole", original: {
+      paragraphs, captions: ["Map of the gardens."],
+      figures: [{ caption: "Map of the gardens.", credit: "Courtesy of the local archive" }],
+    } });
+  });
+
   it.each([
     article(`<div itemprop="articleBody">${markup}</div>`, '<meta property="og:type" content="video.other">'),
     article(`<div itemprop="articleBody">${markup}</div>`, schema({ mainEntityOfPage: { "@id": "/a-different-story" } })),

@@ -29,16 +29,25 @@ function excluded(e: Element) {
   return hidden(e) || nonArticleClasses.has(e.attribs.id) || classes(e).some(value => nonArticleClasses.has(value));
 }
 
+function publicRadioBody(element: Element) {
+  return element.name === "div" && hasClass(element, "ArtP-articleBody") &&
+    !!within(element, parent => parent.name === "article" && hasClass(parent, "ArtP-mainContent"));
+}
+
+function publicRadioFigure(element: Element) {
+  return element.name === "figure" && hasClass(element, "Figure") && !!within(element, publicRadioBody);
+}
+
 // A body marker must describe the article itself, independently of the publisher's hostname.
 function markedBody(element: Element) {
   return (element.attribs.itemprop ?? "").split(/\s+/).includes("articleBody") ||
     [element.attribs.id, ...classes(element)].some(value => value && /^(?:article[-_]?body|articlepage-articlebody|story[-_]body)$/i.test(value)) ||
-    (element.name === "div" && hasClass(element, "ArtP-articleBody") &&
-      !!within(element, parent => parent.name === "article" && hasClass(parent, "ArtP-mainContent")));
+    publicRadioBody(element);
 }
 
 function discoveredFurniture(element: Element) {
   return excluded(element) || ["header", "footer", "h1"].includes(element.name) ||
+    (hasClass(element, "Figure-credit-container") && !!within(element, publicRadioFigure)) ||
     classes(element).some(value => /^(?:Enhancement|AudioEnhancement|byline|social-share|related-articles|article-tools)$/i.test(value) ||
       /(?:^|[-_])(?:ad|ads|advertisement)(?:$|[-_])/.test(value));
 }
@@ -259,7 +268,8 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
     const caption = specificCaption ?? firstText(captionNode);
     const citedCredit = captionNode && "kind" in route && elements(captionNode, node =>
       node.name === "cite" && !excluded(node) && !within(node, excluded))[0];
-    const creditNode = firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit") ?? (citedCredit || undefined);
+    const radioCredit = "kind" in route && publicRadioFigure(root) ? firstClass(descendants, "Figure-credit") : undefined;
+    const creditNode = firstClass(descendants, "credits") ?? firstClass(descendants, "image-credit") ?? radioCredit ?? (citedCredit || undefined);
     const credit = creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]);
     const links = creditNode ? elements(creditNode, node => node.name === "a") : [];
     const creditUrls = [...new Set(links.flatMap(link => attrUrl(link.attribs.href, url) ?? []))].slice(0, 10);
