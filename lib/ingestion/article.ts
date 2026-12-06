@@ -1699,6 +1699,58 @@ function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: E
   return meta;
 }
 
+const pardubickyKladrubyUrl = "https://www.pardubickykraj.cz/aktuality/134754/novy-most-pres-labe-v-recanech-se-otevira-nahradil-sto-let-starou-stavbu";
+
+function pardubickyKladrubyArchive(bytes: Buffer, raw: string, url: URL, nodes: Element[]) {
+  if (createHash("sha256").update(bytes).digest("hex") !== "0de7796a909f8c72561757a6755979930406b4b5d7304f1de86c95c0d73601aa") return undefined;
+  const [outer, document, otherDocument] = nodes.filter(node => node.name === "html");
+  const [head, otherHead] = nodes.filter(node => node.name === "head");
+  const [pageTitle, otherPageTitle] = nodes.filter(node => node.name === "title");
+  const [form, otherForm] = nodes.filter(node => node.name === "form");
+  const [panel, otherPanel] = nodes.filter(node => node.attribs.id === "MainContent_UpdatePanelItems");
+  // The ordinary response has no canonical or OG identity. Its CMS form and the exact fetched route identify this page.
+  if (!outer || !document || otherDocument || document.parent !== outer || outer.attribs.lang !== "en" || document.attribs.lang !== "cs" ||
+      !head || otherHead || head.parent !== document || !pageTitle || otherPageTitle || pageTitle.parent !== head ||
+      firstText(pageTitle) !== "Pardubický kraj - Aktuality" || !form || otherForm || form.attribs.id !== "Form1" ||
+      form.attribs.method !== "post" || attrUrl(form.attribs.action, url) !== url.href ||
+      !panel || otherPanel || !within(panel, parent => parent === form) || !within(form, parent => parent === document) ||
+      nodes.some(node => node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical") || node.attribs.property === "og:url") ||
+      ![document, head, pageTitle, form, panel].every(node => closed(node, raw)) ||
+      visuallyHidden(panel) || within(panel, visuallyHidden)) return undefined;
+  const [title, leadPhoto, firstBreak, secondBreak, root, gallery, extra] = panel.children.filter(isElement);
+  const dates = panel.children.flatMap(node => node.type === "text" && whitespace(node.data) ? [whitespace(node.data)] : []);
+  const headline = firstText(title);
+  if (!title || title.name !== "h1" || !hasClass(title, "likeH1") ||
+      headline !== "Nový most přes Labe v Řečanech se otevírá. Nahradil sto let starou stavbu" ||
+      !leadPhoto || !hasClass(leadPhoto, "articlePhoto") || firstText(leadPhoto) || firstBreak?.name !== "br" || secondBreak?.name !== "br" ||
+      !root || root.name !== "div" || !hasClass(root, "itmListAnnot") || hasDirectText(root) ||
+      !gallery || !hasClass(gallery, "itemAddInfoC") || firstText(gallery) !== "obrázky" || extra ||
+      dates.length !== 1 || dates[0] !== "(3.12.2026)" ||
+      ![title, leadPhoto, root, gallery].every(node => !excluded(node) && closed(node, raw))) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  if (blocks.length !== 10 || !blocks.every(node => node.name === "p" && !excluded(node) && closed(node, raw))) return undefined;
+  const paragraphs: string[] = [];
+  for (const [index, node] of blocks.entries()) {
+    if (index === 5 || index === 7) {
+      const [subheading, lineBreak, text, other] = node.children;
+      if (!subheading || !isElement(subheading) || subheading.name !== "b" || excluded(subheading) || !closed(subheading, raw) ||
+          !lineBreak || !isElement(lineBreak) || lineBreak.name !== "br" || text?.type !== "text" || other) return undefined;
+      const label = firstText(subheading);
+      const paragraph = clean(text.data);
+      if (!label || !paragraph) return undefined;
+      paragraphs.push(label, paragraph);
+    } else {
+      const paragraph = firstText(node);
+      if (!paragraph) return undefined;
+      paragraphs.push(paragraph);
+    }
+  }
+  const body: Content = { paragraphs, captions: [], inline: [], incomplete: contentOf(blocks).incomplete };
+  return { document, root, headline, perex: paragraphs[0], byline: undefined, publishedAt: Date.parse("2026-12-03"),
+    omit: new Set<Element>(), body };
+}
+
 const tyeeBluebirdsUrl = "https://thetyee.ca/News/2026/09/16/Bluebirds-Extinct-Vancouver-Island-Now-Back/";
 
 function tyeeBluebirdsArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
@@ -4107,6 +4159,9 @@ export function extractArticle(
   const bedfordTemplate = discovered && url.href === bedfordMuseumUrl;
   const bedford = bedfordTemplate ? bedfordMuseumArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (bedfordTemplate && !bedford) return hold("partial-extraction");
+  const countyBridgeTemplate = discovered && url.href === pardubickyKladrubyUrl;
+  const countyBridge = countyBridgeTemplate ? pardubickyKladrubyArchive(bytes, raw, url, nodes) : undefined;
+  if (countyBridgeTemplate && !countyBridge) return hold("article-template");
   const tyeeBluebirdsTemplate = discovered && url.href === tyeeBluebirdsUrl;
   const tyeeBluebirds = tyeeBluebirdsTemplate ? tyeeBluebirdsArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (tyeeBluebirdsTemplate && !tyeeBluebirds) return hold("partial-extraction");
@@ -4188,7 +4243,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4213,7 +4268,8 @@ export function extractArticle(
     }
   }
   if (subscriberForm(nodes, roots)) return hold("paywall");
-  if (!html || !closed(html, raw) || roots.some(root => !closed(root, raw)) ||
+  const articleHtml = countyBridge?.document ?? html;
+  if (!articleHtml || !closed(articleHtml, raw) || roots.some(root => !closed(root, raw)) ||
       (id !== "mit-news" && roots.length !== 1) ||
       roots.some(root => within(root, p => roots.includes(p)))) return hold("partial-extraction");
   if ((id === "reasons-to-be-cheerful" && hasClass(roots[0], "article-text-replace")) ||
@@ -4225,11 +4281,11 @@ export function extractArticle(
       (!e.attribs.href || normalizeArticleUrl(e.attribs.href, route, url)?.href !== actual.href))) {
     return hold("article-canonical");
   }
-  const language = tyeeBluebirds?.language ?? clean(dvids ? html.attribs["xml:lang"] : html.attribs.lang)?.split("-")[0].toLowerCase();
+  const language = tyeeBluebirds?.language ?? clean(dvids ? articleHtml.attribs["xml:lang"] : articleHtml.attribs.lang)?.split("-")[0].toLowerCase();
   if (!language || language === "und" || !/^[a-z]{2,3}$/.test(language) ||
       (fda && language !== "en") || (!("kind" in route) && language !== route.source.language)) return hold("article-language");
   const ogUrl = mongabay ? mongabayIguanaResponse : docReleaseBody?.ogUrl ?? meta("og:url");
-  if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl) ||
+  if (discovered && (!headline || (!release && headlines.length !== 1) || (!canonical && !ogUrl && !countyBridge) ||
       (ogUrl && normalizeArticleUrl(ogUrl, route, url)?.href !== actual.href))) return hold("article-metadata");
 
   if (discovered) {
@@ -4242,7 +4298,7 @@ export function extractArticle(
       normalizeArticleUrl(identity, route, url)?.href !== actual.href)) {
       return hold("article-canonical");
     }
-    if (accessNotice(html)) return hold("partial-extraction");
+    if (accessNotice(articleHtml)) return hold("partial-extraction");
   }
   const ieaMetadata = iea && headline && canonical ? ieaCommentaryMetadata(iea, actual, route, raw, nodes, visible, schemas,
     headline, language) : undefined;
@@ -4258,7 +4314,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4312,7 +4368,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
