@@ -522,6 +522,8 @@ export function extractArticle(
     : discoveredFurniture;
   const body = contentOf(roots, discovered ? omitDiscovered : excluded);
   if (body.incomplete) return hold("partial-extraction");
+  if (discovered && url.hostname === "www.klcc.org" && publicRadioBody(roots[0]) &&
+      /^Copyright \d{4}, KLCC\.$/.test(body.paragraphs.at(-1) ?? "")) body.paragraphs.pop();
   const paragraphs = id === "the-optimist-daily"
     ? body.paragraphs.filter(text => !/^BY THE OPTIMIST DAILY EDITORIAL TEAM$/i.test(text) &&
       !/^Did this solution stand out\? Share it with a friend or support our mission by becoming an Emissary\.$/i.test(text))

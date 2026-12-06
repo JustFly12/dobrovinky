@@ -107,6 +107,17 @@ describe("articles from newly discovered publishers", () => {
     expect(run(continuation).kind).toBe("hold");
   });
 
+  it("omits the KLCC copyright footer only at the end of its article body", () => {
+    const klccUrl = new URL("https://www.klcc.org/news/library-garden");
+    const klccRoute = { ...route, canonicalUrl: klccUrl.href, publisher: { ...route.publisher, domain: klccUrl.hostname } };
+    const notice = "Copyright 2026, KLCC.";
+    const report = (url: URL) => article(`<article class="ArtP-mainContent"><div class="ArtP-articleBody"><p>${notice}</p>${markup}<p>${notice}</p></div></article>`, "", url.href);
+    expect(extractArticle(report(klccUrl), klccUrl, klccRoute)).toMatchObject({
+      kind: "whole", original: { paragraphs: [notice, ...paragraphs] },
+    });
+    expect(run(report(url))).toMatchObject({ kind: "whole", original: { paragraphs: [notice, ...paragraphs, notice] } });
+  });
+
   it("keeps a public-radio inline figure credit with the image", () => {
     const figure = '<figure class="Figure"><div class="Figure-content"><img src="/map.jpg">' +
       '<div class="Figure-credit-container"><div class="Figure-credit">Courtesy of the local archive</div></div>' +
