@@ -64,6 +64,12 @@ The hub added independently checked, manually prepared Czech pieces about Hera a
 
 The previous one-story fixture is retained at `/srv/dobrovinky-preview/fixture-tatras-only-t506-20261205` and is the real-only rollback target. Use the same scoped reader swap and verify all live routes again. The isolated one-time model trial and temporary foreign-source preview are private. Daily scheduling awaits the owner decision in D-045.
 
+## D-053 custom domain · 2026-12-06
+
+Porkbun's apex A record, the .xyz delegation and the public Google and Cloudflare resolvers were verified. The owner's requested [HTTPS address](https://dobrovinky.xyz/) uses a separate Let's Encrypt certificate issued after a successful ACME staging check. The apex redirects to the existing `/dobrovinky/` reader. The certificate expires on 2027-03-06 and has a dedicated daily renewal timer. A Certbot renewal dry run passed.
+
+External requests with normal TLS validation followed HTTP to HTTPS and reached the feed and a representative article. The reader retained its noindex header. The new host returned 404 for the intake and Wrapped routes. The IP reader returned 200, both Wrapped routes required authentication, and an unauthenticated POST to the exact IP upload route returned 401. Nginx keeps the IP server as the default TLS listener so clients connecting without SNI receive the IP certificate. [Install, renew and roll back](../../ops/hetzner/README.md#custom-domain).
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.

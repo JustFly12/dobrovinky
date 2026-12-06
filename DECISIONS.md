@@ -78,4 +78,6 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-052 | 2026-12-06 | Add an automatic passage repair and another factual review when the existing Czech revision receives a valid factual hold. Allow one targeted repair using the full original and the latest findings. The exact repaired draft needs fresh factual approval before it can move forward. Keep historical holds as evidence and apply the existing spending and release rules. | [Czech edition decision](docs/adr/0003-czech-editorial-editions.md) |
 
+| D-053 | 2026-12-06 | The owner approved a Let's Encrypt certificate for `dobrovinky.xyz` and HTTPS on the existing Hetzner reader. Serve the existing public reader at the domain, redirect its root to `/dobrovinky/`, and renew the certificate automatically. Retain the IP address for the existing reader links and scoped Chrome upload route. | [Domain setup and rollback](docs/tasks/T-504-hetzner-readiness.md#d-053-custom-domain--2026-12-06) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.

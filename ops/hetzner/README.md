@@ -2,6 +2,16 @@
 
 This is the D-037 synthetic preview package, not the production deployment. Build and verify locally on an exact reviewed commit before any host activation. The image serves the build-time `/dobrovinky` base path; it runs no worker, scheduler or model requests. The pinned base is the linux/amd64 manifest of Node 22 Bookworm slim. Docker may need amd64 emulation on other architectures. The installed Next standalone output requires the separately copied public and static directories.
 
+## Custom domain
+
+The D-053 [public address](https://dobrovinky.xyz/) uses a dedicated Nginx site on the existing host. Reuse the shared ACME webroot at `/var/www/acme` and the pinned Certbot image in the [renewal unit](domain/dobrovinky-cert-renew.service). Validate the DNS apex A address and perform a Certbot `certonly --dry-run --webroot -w /var/www/acme --cert-name dobrovinky.xyz -d dobrovinky.xyz` before the initial real issuance.
+
+Install [the site](domain/dobrovinky.xyz.conf) as `/etc/nginx/sites-available/dobrovinky.xyz` and symlink it from `sites-enabled`. Install the clean [reader location](preview.nginx.conf) as `/etc/nginx/snippets/dobrovinky-public-reader.conf`. The IP host has its own snippet with the authenticated upload include. Set both IPv4 and IPv6 port 443 listeners in the existing `iichko-wrapped` site to `ssl default_server` before testing and reloading Nginx. This preserves the IP certificate for connections without SNI. The original site copy is at `/var/backups/nginx/dobrovinky-2026-12-06/iichko-wrapped.before-default-443`.
+
+Install the [service](domain/dobrovinky-cert-renew.service) and [timer](domain/dobrovinky-cert-renew.timer) in `/etc/systemd/system`, reload the unit definitions, and enable the timer. Verify renewability with Certbot `renew --dry-run --cert-name dobrovinky.xyz` and inspect the next timer run with `systemctl list-timers dobrovinky-cert-renew.timer`. Check externally with normal certificate validation that the domain and IP serve the reader and that only the IP accepts authenticated upload requests.
+
+To roll back the domain, disable `dobrovinky-cert-renew.timer`, remove `/etc/nginx/sites-enabled/dobrovinky.xyz`, run `nginx -t`, and reload Nginx. The explicit IP default listeners can stay in place. Verify the IP reader, Wrapped authentication and the IP upload route again.
+
 ## Build from a reviewed commit
 
 After both the prefix changes and this package are committed and reviewed, select their exact commit. `git archive` is the build context: ignored local databases, credentials and captures cannot enter it. Inspect the tracked tree and archive before building; a tracked private file would still be included. Do not substitute the working directory for the archive. `docker build` needs access to npm for `npm ci`; no API credentials or model calls are needed.
