@@ -4561,6 +4561,74 @@ type WburPhotoEssayState = {
   nprTranscriptID: unknown;
 };
 
+const stvLochNessBeaversUrl =
+  "https://news.stv.tv/highlands-islands/beavers-return-to-waters-around-loch-ness-after-500-years-in-major-milestone";
+
+function stvLochNessBeaversArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[],
+  visible: Element[], schemas: Record<string, unknown>[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, stvLochNessBeaversUrl,
+    "eda17847022d1c95be2f6c3f2ee11c0a4ad4ceb95aefe69a94ecd5c6798d1bd8", { language: "en-GB" });
+  const [schema, otherSchema] = schemas;
+  const published = "2026-11-07T10:27:54+00:00";
+  const updated = "2026-11-07T13:34:39+00:00";
+  const byline = "Iain Ramage";
+  if (!meta || meta("og:site_name") !== "STV News" || meta("article:author") !== byline || meta("author") !== byline ||
+      meta("article:published_time") !== published || meta("article:modified_time") !== updated ||
+      schema?.["@type"] !== "NewsArticle" || otherSchema || schema.inLanguage !== "en-GB" ||
+      pageIdentity(schema.mainEntityOfPage) !== stvLochNessBeaversUrl ||
+      schema["@id"] !== stvLochNessBeaversUrl + "#article" ||
+      schema.datePublished !== published || schema.dateModified !== updated) return undefined;
+
+  const [article, otherArticle] = visible.filter(node => node.name === "article" && node.attribs.id === "article");
+  if (!article || otherArticle || !hasClass(article, "feature") || !closed(article, raw)) return undefined;
+  const inside = (name: string) => visible.filter(node => hasClass(node, name) && within(node, parent => parent === article));
+  const [title, otherTitle] = inside("headline");
+  const [deck, otherDeck] = inside("subhead");
+  const [author, otherAuthor] = inside("byline");
+  const [clock, otherClock] = inside("timestamp");
+  const [date, otherDate] = clock ? clock.children.filter(isElement) : [];
+  const [lead, otherLead] = inside("video-feature");
+  const [root, otherRoot] = inside("article-content");
+  const headline = firstText(title);
+  const perex = firstText(deck);
+  // Yoast encodes the headline's quotation marks typographically. The visible headline and OG title use straight quotes.
+  if (title?.name !== "h1" || otherTitle || !headline || headline !== meta("og:title") ||
+      typeof schema.headline !== "string" || safeText(schema.headline)?.replace(/[‘’]/g, "'") !== headline ||
+      deck?.name !== "p" || otherDeck || !perex || perex !== meta("og:description") ||
+      !author || otherAuthor || firstText(author) !== byline ||
+      date?.name !== "time" || otherDate || otherClock || firstText(date) !== "Nov 7th, 2026 at 10:27" ||
+      !lead || otherLead || !root || otherRoot || !hasClass(root, "post-body") || hasDirectText(root) ||
+      ![title, deck, author, date, lead, root].every(node => closed(node, raw))) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const figures = [blocks[6], blocks[11], blocks[18]];
+  const [blank, mobile, desktop] = blocks.slice(24);
+  const reporting = blocks.slice(0, 24).filter(node => !figures.includes(node));
+  if (blocks.length !== 27 || !blocks.every(node => visible.includes(node) && closed(node, raw)) ||
+      !reporting.every(node => node.name === "p" && hasClass(node, "wp-block-paragraph") && !!firstText(node)) ||
+      !figures.every(node => node?.name === "figure" && hasClass(node, "wp-block-image")) ||
+      blank?.name !== "p" || !hasClass(blank, "wp-block-paragraph") || firstText(blank) ||
+      !mobile || !desktop || !hasClass(mobile, "whatsapp-callout") || !hasClass(mobile, "mobile-only") ||
+      !hasClass(desktop, "whatsapp-callout") || !hasClass(desktop, "desktop-only")) return undefined;
+
+  const captions: string[] = [];
+  for (const [index, section] of [lead, ...figures].entries()) {
+    const [media, caption, extra] = section.children.filter(isElement);
+    const [credit, otherCredit] = caption ? caption.children.filter(isElement) : [];
+    const label = caption && clean(plainText(caption, node => node === credit || excluded(node)));
+    const source = credit && clean(plainText(credit, () => false));
+    // The lead label is the video caption in the page markup. It supplies no transcript.
+    if (media?.name !== (index === 0 ? "lite-youtube" : "div") || caption?.name !== "figcaption" || extra ||
+        !closed(caption, raw) || !label || credit?.name !== "cite" || !hasClass(credit, "hidden") ||
+        otherCredit || !closed(credit, raw) || source !== (index === 1 ? undefined : "STV News")) return undefined;
+    captions.push(source ? `${label} (Credit: ${source})` : label);
+  }
+  const body = contentOf(reporting);
+  if (body.paragraphs.length !== 21) return undefined;
+  return { root, headline, perex, byline, publishedAt: Date.parse(published), omit: new Set<Element>(),
+    body: { ...body, captions } };
+}
+
 const wlrnThreattUrl =
   "https://www.wlrn.org/npr-breaking-news/2026-11-24/black-travelers-on-route-66-werent-welcome-at-most-gas-stations-except-this-one";
 const nprThreattCanonical = "https://www.npr.org/2026/11/24/nx-s1-5928337/threatt-filling-station-oklahoma-route-66";
@@ -4963,6 +5031,9 @@ export function extractArticle(
   const irozhlasArchive = discovered ? irozhlasNewsArchives.get(url.href) : undefined;
   const irozhlas = irozhlasArchive ? irozhlasNewsArchive(bytes, irozhlasArchive, raw, url, html, nodes, visible, schemas) : undefined;
   if (irozhlasArchive && !irozhlas) return hold("partial-extraction");
+  const stvBeaversTemplate = discovered && url.href === stvLochNessBeaversUrl;
+  const stvBeavers = stvBeaversTemplate ? stvLochNessBeaversArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
+  if (stvBeaversTemplate && !stvBeavers) return hold("partial-extraction");
   const wlrnTemplate = discovered && url.href === wlrnThreattUrl;
   const wlrnThreatt = wlrnTemplate ? wlrnThreattArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (wlrnTemplate && !wlrnThreatt) return hold("partial-extraction");
@@ -4999,7 +5070,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman ?? wlrnThreatt;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield ?? cowboyState ?? peopleGoldman ?? wlrnThreatt ?? stvBeavers;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -5070,7 +5141,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = wlrnThreatt?.body ?? peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = stvBeavers?.body ?? wlrnThreatt?.body ?? peopleGoldman?.body ?? cowboyState?.body ?? sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -5126,7 +5197,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman || wlrnThreatt ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield || cowboyState || peopleGoldman || wlrnThreatt || stvBeavers ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
