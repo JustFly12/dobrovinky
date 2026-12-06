@@ -94,6 +94,12 @@ The hub added the verified Reddit-discovered Texas turtle conservation edition. 
 
 The read-only public database digest is `59ee38896231c00d81a1f76ed9b2417df8f05b3088ff83934580bb9391bb4e6d`. The preceding five-story rollback is `/srv/dobrovinky-preview/fixture-five-before-d057-six-20261206` with digest `80744b1b2c27b674cda37f500ca45b69165bedd7ab2abb305088e7ec87285f3d`. Only the active reader was restarted for the fixture swap.
 
+## D-057 and D-058 seven and eight verified stories · 2026-12-06
+
+The hub first added the South Island kākā report from Waitutu under D-058. Its revised Czech edition, original-language switch and licensed photo passed independent review. The Reddit-discovered Aotea skinks were added after a fresh image-only review corrected the wide crops and alt text. The eighth fixture adds full publisher and photo-title attribution to both DOC stories. The reader passed the exact approved routes and media in five mobile widths, and trusted HTTPS returned eight exact stories and 40 byte-verified WebPs. The daily worker and timer were absent. The upload socket remained active. [Public feed](https://dobrovinky.xyz/)
+
+The read-only public database digest is `3f695510785332732299de9ae9ab555157493fd8402a1157f3cbe701954465e3`. The current content rollback is `/srv/dobrovinky-preview/fixture-seven-before-d057-eight-20261206` with digest `0a8cc17af7ec8b120dd2aaa7cdd4caad7bfa8d5dd3550bbccb11ceb59d926e5e`. The earlier six-story rollback is `/srv/dobrovinky-preview/fixture-six-before-d057-seven-20261206` with digest `59ee38896231c00d81a1f76ed9b2417df8f05b3088ff83934580bb9391bb4e6d`. Only the active reader was restarted for the two verified fixture swaps.
+
 ## Production monitoring and rollback preflight · 2026-12-05
 
 This offline acceptance map covers a future approved activation and T-505 soak. The disposable previews are recorded above. The full route rollback procedure remains available and unexercised. The hub owns activation and rollback decisions. The trusted operator performs and records the checks below, escalates a failed or missing signal to the hub, and preserves private reports outside Git. Before activation the hub must identify the responsible operator, check cadence and thresholds, and verify alert destination, delivery and acknowledgement. The monitoring preflight uses offline evidence.
