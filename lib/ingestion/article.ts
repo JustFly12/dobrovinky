@@ -1685,7 +1685,8 @@ const firstAlertForestUrl = "https://www.firstalert4.com/2026/12/03/ice-skating-
 const govUkCrayfishUrl = "https://www.gov.uk/government/news/lifeline-for-native-crayfish-as-facility-helps-expand-populations";
 
 function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: Element[], url: string, digest: string,
-  { language = "en", ogType = "article", relativeOgPath }: { language?: string | null; ogType?: string; relativeOgPath?: string } = {}) {
+  { language = "en", ogType = "article", relativeOgPath, missingOgUrl = false }:
+    { language?: string | null; ogType?: string; relativeOgPath?: string; missingOgUrl?: boolean } = {}) {
   if (!html || createHash("sha256").update(bytes).digest("hex") !== digest || html.attribs.lang !== (language ?? undefined)) return undefined;
   const [head, extraHead] = nodes.filter(node => node.name === "head" && node.parent === html);
   const [canonical, extraCanonical] = nodes.filter(node => node.name === "link" && node.attribs.rel?.toLowerCase().split(/\s+/).includes("canonical"));
@@ -1694,8 +1695,10 @@ function exactArchiveMetadata(bytes: Buffer, html: Element | undefined, nodes: E
     return match?.parent === head && !other ? match?.attribs.content : undefined;
   };
   const matchingCanonical = relativeOgPath ? !canonical : canonical?.parent === head && canonical?.attribs.href === url;
-  if (!head || extraHead || extraCanonical || !matchingCanonical ||
-      meta("og:url") !== (relativeOgPath ?? url) || meta("og:type") !== ogType) return undefined;
+  const matchingOgUrl = missingOgUrl
+    ? !nodes.some(node => node.name === "meta" && (node.attribs.property === "og:url" || node.attribs.name === "og:url"))
+    : meta("og:url") === (relativeOgPath ?? url);
+  if (!head || extraHead || extraCanonical || !matchingCanonical || !matchingOgUrl || meta("og:type") !== ogType) return undefined;
   return meta;
 }
 
@@ -2360,6 +2363,70 @@ function divernetMantaArchive(bytes: Buffer, raw: string, html: Element | undefi
   }
   const body: Content = { paragraphs, captions, inline: [], incomplete: contentOf(reporting).incomplete };
   return { root, headline, perex: paragraphs[0], byline, publishedAt, omit: new Set<Element>(), body };
+}
+
+const sheffieldHihiUrl = "https://sheffield.ac.uk/news/endangered-birds-thrive-nature-boosts-decades-long-new-zealand-reforestation-project";
+
+function sheffieldHihiArchive(bytes: Buffer, raw: string, html: Element | undefined, nodes: Element[], visible: Element[]) {
+  const meta = exactArchiveMetadata(bytes, html, nodes, sheffieldHihiUrl,
+    "61b67a63991456af7162a9048ad72286e8afa4a9fde55d3ba097f1b8276f10a1", { ogType: "news", missingOgUrl: true });
+  if (!meta || meta("og:site_name") !== "The University of Sheffield" || meta("og:locale") !== "en_GB" ||
+      meta("dcterms.date") !== "2026-12-03" || meta("author") || meta("article:author")) return undefined;
+
+  const [article, otherArticle] = visible.filter(node => node.name === "article");
+  const [view, otherView] = article ? article.children.filter(isElement) : [];
+  const [dateBox, title, row, otherHeader] = view ? view.children.filter(isElement) : [];
+  const [date, otherDate] = dateBox ? dateBox.children.filter(isElement) : [];
+  const [column, sidebar, otherColumn] = row ? row.children.filter(isElement) : [];
+  const [lead, leadMedia, root, otherBlock] = column ? column.children.filter(isElement) : [];
+  const timestamp = "2026-12-03T12:54:56+00:00";
+  const headline = firstText(title);
+  const perex = firstText(lead);
+  if (!article || otherArticle || !view || otherView || !hasClass(view, "view-mode-full") ||
+      !dateBox || !hasClass(dateBox, "news-date") || date?.name !== "time" ||
+      otherDate || date.attribs.datetime !== timestamp || firstText(date) !== "3 December 2026" ||
+      title?.name !== "h1" || !hasClass(title, "page-title") || !headline || headline !== meta("og:title") ||
+      !row || !hasClass(row, "row") || otherHeader || !column || !hasClass(column, "large-8") ||
+      !sidebar || !hasClass(sidebar, "large-4") || !firstText(sidebar)?.startsWith("Centres of excellence") || otherColumn ||
+      lead?.name !== "p" || !hasClass(lead, "leadintro") || !perex || perex !== meta("og:description") ||
+      leadMedia?.name !== "section" || !hasClass(leadMedia, "field-n-media") ||
+      !root || !hasClass(root, "field-node--body") || otherBlock || hasDirectText(root) ||
+      ![article, view, dateBox, date, title, row, column, lead, leadMedia, root].every(node =>
+        visible.includes(node) && closed(node, raw))) return undefined;
+
+  const blocks = root.children.filter(isElement);
+  const [summary] = blocks;
+  const [summaryContent, otherSummaryContent] = summary ? summary.children.filter(isElement) : [];
+  const [bullets, otherBullets] = summaryContent ? summaryContent.children.filter(isElement) : [];
+  const highlights = bullets ? bullets.children.filter(isElement) : [];
+  const creditedMedia = blocks[6];
+  const nestBoxMedia = blocks[11];
+  const staff = blocks[23];
+  const excludedBlocks = [summary, creditedMedia, nestBoxMedia, staff];
+  const reporting = blocks.filter(node => !excludedBlocks.includes(node));
+  if (blocks.length !== 24 || !summary || !hasClass(summary, "uosblock") ||
+      !summaryContent || !hasClass(summaryContent, "uosblock-content") || otherSummaryContent || bullets?.name !== "ul" ||
+      otherBullets || highlights.length !== 3 || !highlights.every(node => node.name === "li") ||
+      ![creditedMedia, nestBoxMedia].every(node => node?.name === "div" &&
+        hasClass(node, "embedded-entity") && node.attribs["data-entity-type"] === "media") ||
+      !staff || !hasClass(staff, "embedded-entity") || staff.attribs["data-embed-button"] !== "student_staff_profile" ||
+      staff.attribs["data-entity-uuid"] !== "a4f57c78-3310-4730-be1b-8ee10bf44c88" ||
+      !blocks.every(node => closed(node, raw)) ||
+      ![summaryContent, bullets, ...highlights].every(node => visible.includes(node) && closed(node, raw)) ||
+      !reporting.every(node => node.name === "p" && visible.includes(node))) return undefined;
+
+  const figures = [leadMedia, creditedMedia, nestBoxMedia].map(block => elements(block, node => node.name === "figure"));
+  const [leadFigure, bodyFigure, boxFigure] = figures.map(items => items[0]);
+  const captions = [leadFigure, bodyFigure].map(figure => figure ? elements(figure, node => node.name === "figcaption") : []);
+  if (!figures.every(items => items.length === 1 && closed(items[0], raw)) || !boxFigure || firstText(boxFigure) ||
+      !captions.every(items => items.length === 1 && visible.includes(items[0]) && closed(items[0], raw) &&
+        firstText(items[0]) === "Credit: Martin Sanders")) return undefined;
+  const study = elements(root, node => node.name === "a" && node.attribs.href === "https://doi.org/10.1111/1365-2664.70679");
+  if (study.length !== 1 || study[0].parent !== reporting[9]) return undefined;
+  const body = contentOf([...highlights, ...reporting, ...captions.flat()]);
+  if (body.paragraphs.length !== 23 || body.paragraphs[3] !== perex || body.captions.length !== 2) return undefined;
+
+  return { root, headline, perex, byline: undefined, publishedAt: Date.parse(timestamp), omit: new Set<Element>(), body };
 }
 
 const cbs21SteppSlug = "teen-honored-by-american-red-cross-after-performing-life-saving-cpr-on-his-father";
@@ -4531,6 +4598,9 @@ export function extractArticle(
   const ewTemplate = discovered && url.href === ewColumbusUrl;
   const ew = ewTemplate ? ewColumbusArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (ewTemplate && !ew) return hold("partial-extraction");
+  const sheffieldTemplate = discovered && url.href === sheffieldHihiUrl;
+  const sheffield = sheffieldTemplate ? sheffieldHihiArchive(bytes, raw, html, nodes, visible) : undefined;
+  if (sheffieldTemplate && !sheffield) return hold("article-template");
   const cbs21Template = discovered && url.href === cbs21SteppUrl;
   const cbs21 = cbs21Template ? cbs21SteppArchive(bytes, raw, html, nodes, visible, schemas) : undefined;
   if (cbs21Template && !cbs21) return hold("article-template");
@@ -4648,7 +4718,7 @@ export function extractArticle(
     : undefined;
   if (insideEcologyPublisher && !insideEcology) return hold("partial-extraction");
   const release = nps ?? docReleaseBody ?? leicester ?? pensoft ?? fda ?? whyy ?? wbur ?? irozhlas ?? wallpaper ?? mongabay ?? bolivia ?? mongabayReporter ?? fox5 ??
-    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21;
+    regionNews ?? wral ?? dvids ?? colebrook ?? teAo ?? unionCounty ?? firstAlertForest ?? govUkCrayfish ?? bbc ?? ew ?? npca ?? divernet ?? manu ?? bedford ?? edinburgh ?? londonMuseumSmithfield ?? kromerizArkada ?? guardianPickard ?? wjhgVision ?? tyeeBluebirds ?? countyBridge ?? pvMagazineSolar ?? apZambia ?? moravskyKrasWinter ?? nitKurrama ?? manchesterWatters ?? cbs21 ?? sheffield;
   if ((docTemplate || npsTemplate || leicesterTemplate || pensoftTemplate) && !release) return hold("article-template");
   const newScienceBody = id === "sciencemag-cz" ? visible.find(scienceBody) : undefined;
   const titleNode = newScienceBody
@@ -4695,7 +4765,7 @@ export function extractArticle(
 
   if (discovered) {
     const ogType = clean(meta("og:type"))?.toLowerCase();
-    if (ogType && !["article", "website", "newsarticle"].includes(ogType)) return hold("article-variant");
+    if (ogType && !["article", "website", "newsarticle"].includes(ogType) && !(sheffield && ogType === "news")) return hold("article-variant");
     const identities = articleSchemas.filter(schema => schema !== mongabay?.schema && schema !== apZambia?.legacySchema)
       .flatMap(schema => [schema.url, schema.mainEntityOfPage, schema["@id"]]);
     if (identities.map(pageIdentity).some(identity =>
@@ -4719,7 +4789,7 @@ export function extractArticle(
     : url.hostname === "ktar.com"
     ? (node: Element) => discoveredFurniture(node) || ktarFurniture(node, url)
     : discoveredFurniture;
-  const body = cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
+  const body = sheffield?.body ?? cbs21?.body ?? manchesterWatters?.body ?? nitKurrama?.body ?? moravskyKrasWinter?.body ?? apZambia?.body ?? pvMagazineSolar?.body ?? countyBridge?.body ?? tyeeBluebirds?.body ?? wjhgVision?.body ?? guardianPickard?.body ?? kromerizArkada?.body ?? londonMuseumSmithfield?.body ?? edinburgh?.body ?? bedford?.body ?? manu?.body ?? divernet?.body ?? npca?.body ?? ew?.body ?? bbc?.body ?? firstAlertForest?.body ?? govUkCrayfish?.body ?? teAo?.body ?? fox5?.body ?? mongabay?.body ?? bolivia?.body ?? mongabayReporter?.body ?? wallpaper?.body ?? irozhlas?.body ?? wbur?.body ?? whyy?.body ?? nps?.body ??
     contentOf(roots, discovered ? omitDiscovered : excluded, !!pensoft);
   if (body.incomplete || (wralTemplate && body.paragraphs.length !== wralTemplate.reporting + Number(!!wralTemplate.disclosure))) {
     return hold("partial-extraction");
@@ -4775,7 +4845,7 @@ export function extractArticle(
   if (insideEcology && publishedAt === undefined) return hold("article-metadata");
   const metaImage = imageHint(meta("og:image"), url, route);
   const figures = nps?.lead ? [nps.lead]
-    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 ? []
+    : iea || fda || whyy || wbur || irozhlas || wallpaper || mongabay || bolivia || mongabayReporter || fox5 || regionNews || wral || dvids || colebrook || teAo || unionCounty || firstAlertForest || govUkCrayfish || bbc || ew || npca || divernet || manu || bedford || npsBlueRidgeTemplate || edinburgh || londonMuseumSmithfield || kromerizArkada || guardianPickard || wjhgVision || tyeeBluebirds || countyBridge || pvMagazineSolar || apZambia || moravskyKrasWinter || nitKurrama || manchesterWatters || cbs21 || sheffield ? []
     : candidates(visible, [...body.inline, ...(nps?.inline ?? [])], url, route, metaImage, !!pensoft, the74);
   if (insideEcology?.featured && metaImage) {
     const { featured, caption, credit } = insideEcology;
@@ -4785,7 +4855,8 @@ export function extractArticle(
       Object.assign(lead, { caption, credit, alt: clean(featured.attribs.alt) });
     }
   }
-  const captions = [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
+  // The Sheffield report prints the same credit at its lead and in-body photo positions.
+  const captions = sheffield ? body.captions : [...new Set([...body.captions, ...(iea?.captions ?? []), ...(insideEcology ? [insideEcology.caption] : []),
     ...figures.flatMap(image => image.caption ? [image.caption] : [])])];
   if (captions.length > 250 || figures.some(image => [image.alt, image.caption, image.credit].some(value => value && value.length > 8192))) {
     return hold("article-media-metadata");
