@@ -80,4 +80,8 @@ Current requirements are in [SPEC.md](SPEC.md). Execution status and commit evid
 
 | D-053 | 2026-12-06 | The owner approved a Let's Encrypt certificate for `dobrovinky.xyz` and HTTPS on the existing Hetzner reader. Serve the existing public reader at the domain, redirect its root to `/dobrovinky/`, and renew the certificate automatically. Retain the IP address for the existing reader links and scoped Chrome upload route. | [Domain setup and rollback](docs/tasks/T-504-hetzner-readiness.md#d-053-custom-domain--2026-12-06) |
 
+| D-054 | 2026-12-06 | Aim to prepare and publish 50 distinct verified real stories on December 6 Prague time. Give Reddit first priority and aim for roughly half Reddit discoveries and half from the saved backlog of the five direct feeds. Apply the normal editorial checks, the existing opening approval and the existing model spending limits. | [Opening target](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#50-story-opening-target--2026-12-06) |
+
+| D-055 | 2026-12-06 | The owner approved release of the exact four-story private preview at `dobrovinky.xyz` while the 50-story work continues. It contains the three stories already live and the verified KGOU Czech edition with its English original and credited image. This is a one-time reader cutover. Daily processing remains off. | [Opening target and batch](docs/superpowers/plans/2026-12-05-t506-real-story-launch.md#50-story-opening-target--2026-12-06) |
+
 Add a dated entry when requirements change. Mark superseded entries and link their replacements; do not silently rewrite the history. Architectural decisions belong in `docs/adr/`, with a link here. Proposals, such as the portable research sampler, remain proposals until approved.
