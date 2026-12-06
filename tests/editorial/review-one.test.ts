@@ -326,3 +326,72 @@ it.each([
     } finally { db.close(); }
   } finally { writer.close(); rmSync(root, { force: true, recursive: true }); }
 });
+
+it.each(["CC BY 4.0", "CC BY-SA 3.0", "CC BY-NC 4.0", "CC BY-ND 4.0", "CC BY-NC-SA 4.0", "CC BY-NC-ND 4.0"])("accepts an unchanged %s photo license in a Czech caption", async license => {
+  const stages: string[] = [];
+  const result = await writeCzechEdition({
+    id: "cc-license-edition", extractionId: "cc-license-original", extractionDigest: hash("license source"), fullReviewId: "full",
+    original: { language: "en", headline: "Neighbors expand a garden", perex: "Visitors can use the shared tools.", paragraphs,
+      captions: [`A bird on the water (${license}).`] },
+  }, {
+    async request(purpose, prompt) {
+      const { snapshot } = JSON.parse(prompt.input);
+      stages.push(prompt.schemaName);
+      if (purpose === "fidelity") return { output: { snapshot, decision: "pass", issues: [] }, model: "fixture", usageId: "verified" };
+      return { model: "fixture", usageId: "draft", output: { snapshot, headline: translated.headline, perex: translated.perex,
+        paragraphs: [translated.p0, translated.p1], captions: [`Pták na vodě (${license}).`], scope: "full" } };
+    },
+  });
+  expect(result.captions).toEqual([`Pták na vodě (${license}).`]);
+  expect(stages).toEqual(["article_edition_v2", "article_editioncheck_v2"]);
+});
+
+it.each([
+  ["changed version", "Pták na vodě (CC BY 3.0)."],
+  ["changed license", "Pták na vodě (CC BY-SA 4.0)."],
+  ["invented numerical fact", "Na vodě jsou 4 ptáci (CC BY 4.0)."],
+])("rejects %s even when the source has a CC BY 4.0 caption", async (_label, caption) => {
+  const stages: string[] = [];
+  const result = await writeCzechEdition({
+    id: "cc-invalid-edition", extractionId: "cc-invalid-original", extractionDigest: hash("license source"), fullReviewId: "full",
+    original: { language: "en", headline: "Neighbors expand a garden", perex: "Visitors can use the shared tools.", paragraphs,
+      captions: ["A bird on the water (CC BY 4.0)."] },
+  }, {
+    async request(purpose, prompt) {
+      const { snapshot, feedback } = JSON.parse(prompt.input);
+      stages.push(prompt.schemaName);
+      if (purpose === "fidelity") return { output: { snapshot, decision: "pass", issues: [] }, model: "fixture", usageId: "verified" };
+      if (prompt.schemaName === "article_editionrevise_v2") expect(feedback).toEqual({ category: "unsupported-figure" });
+      return { model: "fixture", usageId: "draft", output: { snapshot, headline: translated.headline, perex: translated.perex,
+        paragraphs: [translated.p0, translated.p1], captions: [stages.length === 1 ? caption : "Pták na vodě (CC BY 4.0)."], scope: "full" } };
+    },
+  });
+  expect(result.captions).toEqual(["Pták na vodě (CC BY 4.0)."]);
+  expect(stages).toEqual(["article_edition_v2", "article_editionrevise_v2", "article_editioncheck_v2"]);
+});
+
+it.each([
+  ["omitted", ["Pták na vodě.", "Pták na větvi (CC BY-SA 3.0)."]],
+  ["swapped", ["Pták na vodě (CC BY-SA 3.0).", "Pták na větvi (CC BY 4.0)."]],
+  ["new restriction with otherwise supported digits", ["Pták na vodě (CC BY-NC 4.0).", "Pták na větvi (CC BY-SA 3.0)."]],
+])("rejects %s license tokens in ordered captions", async (_label, firstCaptions) => {
+  const stages: string[] = [];
+  const result = await writeCzechEdition({
+    id: "cc-ordered", extractionId: "cc-ordered-original", extractionDigest: hash("ordered source"), fullReviewId: "full",
+    original: { language: "en", headline: "Neighbors expand a garden", perex: "Visitors can use the shared tools.",
+      paragraphs: [...paragraphs, "There were 4 birds and 0 nests."],
+      captions: ["A bird on water (CC BY 4.0).", "A bird on a branch (CC BY-SA 3.0)."] },
+  }, {
+    async request(purpose, prompt) {
+      const { snapshot, feedback } = JSON.parse(prompt.input);
+      stages.push(prompt.schemaName);
+      if (purpose === "fidelity") return { output: { snapshot, decision: "pass", issues: [] }, model: "fixture", usageId: "verified" };
+      if (prompt.schemaName === "article_editionrevise_v2") expect(feedback).toEqual({ category: "unsupported-figure" });
+      return { model: "fixture", usageId: "draft", output: { snapshot, headline: translated.headline, perex: translated.perex,
+        paragraphs: [translated.p0, translated.p1], captions: stages.length === 1 ? firstCaptions :
+          ["Pták na vodě (CC BY 4.0).", "Pták na větvi (CC BY-SA 3.0)."], scope: "full" } };
+    },
+  });
+  expect(result.captions).toHaveLength(2);
+  expect(stages).toEqual(["article_edition_v2", "article_editionrevise_v2", "article_editioncheck_v2"]);
+});

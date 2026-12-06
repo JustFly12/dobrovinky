@@ -93,8 +93,22 @@ function readEdition(original: TextVersion, output: unknown, snapshot: string): 
     throw new InvalidDraft("invalid-perex");
   }
   const allText = (text: TextVersion) => [text.headline, text.perex, ...text.paragraphs, ...text.captions].join("\n");
-  const sourceNumbers = new Set(numericFacts(allText(original), original.language, false));
-  if (numericFacts(allText(edition), "cs", false).some(number => !sourceNumbers.has(number))) {
+  // Dotted Creative Commons versions are identifiers, not localized decimal numbers.
+  // Exempt only a complete, unchanged license token present in the source.
+  const license = /\bCC BY(?:-NC(?:-SA|-ND)?|-SA|-ND)? [0-9]+\.[0-9]+(?![\p{L}\p{N}_-]|\.\d)/gu;
+  const tokens = (text: string) => (text.match(license) ?? []).sort();
+  if (edition.captions.some((caption, i) =>
+    JSON.stringify(tokens(caption)) !== JSON.stringify(tokens(original.captions[i])))) {
+    throw new InvalidDraft("unsupported-figure");
+  }
+  const sourceText = allText(original);
+  const sourceLicenses = new Set(sourceText.match(license) ?? []);
+  const editionText = allText(edition);
+  if ((editionText.match(license) ?? []).some(token => !sourceLicenses.has(token))) {
+    throw new InvalidDraft("unsupported-figure");
+  }
+  const sourceNumbers = new Set(numericFacts(sourceText.replace(license, ""), original.language, false));
+  if (numericFacts(editionText.replace(license, ""), "cs", false).some(number => !sourceNumbers.has(number))) {
     throw new InvalidDraft("unsupported-figure");
   }
   return edition;
