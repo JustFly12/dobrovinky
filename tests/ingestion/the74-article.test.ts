@@ -59,6 +59,27 @@ describe("The 74 features", () => {
   });
 
   it.each([
+    ["the matching paragraph", body.replace(`<p>${markedQuote}</p>`, `<p class="related-articles">${markedQuote}</p>`)],
+    ["matching inline text", body.replace(markedQuote, `<span class="related-articles">${quote}</span> Field said.`)],
+  ])("retains the pull quote when %s is omitted from the narrative", (_, content) => {
+    const result = run(article(content));
+    expect(result).toMatchObject({ kind: "whole", original: { paragraphs: expect.arrayContaining([quote]) } });
+    if (result.kind === "whole") expect(result.original.paragraphs).not.toContain(markedQuote);
+  });
+
+  it.each([
+    ["an unclosed figcaption", body.replace(`${inlineCaption}</figcaption>`, inlineCaption)],
+    ["an unclosed figure", body.replace(`${inlineCaption}</figcaption></figure>`, `${inlineCaption}</figcaption>`)],
+  ])("retains the generic inline caption without inferring credit from %s", (_, content) => {
+    const result = run(article(content));
+    expect(result.kind).toBe("whole");
+    if (result.kind !== "whole") return;
+    const figure = result.original.figures.find(image => image.url?.endsWith("/pumpkins.jpg"));
+    expect(figure?.caption).toBe(inlineCaption);
+    expect(figure?.credit).toBeUndefined();
+  });
+
+  it.each([
     ["ordinary prose", body.replace(promotion, `<p>${promptTitle} ${promptDetail}</p>`)],
     ["nonterminal prompt", body.replace(promotion, "").replace(`<p>${last}</p>`, promotion + `<p>${last}</p>`)],
     ["prompt followed by loose editorial text", body + "The reporting continues here."],

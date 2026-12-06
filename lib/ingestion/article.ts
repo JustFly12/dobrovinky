@@ -91,14 +91,14 @@ function the74CaptionCredit(caption?: string) {
 function the74Feature(root: Element, raw: string, url: URL, route: ArticleRoute) {
   const wrapper = root.parent;
   const article = wrapper?.parent;
-  if (root.name !== "div" || !hasClass(root, "article_body") ||
+  if (root.name !== "div" || !hasClass(root, "article_body") || discoveredFurniture(root) ||
       !wrapper || !isElement(wrapper) || !hasClass(wrapper, "wrap") ||
       !article || !isElement(article) || article.name !== "article" || !hasClass(article, "feature")) return undefined;
   const [content, extra] = visibleChildren(root);
-  if (content?.name !== "div" || !hasClass(content, "article_content") || extra ||
+  if (content?.name !== "div" || !hasClass(content, "article_content") || discoveredFurniture(content) || extra ||
       ![article, wrapper, content].every(node => closed(node, raw))) return undefined;
   const blocks = visibleChildren(content);
-  const prose = blocks.filter(node => node.name === "p").flatMap(node => firstText(node) ?? []);
+  const prose = contentOf(blocks.filter(node => node.name === "p"), discoveredFurniture).paragraphs;
   const terminal = content.children.filter(node =>
     isElement(node) ? !excluded(node) : node.type === "text" && whitespace(node.data)).at(-1);
   const omit = new Set(blocks.filter(node => the74DuplicatePullQuote(node, prose, raw)));
@@ -116,7 +116,12 @@ function the74Feature(root: Element, raw: string, url: URL, route: ArticleRoute)
     closed(captionNode, raw) && urlHint && caption && credit
     ? { url: urlHint, caption, credit, lead: true }
     : undefined;
-  return { omit, lead };
+  const inlineCredit = (figure: Element, image: Element | undefined, caption: Element) => {
+    if (caption.name !== "figcaption" || caption.parent !== figure || image?.parent !== figure ||
+        !hasClass(caption, "wp-element-caption") || !closed(caption, raw) || !closed(figure, raw)) return undefined;
+    return the74CaptionCredit(firstText(caption));
+  };
+  return { omit, lead, inlineCredit };
 }
 
 const continuationNotice = /(?:unlock|(?:create|register for) (?:a |an )?(?:free )?account to (?:access|read|unlock)) (?:the |this )?(?:full|rest of (?:this|the)) (?:story|article|report)|(?:continue(?: reading)? (?:on |to )?(?:the )?(?:next page|page \d+)|read (?:the )?(?:rest|remainder) (?:of (?:this|the) (?:story|article))?\s*(?:on|at))/i;
@@ -803,7 +808,7 @@ function candidates(nodes: Element[], inline: Element[], url: URL, route: Articl
     const pensoftCredit = /(?:^|[.!?] )(?:(?:photo|image|source) credit(?::\s*| to )|credit to )((?:[^.!?]|\.(?=,))+?)\.?$/i;
     const credit = pensoft ? creditLabel(caption?.match(pensoftCredit)?.[1])
       : creditLabel(firstText(creditNode)) ?? creditLabel(caption?.match(/(?:photo(?: credit)?|credit|foto|zdroj)\s*:\s*(.*)$/i)?.[1]) ??
-        (the74 && captionNode && hasClass(captionNode, "wp-element-caption") ? the74CaptionCredit(caption) : undefined);
+        (captionNode && the74?.inlineCredit(root, img, captionNode));
     const links = creditNode ? elements(creditNode, node => node.name === "a") : [];
     const creditUrls = [...new Set(links.flatMap(link => attrUrl(link.attribs.href, url) ?? []))].slice(0, 10);
     if (imageUrl || caption) add({ url: imageUrl, caption, credit, creditUrl: creditUrls.length === 1 ? creditUrls[0] : undefined,
