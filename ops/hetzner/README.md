@@ -20,6 +20,39 @@ Install [the legacy redirect snippet](domain/dobrovinky-legacy-paths.conf) in `/
 
 To roll back D-056 while the retained deployment still matches the approved fixture, start `dobrovinky-preview-d053-rollback` on port 3218. Restore `dobrovinky.xyz.before` and `dobrovinky-preview.before` from `/var/backups/nginx/dobrovinky-d056-2026-12-06/` to the domain site and IP reader include. Run `nginx -t`, reload Nginx, and verify both prefixed reader URLs and the IP upload and Wrapped authentication. If the fixture was replaced, verify its compatibility and digest before starting the retained reader. Restore the canonical container name to the running reader after validation.
 
+### Dobrovinky access monitoring
+
+Verified 2026-12-12 at 22:32 Prague. Both public domain listeners write
+`/var/log/nginx/dobrovinky-access.log` using the JSON format in the
+[site config](domain/dobrovinky.xyz.conf). It records time, protocol, method,
+path, status, response body size and request duration. The format omits
+client IPs, query strings, cookies, referrers and user agents. The default IP
+host stays on its existing log.
+
+On a new installation, create the log as `www-data:adm` with mode 0640
+before the first reload. Create it only if absent. The host's Nginx logrotate
+rule covers the log with daily rotation and up to 14 retained rotations. For
+longer reporting windows, read the current file and its numbered rotations.
+Aggregate on the host. For page counts, select successful HTTPS GET requests
+on the homepage, article or category routes. Counts include automated
+requests and repeat loads.
+
+The site switched to the dedicated log at 21:31:32 UTC. The earlier shared
+log omits the requested domain. Successful clean article, category and asset
+routes can support an approximate historical baseline. The cutover checks
+recorded a domain HTTP redirect, an HTTPS 404, and a successful homepage
+HEAD, and confirmed that the default IP host and synthetic query values
+stayed out of the dedicated log. Exclude the two domain
+`/__dobrovinky_access_check_20261212` probe rows and the HTTPS homepage HEAD
+at 21:32:06 UTC from the first report.
+
+To roll back logging, remove the `dobrovinky_access` format and its two
+`access_log` directives from the current site config, validate with
+`nginx -t` and reload Nginx. The pre-change copy is at
+`/var/backups/nginx/dobrovinky-traffic-2026-12-12/dobrovinky.xyz.before`.
+Use it only if no intervening site changes need to be retained. Preserve
+the traffic files under the existing rotation policy.
+
 ### T-208 reader branding release
 
 On 2026-12-06 at 16:21 Prague the owner-authorized D-060 release rebuilt the D-056 source basis with the four branding files from `9234cab`. The image `dobrovinky-root:t208-9234cab` has ID `sha256:6f945c8f43fef38a22df877cac8235661a1571cb91873131a2d2da49dffbde6f`. Docker container `9b8a2c8c23c907121b24accc43dd8df92b66241e9f61ebd238e4dc4a7da5bcb7` took the canonical name. The exact image passed five mobile widths on the 16-story fixture. Trusted HTTPS verified branding, the 16 article routes, 80 WebP digests and the legacy redirect. Check the current container ID before reusing a fixture cutover script.
